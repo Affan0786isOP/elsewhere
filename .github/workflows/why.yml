@@ -1,17 +1,20 @@
 name: Why
 on: { push: { branches: [look] } }
-permissions: { contents: read, actions: read }
+permissions: { contents: read }
 jobs:
   why:
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v7
       - shell: pwsh
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh run download (Get-Content try-run.txt).Trim() --name elsewhere --dir got
-          ./try.ps1 -Program (Get-ChildItem got -Recurse -Filter elsewhere.exe).FullName
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with: { name: looks, path: looks }
+          gh release download v1.2.1 --repo Affan0786isOP/elsewhere --pattern Elsewhere-Setup.exe
+          $s = Start-Process ./Elsewhere-Setup.exe /S -Wait -PassThru; "SAY setup $($s.ExitCode)"
+          $exe = "$env:LOCALAPPDATA\Programs\Elsewhere\elsewhere.exe"
+          "SAY installed $((Get-Item $exe).VersionInfo.FileVersion), start menu $(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Elsewhere.lnk")"
+          $a = Start-Process $exe "https://example.com/" -PassThru; Start-Sleep 12; $a.Refresh()
+          "SAY open $(-not $a.HasExited) $($a.MainWindowTitle)"
+          Stop-Process -Id $a.Id -Force; Start-Sleep 3
+          Start-Process "$env:LOCALAPPDATA\Programs\Elsewhere\uninstall.exe" /S -Wait; Start-Sleep 6
+          "SAY gone $(-not (Test-Path $exe)), data kept $(Test-Path "$env:APPDATA\Elsewhere\sonari.json")"
