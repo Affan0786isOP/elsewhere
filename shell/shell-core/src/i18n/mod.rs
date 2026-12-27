@@ -1601,6 +1601,8 @@ catalog! {
         sync_taken,
         update_token,
         update_token_note,
+        update_token_make,
+        update_token_page,
         update_token_paste,
         update_token_kept,
         update_token_none,

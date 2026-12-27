@@ -1510,6 +1510,8 @@ pub const SONARI: SonariStrings = SonariStrings {
     sync_taken: "Un autre programme utilise ce dont la synchronisation a besoin. Redémarrez le PC et réessayez.",
     update_token: "Jeton d’accès GitHub",
     update_token_note: "Les mises à jour viennent d’un dépôt privé. Créez un jeton qui ne peut que lire son contenu, copiez-le, puis cliquez sur Coller.",
+    update_token_make: "Créer un jeton sur GitHub",
+    update_token_page: "Ouvrir GitHub",
     update_token_paste: "Coller",
     update_token_kept: "Enregistré et chiffré par Windows. Collez-en un autre pour le remplacer.",
     update_token_none: "Le presse-papiers ne contient pas de jeton GitHub. Copiez-le, puis cliquez sur Coller.",

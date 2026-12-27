@@ -5,6 +5,9 @@ use std::path::PathBuf;
 
 use super::autofill::{seal, unseal};
 
+/// GitHub's page for a new one, with everything filled in but which repository it is for.
+pub(super) const NEW: &str = "https://github.com/settings/personal-access-tokens/new?name=Elsewhere&description=Updates+of+the+browser&contents=read&expires_in=365";
+
 fn file() -> PathBuf {
     super::data_dir().join("github-token.dat")
 }
