@@ -4117,8 +4117,16 @@ impl SonariApp {
         if (self.library_dirty || self.privacy.dirty) && self.last_save.elapsed() >= SAVE_EVERY {
             self.save_library();
         }
-        // The wallpaper came, or the glass is ready: the Start Page puts it under itself.
-        if self.start_backdrop.is_none() || self.start_wanted.as_ref().is_some_and(|key| self.backdrops.has(key)) {
+        // The wallpaper came, the glass is ready or the sky went on: the Start Page puts it under itself.
+        let sky = |key: &start_backdrop::BackdropKey| {
+            let source = &key.cover.source;
+            source.background == Some(shell_core::sonari::settings::StartBackground::Sky) && source.stamp != start_work::sky_now()
+        };
+        let sky_went = self.start_backdrop.as_ref().is_some_and(|(key, _)| sky(key)) && self.start_wanted.as_ref().is_none_or(sky);
+        if sky_went
+            || self.start_backdrop.is_none()
+            || self.start_wanted.as_ref().is_some_and(|key| self.backdrops.has(key))
+        {
             self.start_due = true;
             if self.surface() == Surface::Start {
                 self.damage.mark(Damage::Full);

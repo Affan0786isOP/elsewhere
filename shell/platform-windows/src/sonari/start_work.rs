@@ -216,7 +216,7 @@ impl SonariApp {
     pub(super) fn source_key(&mut self, behind: &Background, width: u32, height: u32, shown: bool) -> SourceKey {
         let (background, picture) = (behind.from, behind.path.clone());
         match background {
-            StartBackground::Sky => SourceKey { background: Some(background), stamp: sky_now() as i64, ..SourceKey::default() },
+            StartBackground::Sky => SourceKey { background: Some(background), stamp: sky_now(), ..SourceKey::default() },
             // Soft, a small picture is enough: it is blurred anyway.
             StartBackground::Wallpaper => SourceKey {
                 background: Some(background),
@@ -566,10 +566,11 @@ impl SonariApp {
     }
 }
 
-/// The part of the day it is here.
-pub(super) fn sky_now() -> Sky {
+/// The sky it is here now, as the background's stamp has it.
+pub(super) fn sky_now() -> i64 {
     // SAFETY: Only reads the clock.
-    Sky::at(unsafe { windows::Win32::System::SystemInformation::GetLocalTime() }.wHour as u8)
+    let now = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    Sky::at(now.wHour * 60 + now.wMinute).stamp()
 }
 
 impl SourceKey {
@@ -579,7 +580,7 @@ impl SourceKey {
             && self.colors == behind.colors
             && self.pattern == behind.pattern
             && match behind.from {
-                StartBackground::Sky => self.stamp == sky_now() as i64,
+                StartBackground::Sky => self.stamp == sky_now(),
                 StartBackground::Picture => self.path == behind.path,
                 // Out of focus, it is made from a small one.
                 StartBackground::Wallpaper => (self.stamp == 0) == (behind.blur >= SOFT),

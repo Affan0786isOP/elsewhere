@@ -115,23 +115,41 @@ impl StartBackground {
     ];
 }
 
-/// The part of the day the sky behind the Start Page is of.
+/// The sky behind the Start Page: one part of the day, or on its way to the next, as light goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sky {
-    Night,
-    Dawn,
-    Day,
-    Dusk,
-}
+pub struct Sky(u8);
 
 impl Sky {
-    pub const fn at(hour: u8) -> Self {
-        match hour {
-            5..8 => Self::Dawn,
-            8..17 => Self::Day,
-            17..20 => Self::Dusk,
-            _ => Self::Night,
+    /// Night, dawn, day and dusk.
+    const PARTS: u8 = 4;
+    /// How many pictures one part takes to become the next.
+    const STEPS: u8 = 16;
+    /// How many minutes each of them stays.
+    const EACH: u16 = 3;
+    /// When dawn, day, dusk and night are half come, in minutes of the day.
+    const TURNS: [u16; 4] = [5 * 60, 8 * 60, 17 * 60, 20 * 60];
+
+    /// The sky at `minute` of the day.
+    pub fn at(minute: u16) -> Self {
+        let half = u16::from(Self::STEPS) * Self::EACH / 2;
+        let mut now = Self(0);
+        for (part, turn) in (0u8..).zip(Self::TURNS) {
+            if let Some(gone) = minute.checked_sub(turn - half) {
+                now = Self(part * Self::STEPS + (gone / Self::EACH).min(u16::from(Self::STEPS)) as u8);
+            }
         }
+        Self(now.0 % (Self::PARTS * Self::STEPS))
+    }
+
+    pub const fn stamp(self) -> i64 {
+        self.0 as i64
+    }
+
+    /// The part `stamp` is of, the one after it, and how much of that is there, of 256.
+    pub fn told(stamp: i64) -> (usize, usize, u32) {
+        let (parts, steps) = (i64::from(Self::PARTS), i64::from(Self::STEPS));
+        let part = stamp.div_euclid(steps).rem_euclid(parts);
+        (part as usize, ((part + 1) % parts) as usize, (stamp.rem_euclid(steps) * 256 / steps) as u32)
     }
 }
 
@@ -1705,6 +1723,22 @@ mod tests {
         assert_eq!(set.private_search_url("a b"), set.search_url("a b"));
         set.private_engine = Some(SearchEngine::DuckDuckGo);
         assert!(set.private_search_url("a b").contains("duckduckgo.com") && !set.search_url("a b").contains("duckduckgo.com"));
+    }
+
+    #[test]
+    fn the_sky_goes_from_one_part_of_the_day_to_the_next() {
+        let told = |hour: u16, minute: u16| Sky::told(Sky::at(hour * 60 + minute).stamp());
+        let whole = [((0, 0), 0), ((4, 35), 0), ((5, 24), 1), ((6, 30), 1), ((12, 0), 2), ((18, 0), 3), ((20, 24), 0), ((23, 59), 0)];
+        for ((hour, minute), part) in whole {
+            let (now, _, much) = told(hour, minute);
+            assert_eq!((now, much), (part, 0), "{hour}:{minute}");
+        }
+        assert_eq!([told(5, 0), told(8, 0), told(17, 0), told(20, 0)], [(0, 1, 128), (1, 2, 128), (2, 3, 128), (3, 0, 128)]);
+        // No jump: each minute it is the same, or one step on.
+        for minute in 1..24 * 60 {
+            let gone = (Sky::at(minute).stamp() - Sky::at(minute - 1).stamp()).rem_euclid(64);
+            assert!(gone <= 1, "{minute}");
+        }
     }
 
     #[test]

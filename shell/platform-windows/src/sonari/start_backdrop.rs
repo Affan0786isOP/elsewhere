@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use mako_ui::canvas::Canvas;
 use mako_ui::geom::RectF;
-use shell_core::sonari::settings::StartBackground;
+use shell_core::sonari::settings::{Sky, StartBackground};
 use shell_core::sonari::start::{Material, WidgetLook};
 use shell_core::theme::DockThemeMode;
 use shell_core::{Appearance, DockTheme, IconBitmap, ScreenRect};
@@ -532,7 +532,11 @@ fn source_of(wallpaper: &WallpaperProbe, kept: Option<Source>, key: &CoverKey) -
     let picture = match key.source.background {
         Some(StartBackground::Sky) => {
             const SKIES: [&[u8]; 4] = [include_bytes!("sky/night.jpg"), include_bytes!("sky/dawn.jpg"), include_bytes!("sky/day.jpg"), include_bytes!("sky/dusk.jpg")];
-            SKIES.get(key.source.stamp as usize).and_then(|bytes| super::image::decode_away(bytes, most))
+            let (now, next, much) = Sky::told(key.source.stamp);
+            match super::image::decode_away(SKIES[now], most) {
+                Some(sky) if much > 0 => super::image::decode_away(SKIES[next], most).map(|next| between(sky, &next, much)),
+                sky => sky,
+            }
         }
         // Soft, a small picture is enough: it is blurred anyway.
         Some(StartBackground::Wallpaper) if key.blur >= SOFT => Some(wallpaper.thumbnail(160, 90)?),
@@ -545,6 +549,15 @@ fn source_of(wallpaper: &WallpaperProbe, kept: Option<Source>, key: &CoverKey) -
     // No picture to be had: the page's own colours.
     let picture = picture.unwrap_or_else(|| IconBitmap::new(1, 1, vec![0]));
     Some(Source { key: key.source.clone(), most, picture })
+}
+
+/// `from` with `much` of 256 of `to` over it, both of one size.
+fn between(mut from: IconBitmap, to: &IconBitmap, much: u32) -> IconBitmap {
+    for (a, &b) in from.bgra_premul.iter_mut().zip(&to.bgra_premul) {
+        let part = |shift: u32| ((*a >> shift & 0xFF) * (256 - much) + (b >> shift & 0xFF) * much) >> 8 << shift;
+        *a = part(0) | part(8) | part(16) | 0xFF00_0000;
+    }
+    from
 }
 
 /// How far out of focus the background is when it is soft, as Safari's is behind its Start Page.
