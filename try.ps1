@@ -39,10 +39,15 @@ $all.settings.welcomed = $true; $all.settings.news_told = "99.0.0"; $all.setting
 if (-not $all.settings.translate) { $all.settings.translate = @{} }; $all.settings.translate.offered = $true
 $all | ConvertTo-Json -Depth 50 | Set-Content $kept -Encoding utf8NoBOM
 $app = Start-Process $Program -PassThru; Start-Sleep 10; Shot start
-Start-Process $Program "http://localhost:8123/"; Start-Sleep 6; Shot signin
-Keys "someone@example.com{TAB}"; Keys "a-Secret-1"; Shot typed; Keys "{ENTER}"; Start-Sleep 3; Shot asked
+Start-Process $Program "http://localhost:8123/"; Start-Sleep 5
+Click 107 178; Keys "someone@example.com"; Click 107 199; Keys "a-Secret-1"; Shot typed; Keys "{ENTER}"; Start-Sleep 3; Shot asked
 Keys "{ENTER}"; Start-Sleep 2; Shot answered
-Start-Process $Program "http://localhost:8123/again"; Start-Sleep 5; Shot again
-Start-Process $Program "https://chromewebstore.google.com/detail/ublock-origin-lite/ddkjiahejlhfcafbddmgiahcphecmpfh"; Start-Sleep 12; Shot store
-Keys "^,"; Start-Sleep 4; Shot settings
+"SAY passwords file: $((Get-Item "$env:APPDATA\Elsewhere\sonari-autofill.dat" -EA SilentlyContinue).Length)"
+Start-Process $Program "http://localhost:8123/again"; Start-Sleep 4; Click 107 178; Shot offered; Keys "{DOWN}{ENTER}"; Start-Sleep 1; Shot filled
+Start-Process $Program "https://chromewebstore.google.com/detail/ublock-origin-lite/ddkjiahejlhfcafbddmgiahcphecmpfh"; Start-Sleep 10; Click 771 38; Start-Sleep 12; Shot adding
+Keys "{ENTER}"; Start-Sleep 8; Shot added
+Get-ChildItem "$env:APPDATA\Elsewhere\SonariExtensions" -EA SilentlyContinue | % { "SAY extension $($_.Name)" }
+Keys "^,"; Start-Sleep 3; Click 720 48; Shot extensions; Click 904 48; Start-Sleep 5; Shot about
 "open: $(-not $app.HasExited)"
+Stop-Process -Id $app.Id -Force
+[Environment]::Exit(0)
