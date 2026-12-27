@@ -30,7 +30,7 @@ jobs:
         with:
           key: test
       - run: cargo test --locked -p shell-core -p sonari-bin
-      - run: cargo test --locked -p platform-windows --lib -- sonari default_apps web::
+      - run: cargo test --locked -p platform-windows --lib -- sonari default_apps 'web::tests'
 
   build:
     if: github.event_name != 'push'
