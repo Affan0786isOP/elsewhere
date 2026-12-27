@@ -48,6 +48,12 @@ jobs:
       - name: Open it and look
         shell: pwsh
         run: ./scripts/look.ps1 -Program target/release/elsewhere.exe -Out looks
+      - name: Click through passwords and extensions
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          Remove-Item "$env:APPDATA\Elsewhere", "$env:LOCALAPPDATA\Elsewhere" -Recurse -Force -ErrorAction SilentlyContinue
+          ./scripts/try-ui.ps1 -Program (Resolve-Path target/release/elsewhere.exe)
       - uses: actions/upload-artifact@v6
         if: always()
         with:
