@@ -633,7 +633,7 @@ impl Hand {
         loop {
             // SAFETY: Only asks.
             found = unsafe {
-                FindWindowExW(None, found, windows::core::w!("MakoShellGlassPanel"), None)
+                FindWindowExW(None, found, windows::core::w!("ElsewhereGlassPanel"), None)
             }
             .ok();
             let mut pid = 0;

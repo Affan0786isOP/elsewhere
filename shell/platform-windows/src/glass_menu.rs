@@ -113,7 +113,7 @@ pub(crate) fn park_foreground_for_next_popup() {
             return Some(existing);
         }
         let hmodule = unsafe { GetModuleHandleW(None) }.ok()?;
-        let class_name = w!("MakoShellPopupKeeper");
+        let class_name = w!("ElsewherePopupKeeper");
         let wc = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
             lpfnWndProc: Some(popup_keeper_wnd_proc),
@@ -2460,7 +2460,7 @@ fn build_menu_runtime(
     let frame_pixels = win_w as usize * win_h as usize;
     let hmodule = unsafe { GetModuleHandleW(None) }.ok()?;
     let cursor = unsafe { LoadCursorW(None, IDC_ARROW) }.unwrap_or_default();
-    let class_name = w!("MakoShellGlassMenu");
+    let class_name = w!("ElsewhereGlassMenu");
     let wc = WNDCLASSEXW {
         cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
         style: CS_HREDRAW | CS_VREDRAW,

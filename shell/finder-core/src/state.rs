@@ -1570,8 +1570,8 @@ mod tests {
             Some(PathBuf::from(r"C:\Users\Daniel\Downloads\Work"))
         );
         assert_eq!(
-            expand_folder_input(r"%APPDATA%\MakoShell", Some(&home), env),
-            Some(PathBuf::from(r"C:\Users\Daniel\AppData\Roaming\MakoShell"))
+            expand_folder_input(r"%APPDATA%\Elsewhere", Some(&home), env),
+            Some(PathBuf::from(r"C:\Users\Daniel\AppData\Roaming\Elsewhere"))
         );
         assert_eq!(
             expand_folder_input("D:", Some(&home), env),

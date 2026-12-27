@@ -108,7 +108,7 @@ impl Apart {
             _ => first_place(near.rect, near.screen, near.scale),
         };
         let config = AppWindowConfig {
-            class_name: "MakoSonariInspector".to_string(),
+            class_name: "ElsewhereInspector".to_string(),
             title: title.to_string(),
             initial_rect: rect,
             min_size: LEAST,

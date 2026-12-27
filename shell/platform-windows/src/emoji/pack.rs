@@ -68,7 +68,7 @@ impl Pack {
     fn noto() -> Option<Self> {
         Some(Self {
             folder: PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
-                .join("MakoShell")
+                .join("Elsewhere")
                 .join("emoji"),
             name: "noto-3d-18.0.ttf",
             server: Server::https("media.githubusercontent.com"),

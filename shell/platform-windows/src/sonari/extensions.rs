@@ -51,8 +51,8 @@ fn root() -> PathBuf {
     std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
-        .join("MakoShell")
-        .join("SonariExtensions")
+        .join("Elsewhere")
+        .join("ElsewhereExtensions")
 }
 
 fn new_staging() -> Result<PathBuf, Failure> {

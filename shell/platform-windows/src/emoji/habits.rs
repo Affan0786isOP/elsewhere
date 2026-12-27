@@ -11,7 +11,7 @@ const MOST: u64 = 64 << 10;
 fn file() -> Option<PathBuf> {
     Some(
         PathBuf::from(std::env::var_os("APPDATA")?)
-            .join("MakoShell")
+            .join("Elsewhere")
             .join("emoji.json"),
     )
 }

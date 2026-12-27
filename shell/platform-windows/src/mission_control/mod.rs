@@ -1917,7 +1917,7 @@ fn dock_windows() -> Vec<HWND> {
     unsafe extern "system" fn visit(hwnd: HWND, data: LPARAM) -> BOOL {
         // SAFETY: `data` is the `Vec` below, alive for the whole enumeration.
         let found = unsafe { &mut *(data.0 as *mut Vec<HWND>) };
-        if window_query::is_own_window(hwnd) && window_query::class_name(hwnd) == "MakoShellDockWindow" {
+        if window_query::is_own_window(hwnd) && window_query::class_name(hwnd) == "ElsewhereDockWindow" {
             found.push(hwnd);
         }
         true.into()
@@ -2165,13 +2165,13 @@ mod tests {
                 cbSize: size_of::<WNDCLASSEXW>() as u32,
                 lpfnWndProc: Some(probe_proc),
                 hInstance: module.into(),
-                lpszClassName: w!("MakoShellDockWindow"),
+                lpszClassName: w!("ElsewhereDockWindow"),
                 ..Default::default()
             };
             RegisterClassExW(&class);
             let style = TOOL | windows::Win32::UI::WindowsAndMessaging::WS_EX_TOPMOST;
             let (x, y) = (r.x + r.width / 3, r.y + r.height - 70);
-            let (class, wide) = (w!("MakoShellDockWindow"), r.width / 3);
+            let (class, wide) = (w!("ElsewhereDockWindow"), r.width / 3);
             CreateWindowExW(style, class, w!(""), WS_POPUP, x, y, wide, 60, None, None, None, None).unwrap()
         };
         // SAFETY: This test's own window.
@@ -2280,7 +2280,7 @@ mod tests {
                 cbSize: size_of::<WNDCLASSEXW>() as u32,
                 lpfnWndProc: Some(probe_proc),
                 hInstance: module.into(),
-                lpszClassName: w!("MakoShellDockWindow"),
+                lpszClassName: w!("ElsewhereDockWindow"),
                 ..Default::default()
             };
             RegisterClassExW(&class);
@@ -2305,7 +2305,7 @@ mod tests {
             // A stand-in Dock over it, whose glass looks through the capture.
             let dock = CreateWindowExW(
                 WS_EX_TOPMOST | TOOL | WS_EX_NOACTIVATE,
-                w!("MakoShellDockWindow"),
+                w!("ElsewhereDockWindow"),
                 w!("Probe Dock"),
                 WS_POPUP,
                 r.x + r.width / 2 - 200,

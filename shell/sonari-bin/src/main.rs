@@ -7,7 +7,7 @@
 
 #[cfg(not(windows))]
 fn main() -> anyhow::Result<()> {
-    anyhow::bail!("mako-sonari currently targets Windows");
+    anyhow::bail!("elsewhere currently targets Windows");
 }
 
 #[cfg(windows)]
@@ -17,12 +17,12 @@ fn main() -> anyhow::Result<()> {
 
     enable_per_monitor_v2();
     let urls: Vec<String> = std::env::args().skip(1).collect();
-    run_sonari_app(urls, env!("CARGO_PKG_VERSION")).context("running Sonari")
+    run_sonari_app(urls, env!("CARGO_PKG_VERSION")).context("running Elsewhere")
 }
 
 #[cfg(test)]
 mod tests {
-    const ICO: &[u8] = include_bytes!("../assets/mako-sonari.ico");
+    const ICO: &[u8] = include_bytes!("../assets/elsewhere.ico");
 
     #[test]
     fn app_icon_has_all_standard_windows_resolutions() {

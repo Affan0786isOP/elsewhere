@@ -250,7 +250,7 @@ impl Default for Packs {
     /// `%LOCALAPPDATA%\MakoShell\SonariTranslate`: beside the pages' own data, which can be cleared.
     fn default() -> Self {
         let local = std::env::var_os("LOCALAPPDATA").map_or_else(|| PathBuf::from("."), PathBuf::from);
-        Self::new(local.join("MakoShell").join("SonariTranslate"))
+        Self::new(local.join("Elsewhere").join("ElsewhereTranslate"))
     }
 }
 

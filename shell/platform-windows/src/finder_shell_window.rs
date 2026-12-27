@@ -943,7 +943,7 @@ mod tests {
             CreateWindowExW(
                 WINDOW_EX_STYLE(0),
                 w!("STATIC"),
-                w!("MakoShellWindowTest"),
+                w!("ElsewhereWindowTest"),
                 WINDOW_STYLE(0),
                 0,
                 0,

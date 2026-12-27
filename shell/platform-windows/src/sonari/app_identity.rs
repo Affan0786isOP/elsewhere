@@ -146,7 +146,7 @@ pub(super) fn read_icon(id: &str) -> Option<IconBitmap> {
 }
 
 pub(super) fn exe() -> PathBuf {
-    std::env::current_exe().unwrap_or_else(|_| PathBuf::from("mako-sonari.exe"))
+    std::env::current_exe().unwrap_or_else(|_| PathBuf::from("elsewhere.exe"))
 }
 
 fn command(exe: &Path, id: &str) -> String {
@@ -181,10 +181,10 @@ impl Keys {
     fn of(root: &str, id: &str) -> Self {
         let mark = mark();
         Self {
-            list: format!(r"{root}{LIST}\MakoSonari-{id}{mark}"),
+            list: format!(r"{root}{LIST}\ElsewhereApp-{id}{mark}"),
             names: format!(r"{root}{NAMES}\{}", own_id(id)),
             starts: format!("{root}{STARTS}"),
-            start: format!("MakoSonari-{id}{mark}"),
+            start: format!("ElsewhereApp-{id}{mark}"),
         }
     }
 }
@@ -507,7 +507,7 @@ mod tests {
             let folder = std::env::temp_dir().join(format!("mako-app-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&folder);
             std::fs::create_dir_all(&folder).unwrap();
-            Self(folder, format!(r"Software\MakoShell-test-app-{name}-{}\", std::process::id()))
+            Self(folder, format!(r"Software\Elsewhere-test-app-{name}-{}\", std::process::id()))
         }
     }
 
@@ -531,27 +531,27 @@ mod tests {
     #[test]
     fn only_a_sonari_kept_elsewhere_marks_its_apps() {
         let roaming = Path::new(r"C:\Users\me\AppData\Roaming");
-        assert_eq!(mark_of(Path::new(r"c:\users\me\appdata\roaming\MakoShell"), Some(roaming)), "");
-        let test = mark_of(Path::new(r"D:\test\MakoShell"), Some(roaming));
+        assert_eq!(mark_of(Path::new(r"c:\users\me\appdata\roaming\Elsewhere"), Some(roaming)), "");
+        let test = mark_of(Path::new(r"D:\test\Elsewhere"), Some(roaming));
         assert_eq!(test.len(), 9);
-        assert_ne!(test, mark_of(Path::new(r"D:\other\MakoShell"), Some(roaming)));
+        assert_ne!(test, mark_of(Path::new(r"D:\other\Elsewhere"), Some(roaming)));
     }
 
     #[test]
     fn an_app_is_in_the_registry_and_then_is_not() {
         let place = Place::new("keys");
-        let exe = Path::new(r"C:\Sonari\mako-sonari.exe");
+        let exe = Path::new(r"C:\Elsewhere\elsewhere.exe");
         let mut chat = app("a1", "Chat");
         write_keys(&place.1, &chat, exe).unwrap();
         let keys = Keys::of(&place.1, "a1");
         assert_eq!(hkcu_str(&keys.list, Some("DisplayName")).as_deref(), Some("Chat"));
         assert_eq!(hkcu_str(&keys.list, Some("Publisher")).as_deref(), Some("chat.example"));
-        assert_eq!(hkcu_str(&keys.list, Some("UninstallString")).as_deref(), Some(r#""C:\Sonari\mako-sonari.exe" --uninstall-app=a1"#));
+        assert_eq!(hkcu_str(&keys.list, Some("UninstallString")).as_deref(), Some(r#""C:\Elsewhere\elsewhere.exe" --uninstall-app=a1"#));
         assert_eq!(hkcu_str(&keys.names, Some("DisplayName")).as_deref(), Some("Chat"));
         assert_eq!(hkcu_str(&keys.starts, Some(&keys.start)), None);
         (chat.with_windows, chat.goes_on) = (true, true);
         write_keys(&place.1, &chat, exe).unwrap();
-        assert_eq!(hkcu_str(&keys.starts, Some(&keys.start)).as_deref(), Some(r#""C:\Sonari\mako-sonari.exe" --app=a1 --unseen"#));
+        assert_eq!(hkcu_str(&keys.starts, Some(&keys.start)).as_deref(), Some(r#""C:\Elsewhere\elsewhere.exe" --app=a1 --unseen"#));
         write_keys(&place.1, &app("a2", "Mail"), exe).unwrap();
         remove_keys(&place.1, "a1");
         assert_eq!((hkcu_str(&keys.list, Some("DisplayName")), hkcu_str(&keys.names, Some("DisplayName"))), (None, None));

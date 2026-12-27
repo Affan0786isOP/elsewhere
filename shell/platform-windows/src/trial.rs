@@ -57,7 +57,7 @@ fn file() -> Option<std::path::PathBuf> {
         return Some(own.into());
     }
     std::env::var_os("LOCALAPPDATA")
-        .map(|base| std::path::Path::new(&base).join("MakoShell").join("trial.txt"))
+        .map(|base| std::path::Path::new(&base).join("Elsewhere").join("trial.txt"))
 }
 
 /// Whether `part` is put aside now.

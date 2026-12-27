@@ -112,7 +112,7 @@ fn ask_for_behind(hwnd: HWND) -> Result<()> {
 }
 
 /// Where the report is, as it can be typed in Windows' Run box.
-pub(crate) const REPORT: &str = r"%APPDATA%\MakoShell\sonari-windows-10.txt";
+pub(crate) const REPORT: &str = r"%APPDATA%\Elsewhere\sonari-windows-10.txt";
 
 /// The lines of the capture's log that tell how the glass did. The others stay out of the report.
 const TELLING: [&str; 6] = ["windows_ten: ", "capture_select: ", "sonari panel: ", "sonari_panel: ", "glass_check: ", "no visual "];
@@ -140,7 +140,7 @@ impl Report {
     }
 
     fn head(&self) -> String {
-        format!("Sonari {} on Windows 10 (experimental)", self.version)
+        format!("Elsewhere {} on Windows 10 (experimental)", self.version)
     }
 
     /// Writes it. `glass` is whether the glass passed the check, and why.
@@ -196,7 +196,7 @@ fn now() -> u128 {
 }
 
 fn in_folder(base: &str, file: &str) -> Option<PathBuf> {
-    Some(PathBuf::from(std::env::var_os(base)?).join("MakoShell").join(file))
+    Some(PathBuf::from(std::env::var_os(base)?).join("Elsewhere").join(file))
 }
 
 fn path() -> Option<PathBuf> {
@@ -254,7 +254,7 @@ mod tests {
         );
         let report = Report { version: "1.0.4".into(), since: 10, composed: true };
         let text = report.text("19045.1", &["Card".into()], &(false, "why".into()), log, "VERDICT: FAIL\n");
-        assert!(text.starts_with("Sonari 1.0.4 on Windows 10 (experimental)\n"));
+        assert!(text.starts_with("Elsewhere 1.0.4 on Windows 10 (experimental)\n"));
         for part in ["19045.1", "graphics: Card", "window composed: yes", "real glass: no (why)", "VERDICT: FAIL"] {
             assert!(text.contains(part), "{part}");
         }

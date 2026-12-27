@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Sonari",
+  "name": "Elsewhere",
   "version": "1.0",
   "permissions": ["declarativeNetRequest"],
   "host_permissions": ["<all_urls>"],

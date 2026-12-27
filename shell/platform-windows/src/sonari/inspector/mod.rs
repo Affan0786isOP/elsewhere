@@ -508,7 +508,7 @@ mod tests {
         for (session, method) in [("", "DOM.enable"), ("", "CSS.enable"), ("", "DOM.enable"), ("f", "DOM.enable"), ("", "Log.enable"), ("", "DOM.getDocument"), ("", "CSS.disable")] {
             inspector.count(session, method);
         }
-        assert_eq!(*inspector.on.borrow(), [(String::new(), "DOM".to_string()), ("f".to_string(), "DOM".to_string())], "Sonari's own log stays on");
+        assert_eq!(*inspector.on.borrow(), [(String::new(), "DOM".to_string()), ("f".to_string(), "DOM".to_string())], "Elsewhere's own log stays on");
         inspector.count("", "Emulation.setEmulatedMedia");
         inspector.count("", "Emulation.setEmulatedMedia");
         let set: Vec<_> = inspector.set.borrow().iter().map(|n| UNDOES[*n].0).collect();

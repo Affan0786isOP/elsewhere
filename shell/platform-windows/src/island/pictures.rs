@@ -92,7 +92,7 @@ fn saved_in(folder: &Path, data: &IDataObject) -> Vec<PathBuf> {
 }
 
 fn folder() -> Option<PathBuf> {
-    let folder = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("MakoShell").join("tray");
+    let folder = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Elsewhere").join("tray");
     fs::create_dir_all(&folder).ok()?;
     forget_old(&folder, SystemTime::now());
     Some(folder)

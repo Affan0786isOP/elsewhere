@@ -329,7 +329,7 @@ impl Places {
     /// Beside the pages' own data, which the engine keeps to itself.
     fn here() -> Self {
         let beside = super::web::data_folder();
-        Self { extension: beside.with_file_name("SonariGuard"), lists: beside.with_file_name("SonariLists") }
+        Self { extension: beside.with_file_name("ElsewhereGuard"), lists: beside.with_file_name("ElsewhereLists") }
     }
 
     fn lists(&self) -> Renewed {

@@ -87,7 +87,7 @@ pub fn default_activity_prefs_path() -> PathBuf {
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
-    base.join("MakoShell").join("activity.json")
+    base.join("Elsewhere").join("activity.json")
 }
 
 fn load_preferences(path: &Path) -> ActivityPreferences {

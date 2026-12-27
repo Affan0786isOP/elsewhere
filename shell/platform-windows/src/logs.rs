@@ -42,7 +42,7 @@ impl Log {
             Self::GlassTrace => ("APPDATA", "glass_trace.log"),
             Self::LaunchTrace => ("APPDATA", "dock_launch.log"),
         };
-        Some(PathBuf::from(std::env::var_os(base)?).join("MakoShell").join(file))
+        Some(PathBuf::from(std::env::var_os(base)?).join("Elsewhere").join(file))
     }
 }
 

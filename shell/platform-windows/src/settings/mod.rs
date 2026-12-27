@@ -110,7 +110,7 @@ pub fn default_dock_config_path() -> PathBuf {
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
-    base.join("MakoShell").join("dock.json")
+    base.join("Elsewhere").join("dock.json")
 }
 
 /// The file a Dock started with `--config` keeps its settings in, for the apps it opens.

@@ -608,7 +608,7 @@ impl SystemAnimationGuard {
 
 fn saved_min_animate_path() -> Option<std::path::PathBuf> {
     let base = std::env::var_os("LOCALAPPDATA")?;
-    Some(std::path::Path::new(&base).join("MakoShell").join("min-animate-original"))
+    Some(std::path::Path::new(&base).join("Elsewhere").join("min-animate-original"))
 }
 
 fn read_saved_min_animate() -> Option<i32> {

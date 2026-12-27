@@ -910,7 +910,7 @@ pub(super) fn ensure_panel_class() {
             lpfnWndProc: Some(panel_wnd_proc),
             hInstance: hinst.into(),
             hCursor: cursor,
-            lpszClassName: w!("MakoShellGlassPanel"),
+            lpszClassName: w!("ElsewhereGlassPanel"),
             ..Default::default()
         };
         let _ = unsafe { RegisterClassExW(&wc) };
@@ -1432,7 +1432,7 @@ pub(super) fn run_glass_panel<'a>(
         && let Ok(hwnd) = unsafe {
             CreateWindowExW(
                 WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
-                w!("MakoShellGlassPanel"),
+                w!("ElsewhereGlassPanel"),
                 w!("Mako Glass Panel"),
                 WS_POPUP,
                 win_rect.x,
@@ -1479,7 +1479,7 @@ pub(super) fn run_glass_panel<'a>(
         let Ok(hwnd) = (unsafe {
             CreateWindowExW(
                 WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
-                w!("MakoShellGlassPanel"),
+                w!("ElsewhereGlassPanel"),
                 w!("Mako Glass Panel"),
                 WS_POPUP,
                 win_rect.x,

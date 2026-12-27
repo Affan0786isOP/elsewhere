@@ -229,7 +229,7 @@ mod windows_finder {
         std::env::var_os("APPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("."))
-            .join("MakoShell")
+            .join("Elsewhere")
     }
 
     fn load_global_dock_dark_mode(base_dir: &Path) -> Option<bool> {

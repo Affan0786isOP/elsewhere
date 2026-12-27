@@ -140,8 +140,8 @@ mod tests {
     fn letters_that_join_or_run_backwards_are_windows_to_draw() {
         assert!(is_needed(HEBREW) && is_needed("مرحبا") && is_needed("नमस्ते") && is_needed("สวัสดี") && is_needed("e\u{301}"));
         assert!(!is_needed("Configurações, 日本語, Привет, 한국어 ✓"));
-        assert!(reads_from_right(HEBREW) && reads_from_right("(3) שלום Sonari"));
-        assert!(!reads_from_right("Sonari שלום") && !reads_from_right("123"));
+        assert!(reads_from_right(HEBREW) && reads_from_right("(3) שלום Elsewhere"));
+        assert!(!reads_from_right("Elsewhere שלום") && !reads_from_right("123"));
     }
 
     #[test]

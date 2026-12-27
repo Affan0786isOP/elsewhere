@@ -18,7 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
-const CLASS: PCWSTR = w!("MakoSonariDesk");
+const CLASS: PCWSTR = w!("ElsewhereDesk");
 /// Marks what is handed over as a launch's arguments.
 const ARGUMENTS: usize = 0x4D53_4152;
 /// How long a running Sonari has to answer before this launch goes on by itself.
@@ -111,7 +111,7 @@ impl Drop for Turn {
 fn turn_name(name: &str) -> String {
     // FNV-1a.
     let hash = name.to_lowercase().bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3));
-    format!("Local\\MakoSonari-{hash:016x}")
+    format!("Local\\Elsewhere-{hash:016x}")
 }
 
 /// Gives `args` to the running Sonari of `name`. False when there is none, or it does not answer.
@@ -195,9 +195,9 @@ mod tests {
 
     #[test]
     fn the_lock_has_no_folder_in_its_name() {
-        let one = turn_name(r"C:\Users\A\AppData\Roaming\MakoShell");
+        let one = turn_name(r"C:\Users\A\AppData\Roaming\Elsewhere");
         assert_eq!(one, turn_name(r"c:\users\a\appdata\roaming\makoshell"));
-        assert_ne!(one, turn_name(r"C:\Users\B\AppData\Roaming\MakoShell"));
+        assert_ne!(one, turn_name(r"C:\Users\B\AppData\Roaming\Elsewhere"));
         assert_eq!(one.matches('\\').count(), 1);
     }
 

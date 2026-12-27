@@ -59,7 +59,7 @@ const NAMES: [&str; 39] = [
     "Mako",
     "Mako Shell",
     "Mako Finder",
-    "MakoShell",
+    "Elsewhere",
     "OneDrive",
     "WebP",
     "WebM",

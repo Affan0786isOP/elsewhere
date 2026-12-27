@@ -1583,7 +1583,7 @@ mod tests {
     fn the_notices_about_cookies_are_closed_but_where_the_person_answers_them() {
         let mut set: SonariSettings = serde_json::from_str("{}").unwrap();
         assert!(set.closes_notices("https://news.example/"), "a file from before has it on");
-        assert!(!set.closes_notices("mako://start"), "there are none in Sonari's own pages");
+        assert!(!set.closes_notices("mako://start"), "there are none in Elsewhere's own pages");
         set.edit_site("https://www.news.example/today", |site| site.keep_notices = true);
         assert!(!set.closes_notices("https://news.example/") && set.closes_notices("https://shop.example/"));
         let mut back: SonariSettings = serde_json::from_str(&serde_json::to_string(&set).unwrap()).unwrap();

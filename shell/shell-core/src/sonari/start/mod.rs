@@ -799,7 +799,7 @@ impl StartPages {
 }
 
 /// What the file of an exported page begins with, to know one from any other.
-const EXPORT_FORMAT: &str = "mako-sonari-start-page";
+const EXPORT_FORMAT: &str = "elsewhere-start-page";
 
 #[derive(Serialize, Deserialize)]
 struct Exported {

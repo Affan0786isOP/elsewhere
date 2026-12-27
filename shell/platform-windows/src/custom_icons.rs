@@ -74,7 +74,7 @@ pub enum CustomIconError {
 /// The folder the copies and their list are in.
 pub fn folder() -> Option<PathBuf> {
     let base = std::env::var_os("LOCALAPPDATA")?;
-    Some(Path::new(&base).join("MakoShell").join("icons"))
+    Some(Path::new(&base).join("Elsewhere").join("icons"))
 }
 
 /// The list as last read, and when its file was written then.

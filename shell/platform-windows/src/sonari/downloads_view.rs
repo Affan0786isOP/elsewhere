@@ -418,7 +418,7 @@ mod tests {
         assert_eq!(parts_of(d), [Part::Remove], "no address to ask again");
         // In parts, it goes on another day, and nothing went wrong when Sonari only closed.
         (d.kept, d.why) = (true, Stopped::Closed);
-        assert_eq!(status(d, t), "Parou quando o Sonari fechou \u{2014} 20,6 MB de 124 MB");
+        assert_eq!(status(d, t), "Parou quando o Elsewhere fechou \u{2014} 20,6 MB de 124 MB");
         assert_eq!((parts_of(d), is_failed(d)), (vec![Part::Resume, Part::Remove], false));
         d.kept = false;
         assert!(is_failed(d));

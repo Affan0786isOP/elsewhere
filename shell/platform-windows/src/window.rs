@@ -83,7 +83,7 @@ use crate::tracker::{
 };
 
 /// The class of both of a Dock's windows: the one it is drawn in and the one it is pressed in.
-pub(crate) const DOCK_CLASS: windows::core::PCWSTR = w!("MakoShellDockWindow");
+pub(crate) const DOCK_CLASS: windows::core::PCWSTR = w!("ElsewhereDockWindow");
 
 const WM_MOUSELEAVE: u32 = 0x02A3;
 const WM_APP_ANIM_VSYNC: u32 = 0x8000 + 31;

@@ -238,7 +238,7 @@ mod tests {
         let _com = ComStaGuard::init();
         let folder = std::path::PathBuf::from(std::env::var_os("APPDATA").unwrap()).join(r"Microsoft\Windows\Recent\CustomDestinations");
         let files = || -> std::collections::BTreeSet<std::path::PathBuf> { std::fs::read_dir(&folder).unwrap().flatten().map(|file| file.path()).collect() };
-        for id in [Some(HSTRING::from(format!("MakoSonari-test-{}", std::process::id()))), None] {
+        for id in [Some(HSTRING::from(format!("Elsewhere-test-{}", std::process::id()))), None] {
             let before = files();
             write(&lines(&with(&[("p1", "Trabalho")]), &pt_br::SONARI), Path::new(r"C:\Windows\notepad.exe"), id.as_ref()).unwrap();
             let new: Vec<_> = files().difference(&before).cloned().collect();

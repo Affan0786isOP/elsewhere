@@ -1964,8 +1964,8 @@ pub(super) fn data_folder() -> PathBuf {
     std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("MakoShell")
-        .join("Sonari")
+        .join("Elsewhere")
+        .join("Elsewhere")
 }
 
 /// The engine's own options for what `set` says, as its command line has them.
@@ -2178,7 +2178,7 @@ impl Web {
         if self.private {
             let own = self.common.started_private.borrow_mut().get_or_insert(now).clone();
             if engine_flags(&own, true) != engine_flags(&set, false) {
-                folder.set_file_name("SonariPrivate");
+                folder.set_file_name("ElsewherePrivate");
                 self.common.private_apart.set(true);
                 set = own;
             }

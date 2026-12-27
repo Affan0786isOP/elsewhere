@@ -191,7 +191,7 @@ mod windows_app {
         let base = std::env::var_os("APPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("."));
-        base.join("MakoShell").join("dock.json")
+        base.join("Elsewhere").join("dock.json")
     }
 
 

@@ -17,7 +17,7 @@ use windows::core::{PCWSTR, w};
 
 use crate::gdi_dib::DibSurface;
 
-const CLASS: PCWSTR = w!("MakoSonariTabAloft");
+const CLASS: PCWSTR = w!("ElsewhereTabAloft");
 
 pub(super) struct Aloft {
     hwnd: HWND,

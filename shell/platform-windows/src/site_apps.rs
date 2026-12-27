@@ -378,7 +378,7 @@ mod tests {
         Installed {
             key: key.to_owned(),
             name: name.to_owned(),
-            program: r"C:\Sonari\mako-sonari.exe".to_owned(),
+            program: r"C:\Elsewhere\elsewhere.exe".to_owned(),
             icon: PathBuf::new(),
             drawn: None,
             shortcuts: Vec::new(),
@@ -387,17 +387,17 @@ mod tests {
 
     #[test]
     fn a_new_app_is_kept_in_the_dock_and_one_that_changed_is_drawn_again() {
-        let (one, two) = (app("mako.sonari.app.a1", "Mail"), app("mako.sonari.app.a2", "Chat"));
+        let (one, two) = (app("elsewhere.browser.app.a1", "Mail"), app("elsewhere.browser.app.a2", "Chat"));
         let (came, touched) = differences(std::slice::from_ref(&one), &[one.clone(), two.clone()]);
         assert_eq!(came.len(), 1);
-        assert_eq!((came[0].id.as_str(), came[0].name.as_str(), &came[0].args[..]), ("mako.sonari.app.a2", "Chat", &["--app=a2".to_owned()][..]));
-        assert_eq!(touched, ["mako.sonari.app.a2"]);
-        let called = app("mako.sonari.app.a1", "Work mail");
+        assert_eq!((came[0].id.as_str(), came[0].name.as_str(), &came[0].args[..]), ("elsewhere.browser.app.a2", "Chat", &["--app=a2".to_owned()][..]));
+        assert_eq!(touched, ["elsewhere.browser.app.a2"]);
+        let called = app("elsewhere.browser.app.a1", "Work mail");
         let (came, touched) = differences(&[one.clone(), two.clone()], &[called]);
         assert!(came.is_empty(), "one that was there is not kept again, where the user may have taken it out");
-        assert_eq!(touched, ["mako.sonari.app.a1", "mako.sonari.app.a2"]);
-        let tried = app("mako.sonari.app.a1-0f3c99aa", "Test");
-        assert!(differences(&[], &[tried]).0.is_empty(), "one of a Sonari being tried out stays out of the user's Dock");
+        assert_eq!(touched, ["elsewhere.browser.app.a1", "elsewhere.browser.app.a2"]);
+        let tried = app("elsewhere.browser.app.a1-0f3c99aa", "Test");
+        assert!(differences(&[], &[tried]).0.is_empty(), "one of a Elsewhere being tried out stays out of the user's Dock");
     }
 
     #[test]
@@ -440,7 +440,7 @@ mod tests {
     /// What a Dock shows of the sites' apps whose windows are on the desktop this runs on, and their
     /// icons in `MAKO_SETTINGS_SNAPSHOT_DIR`.
     #[test]
-    #[ignore = "needs a Sonari with apps running on a desktop of its own"]
+    #[ignore = "needs a Elsewhere with apps running on a desktop of its own"]
     fn what_the_dock_shows_of_the_apps_that_run() {
         use shell_core::{DockConfig, DockModel};
         use shell_ports::WindowTracker;

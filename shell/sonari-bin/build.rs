@@ -10,9 +10,9 @@ use std::path::PathBuf;
 const RT_ICON: u16 = 3;
 const RT_GROUP_ICON: u16 = 14;
 const RT_VERSION: u16 = 16;
-const NAME: &str = "Sonari";
+const NAME: &str = "Elsewhere";
 /// The program's own is the first.
-const ICON_PATHS: [&str; 3] = ["assets/mako-sonari.ico", "assets/private.ico", "assets/new-tab.ico"];
+const ICON_PATHS: [&str; 3] = ["assets/elsewhere.ico", "assets/private.ico", "assets/new-tab.ico"];
 
 fn main() {
     for path in ICON_PATHS {
@@ -23,7 +23,7 @@ fn main() {
     if target_os != "windows" || target_env != "msvc" {
         return;
     }
-    let icons = ICON_PATHS.map(|path| std::fs::read(path).expect("reading an icon of Mako Sonari"));
+    let icons = ICON_PATHS.map(|path| std::fs::read(path).expect("reading an icon of Elsewhere"));
     let mut res = icon_resources(&icons);
     let version = std::env::var("CARGO_PKG_VERSION").expect("CARGO_PKG_VERSION");
     push_entry(&mut res, RT_VERSION, 1, 0x0030, &version_info(&version));
@@ -139,11 +139,11 @@ fn version_info(version: &str) -> Vec<u8> {
         .flat_map(u32::to_le_bytes)
         .collect();
     let strings: Vec<Vec<u8>> = [
-        ("CompanyName", "Mako"),
+        ("CompanyName", "Elsewhere"),
         ("FileDescription", NAME),
         ("FileVersion", version),
         ("InternalName", NAME),
-        ("OriginalFilename", "mako-sonari.exe"),
+        ("OriginalFilename", "elsewhere.exe"),
         ("ProductName", NAME),
         ("ProductVersion", version),
     ]

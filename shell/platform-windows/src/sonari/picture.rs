@@ -22,7 +22,7 @@ const LENS_MOST: usize = 20 << 20;
 const LENS_UPLOAD: &str = "https://lens.google.com/v3/upload?ep=ccm&s=&st=";
 const LENS_ADDRESS: &str = "https://lens.google.com/uploadbyurl?url=";
 /// Between the parts of what is sent to Lens.
-const BOUNDARY: &str = "----SonariPicture7d1f0c5b2a";
+const BOUNDARY: &str = "----ElsewherePicture7d1f0c5b2a";
 /// What the desktop's picture is called, before when it was put there.
 const BACKGROUND: &str = "sonari-background-";
 

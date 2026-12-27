@@ -13,7 +13,7 @@ pub struct SingleInstanceGuard {
 impl SingleInstanceGuard {
     /// Acquires the default Mako Dock single-instance mutex.
     pub fn acquire() -> Result<Self, PortError> {
-        Self::acquire_named("Local\\MakoShell_SingleInstance_v1")
+        Self::acquire_named("Local\\Elsewhere_SingleInstance_v1")
     }
 
     /// Acquires a single-instance mutex with a custom Win32 kernel object name.

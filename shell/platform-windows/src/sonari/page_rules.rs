@@ -49,7 +49,7 @@ impl Rules {
 
 /// Where the extension is, beside the pages' own data.
 pub(super) fn folder() -> PathBuf {
-    super::web::data_folder().with_file_name("SonariRules")
+    super::web::data_folder().with_file_name("ElsewhereRules")
 }
 
 /// Writes the extension that says `rules`.

@@ -237,7 +237,7 @@ mod tests {
 
     #[test]
     fn a_release_that_is_not_exactly_one_is_none() {
-        let good = Manifest::read(&manifest("0.2.0", "mako-sonari.exe", 9_983_488)).unwrap();
+        let good = Manifest::read(&manifest("0.2.0", "elsewhere.exe", 9_983_488)).unwrap();
         assert_eq!(good.version, version("0.2.0"));
         assert_eq!((good.sha256[0], good.signature[63]), (0xAB, 0x0C));
         assert!(Manifest::read(&format!("\u{feff}{}", manifest("0.2.0", "a.exe", 1))).is_some(), "written by PowerShell");

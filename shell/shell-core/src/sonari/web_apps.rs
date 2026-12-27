@@ -192,12 +192,12 @@ pub fn engine_name(id: &str) -> String {
 
 /// What Windows knows app `id` by: its windows, its shortcut and its notifications.
 pub fn windows_id(id: &str) -> String {
-    format!("Mako.Sonari.App.{id}")
+    format!("Elsewhere.Browser.App.{id}")
 }
 
 /// The id of the app whose name in Windows is `windows_id`.
 pub fn id_of_windows(windows_id: &str) -> Option<&str> {
-    windows_id.strip_prefix("Mako.Sonari.App.").filter(|id| is_id(id))
+    windows_id.strip_prefix("Elsewhere.Browser.App.").filter(|id| is_id(id))
 }
 
 /// Whether `id` is one of those Sonari gives, which are safe in the name of a file.
@@ -1019,8 +1019,8 @@ mod tests {
     #[test]
     fn windows_knows_each_by_its_own_name() {
         assert_eq!(id_of_windows(&windows_id("a12")), Some("a12"));
-        assert_eq!(id_of_windows("Mako.Sonari"), None);
-        assert_eq!(id_of_windows("Mako.Sonari.App.x"), None);
+        assert_eq!(id_of_windows("Elsewhere.Browser"), None);
+        assert_eq!(id_of_windows("Elsewhere.Browser.App.x"), None);
         assert_eq!(app("A", "https://a.example/").engine_name(), None);
         let own = WebApp { id: "a3".into(), login: Login::Own, ..app("A", "https://a.example/") };
         assert_eq!((own.engine_name().as_deref(), own.profile()), (Some("mako-a3"), FIRST));

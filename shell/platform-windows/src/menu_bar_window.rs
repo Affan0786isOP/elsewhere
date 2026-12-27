@@ -925,7 +925,7 @@ struct BarWndTag {
 }
 
 static BAR_CLASS_REG: OnceLock<()> = OnceLock::new();
-pub(crate) const BAR_CLASS: windows::core::PCWSTR = w!("MakoShellMenuBarWindow");
+pub(crate) const BAR_CLASS: windows::core::PCWSTR = w!("ElsewhereMenuBarWindow");
 
 fn ensure_bar_window_class() {
     BAR_CLASS_REG.get_or_init(|| {

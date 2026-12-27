@@ -999,7 +999,7 @@ mod tests {
     #[test]
     fn closing_with_files_coming_is_chosen_by_its_button_and_nothing_else() {
         let s = sheet(AskKind::Downloads { files: 1, kept: true });
-        assert_eq!(s.answer(Part::Secondary), Some(Answer::Block), "Close Sonari");
+        assert_eq!(s.answer(Part::Secondary), Some(Answer::Block), "Close Elsewhere");
         for other in [s.escape(), s.enter().unwrap(), s.answer(Part::Primary).unwrap()] {
             assert_ne!(other, Answer::Block);
         }

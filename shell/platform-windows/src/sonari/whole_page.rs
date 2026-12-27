@@ -673,7 +673,7 @@ mod tests {
 
     #[test]
     fn a_file_is_called_as_its_page_when_windows_lets_it() {
-        let name = |title: &str| file_name(title, "https://www.news.example/a?b", "Sonari", Kind::Image);
+        let name = |title: &str| file_name(title, "https://www.news.example/a?b", "Elsewhere", Kind::Image);
         assert_eq!(name("Receita: bolo de fubá / fácil?"), "Receita bolo de fubá fácil.png");
         assert_eq!(name("  \n "), "news.example.png");
         assert_eq!(name("..."), "news.example.png");
@@ -681,7 +681,7 @@ mod tests {
         assert_eq!(name("com1.txt"), "news.example.png");
         assert_eq!(name("Console"), "Console.png");
         assert_eq!(name(&"é".repeat(400)).chars().count(), LONGEST_NAME + 4);
-        assert_eq!(file_name("", "", "Sonari", Kind::Pdf), "Sonari.pdf");
+        assert_eq!(file_name("", "", "Elsewhere", Kind::Pdf), "Elsewhere.pdf");
     }
 
     fn folder(name: &str) -> PathBuf {

@@ -12,7 +12,7 @@ use windows::core::{PCWSTR, w};
 
 use super::app_identity::APP_ARG;
 
-const CLASS: PCWSTR = w!("MakoSonariKeys");
+const CLASS: PCWSTR = w!("ElsewhereKeys");
 
 thread_local! {
     /// The app each held key calls.

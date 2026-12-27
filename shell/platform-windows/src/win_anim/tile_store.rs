@@ -95,7 +95,7 @@ pub(crate) fn load_all(folder: &Path) -> Vec<SavedTile> {
 pub(crate) fn folder() -> Option<PathBuf> {
     Some(
         PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
-            .join("MakoShell")
+            .join("Elsewhere")
             .join("tiles"),
     )
 }

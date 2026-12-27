@@ -144,7 +144,7 @@ fn file() -> Option<PathBuf> {
     if cfg!(test) {
         return std::env::var_os("MAKO_STRIP_BARS").map(PathBuf::from);
     }
-    Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("MakoShell").join("bars.txt"))
+    Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Elsewhere").join("bars.txt"))
 }
 
 pub(super) fn load(most: usize) -> Vec<Known> {

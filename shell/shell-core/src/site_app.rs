@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::sync::{PoisonError, RwLock};
 
 /// What the ids start with, in small letters as the Dock keeps them.
-const PREFIX: &str = "mako.sonari.app.";
+const PREFIX: &str = "elsewhere.browser.app.";
 
 /// What the apps found on this PC are called, by the id the Dock has them under. A window is titled
 /// after the page in it, never after the app.
@@ -84,19 +84,19 @@ mod tests {
 
     #[test]
     fn only_the_apps_of_sonari_have_an_id_of_their_own() {
-        assert_eq!(site_app_key("Mako.Sonari.App.a12").as_deref(), Some("mako.sonari.app.a12"));
-        assert_eq!(site_app_key("Mako.Sonari.App.a1-0f3c99aa").as_deref(), Some("mako.sonari.app.a1-0f3c99aa"));
-        for other in ["", "Mako.Sonari", "Mako.Sonari.App.", "Mako.Sonari.App.a", "Mako.Sonari.App.b1", "Mako.Sonari.App.a1 --x", "Mako.Sonari.App.a1-zz", "Chrome.App.a1", "mako-sonari", "ação"] {
+        assert_eq!(site_app_key("Elsewhere.Browser.App.a12").as_deref(), Some("elsewhere.browser.app.a12"));
+        assert_eq!(site_app_key("Elsewhere.Browser.App.a1-0f3c99aa").as_deref(), Some("elsewhere.browser.app.a1-0f3c99aa"));
+        for other in ["", "Elsewhere.Browser", "Elsewhere.Browser.App.", "Elsewhere.Browser.App.a", "Elsewhere.Browser.App.b1", "Elsewhere.Browser.App.a1 --x", "Elsewhere.Browser.App.a1-zz", "Chrome.App.a1", "elsewhere", "ação"] {
             assert_eq!(site_app_key(other), None, "{other}");
         }
     }
 
     #[test]
     fn an_app_is_started_by_its_number() {
-        assert_eq!(site_app_args("mako.sonari.app.a7"), ["--app=a7"]);
-        assert_eq!(site_app_args("mako.sonari.app.a7-0f3c99aa"), ["--app=a7"]);
-        assert_eq!(site_app_args_at("mako.sonari.app.a7", "https://a.example/new"), ["--app=a7", "--app-at=https://a.example/new"]);
-        assert!(site_app_args("mako-sonari").is_empty() && site_app_args_at("notepad", "https://a.example/").is_empty());
-        assert!(is_users_site_app("mako.sonari.app.a7") && !is_users_site_app("mako.sonari.app.a7-0f3c99aa"));
+        assert_eq!(site_app_args("elsewhere.browser.app.a7"), ["--app=a7"]);
+        assert_eq!(site_app_args("elsewhere.browser.app.a7-0f3c99aa"), ["--app=a7"]);
+        assert_eq!(site_app_args_at("elsewhere.browser.app.a7", "https://a.example/new"), ["--app=a7", "--app-at=https://a.example/new"]);
+        assert!(site_app_args("elsewhere").is_empty() && site_app_args_at("notepad", "https://a.example/").is_empty());
+        assert!(is_users_site_app("elsewhere.browser.app.a7") && !is_users_site_app("elsewhere.browser.app.a7-0f3c99aa"));
     }
 }

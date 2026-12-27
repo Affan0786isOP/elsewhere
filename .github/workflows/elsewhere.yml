@@ -1,0 +1,49 @@
+name: Elsewhere
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: elsewhere-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+      - run: cargo build --locked --release -p sonari-bin
+      - name: Open it and look
+        shell: pwsh
+        run: ./scripts/look.ps1 -Program target/release/elsewhere.exe -Out looks
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: elsewhere
+          path: |
+            target/release/elsewhere.exe
+            looks/
+
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: test
+      - run: cargo test --locked -p shell-core -p sonari-bin
+      - run: cargo test --locked -p platform-windows --lib -- sonari default_apps

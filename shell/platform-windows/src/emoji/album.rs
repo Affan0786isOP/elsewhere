@@ -91,7 +91,7 @@ fn folder() -> Option<PathBuf> {
         return std::env::var_os("MAKO_EMOJI_ALBUM").map(PathBuf::from);
     }
     let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
-    Some(local.join("MakoShell").join("emoji"))
+    Some(local.join("Elsewhere").join("emoji"))
 }
 
 /// What the name of a file begins with.

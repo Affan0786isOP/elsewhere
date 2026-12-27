@@ -61,7 +61,7 @@ fn name_of(url: &str) -> String {
 /// Where the articles of `profile` are, beside the pages' own data.
 fn home(profile: &str) -> PathBuf {
     let name = if profile == profiles::FIRST { "first" } else { profile };
-    super::web::data_folder().with_file_name("SonariReading").join(name)
+    super::web::data_folder().with_file_name("ElsewhereReading").join(name)
 }
 
 /// Deletes the articles that were kept of a deleted profile.
@@ -92,7 +92,7 @@ pub(super) fn did_not_come(status: i32) -> bool {
 fn copy_in(url: &str) -> Option<&str> {
     let path = url.strip_prefix("file:")?.split(['#', '?']).next()?;
     let (folder, name) = path.rsplit_once('/')?;
-    (folder.contains("/SonariReading/") && name.ends_with(ENDS)).then_some(name)
+    (folder.contains("/ElsewhereReading/") && name.ends_with(ENDS)).then_some(name)
 }
 
 /// The entry of the engine's history before the last page that is not a copy's: `answer` is that of
@@ -327,11 +327,11 @@ mod tests {
 
     #[test]
     fn a_copy_is_known_by_its_name_and_nothing_else_is() {
-        let path = Path::new(r"C:\Users\João #1\AppData\Local\MakoShell\SonariReading\first").join(name_of("https://a.com/"));
+        let path = Path::new(r"C:\Users\João #1\AppData\Local\Elsewhere\ElsewhereReading\first").join(name_of("https://a.com/"));
         let url = file_address(&path.to_string_lossy());
         assert_eq!(copy_in(&url), Some(name_of("https://a.com/").as_str()));
         assert!(copy_in(&format!("{url}#top")).is_some());
-        for other in ["https://a.com/SonariReading/first/0.mhtml", "file:///C:/a.mhtml", "file:///C:/SonariReading/first/a.html"] {
+        for other in ["https://a.com/ElsewhereReading/first/0.mhtml", "file:///C:/a.mhtml", "file:///C:/ElsewhereReading/first/a.html"] {
             assert_eq!(copy_in(other), None, "{other}");
         }
     }

@@ -292,7 +292,7 @@ pub(crate) fn current_windows_build_key() -> String {
 fn probe_cache_path() -> Option<PathBuf> {
     std::env::var_os("APPDATA")
         .map(PathBuf::from)
-        .map(|base| base.join("MakoShell").join("dwm-visual-probe.cache"))
+        .map(|base| base.join("Elsewhere").join("dwm-visual-probe.cache"))
 }
 
 const PROBE_CACHE_VERSION: &str = "2";
@@ -699,7 +699,7 @@ pub fn run_probe_dwm_visual() -> Result<(), String> {
 
     // Also persist the diagnostic trace to `%LOCALAPPDATA%\MakoShell\probe-dwm-visual.log`.
     if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        let dir = std::path::PathBuf::from(local).join("MakoShell");
+        let dir = std::path::PathBuf::from(local).join("Elsewhere");
         let _ = std::fs::create_dir_all(&dir);
         let mut content = lines.join("\n");
         content.push('\n');

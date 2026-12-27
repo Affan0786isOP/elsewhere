@@ -831,7 +831,7 @@ fn make_window(owner: HWND, r: ScreenRect) -> Option<HWND> {
                 lpfnWndProc: Some(window_proc),
                 hInstance: module.into(),
                 hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
-                lpszClassName: w!("MakoSonariPanel"),
+                lpszClassName: w!("ElsewherePanel"),
                 ..Default::default()
             };
             RegisterClassExW(&class);
@@ -839,8 +839,8 @@ fn make_window(owner: HWND, r: ScreenRect) -> Option<HWND> {
         // Only with both of layered and transparent does the pointer go on to the window below it.
         let hwnd = CreateWindowExW(
             WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOOLWINDOW,
-            w!("MakoSonariPanel"),
-            w!("Sonari Panel"),
+            w!("ElsewherePanel"),
+            w!("Elsewhere Panel"),
             WS_POPUP,
             r.x,
             r.y,

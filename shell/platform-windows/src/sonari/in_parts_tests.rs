@@ -115,7 +115,7 @@ impl Site {
     fn ask(&self) -> Ask {
         Ask {
             url: format!("http://127.0.0.1:{}/a%20file.bin?x=1#top", self.port),
-            agent: "Sonari test".into(),
+            agent: "Elsewhere test".into(),
             cookies: "who=me; two=2".into(),
             referrer: "http://127.0.0.1/page".into(),
             total: self.bytes.len() as u64,
@@ -202,7 +202,7 @@ fn a_file_comes_whole_over_several_connections() {
     let asked = site.asked.lock().unwrap();
     for head in asked.iter() {
         assert!(head.starts_with("GET /a%20file.bin?x=1 HTTP/1.1"), "{head}");
-        for line in ["Cookie: who=me; two=2", "Referer: http://127.0.0.1/page", "User-Agent: Sonari test", "Accept-Encoding: identity"] {
+        for line in ["Cookie: who=me; two=2", "Referer: http://127.0.0.1/page", "User-Agent: Elsewhere test", "Accept-Encoding: identity"] {
             assert!(head.lines().any(|l| l == line), "{line} in {head}");
         }
     }

@@ -34,7 +34,7 @@ const SHADOW: f32 = super::glass::SHADOW_PAD;
 /// A user name sent on a page of its own waits this long for the password asked next.
 const USER_WAITS: u64 = 600;
 /// Extra words mixed into the seal, so the file is Sonari's alone to open.
-const ENTROPY: &[u8] = b"mako-sonari-autofill";
+const ENTROPY: &[u8] = b"elsewhere-autofill";
 
 /// What the engine does itself when Sonari draws AutoFill: nothing that would show its lists. Its
 /// pages are light or dark as `mako` is when Sonari is; the engine knows only how Windows is.
@@ -969,7 +969,7 @@ mod tests {
         assert_eq!(theme(ThemeChoice::Device, InterfaceTheme::Light), ThemeChoice::Light);
         assert_eq!(theme(ThemeChoice::Device, InterfaceTheme::Dark), ThemeChoice::Dark);
         assert_eq!(theme(ThemeChoice::Device, InterfaceTheme::Auto), ThemeChoice::Device, "as Windows, which the engine follows");
-        assert_eq!(theme(ThemeChoice::Dark, InterfaceTheme::Light), ThemeChoice::Dark, "Sonari's own choice goes first");
+        assert_eq!(theme(ThemeChoice::Dark, InterfaceTheme::Light), ThemeChoice::Dark, "Elsewhere's own choice goes first");
     }
 
     #[test]

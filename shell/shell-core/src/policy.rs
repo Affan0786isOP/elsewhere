@@ -12,7 +12,7 @@ const IGNORED_CLASS_NAMES: &[&str] = &[
     "Windows.UI.Core.CoreWindow",
     "ForegroundStaging",
     "ApplicationManager_DesktopShellWindow",
-    "MakoShellDockWindow",
+    "ElsewhereDockWindow",
     // Classic Win32 & Windows 11 XAML context menus, flyouts, dropdowns, and tooltips:
     "#32768",
     "#32769",

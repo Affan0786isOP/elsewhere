@@ -30,14 +30,14 @@ use crate::app_window::AppWakeHandle;
 use crate::web::{Server, Streamed, stream};
 
 /// Where the releases are, for people.
-pub(super) const PAGE: &str = "https://github.com/trymakos/sonari/releases";
+pub(super) const PAGE: &str = "https://github.com/Affan0786isOP/elsewhere/releases";
 /// Where the changes of `version` are told, for people.
 pub(super) fn page_of(version: Version) -> String {
     format!("{PAGE}/tag/v{version}")
 }
 
 const HOST: &str = "github.com";
-const RELEASES: &str = "/trymakos/sonari/releases";
+const RELEASES: &str = "/Affan0786isOP/elsewhere/releases";
 /// The public half of the key releases are signed with. `scripts/sonari-update-key.ps1` makes both;
 /// with none here, no release is trusted and none is looked for.
 const KEY: &str = include_str!("update-key.txt");
@@ -719,7 +719,7 @@ mod tests {
         fn release(&self, version: &str, program: &[u8]) -> Manifest {
             let mut manifest = Manifest {
                 version: Version::parse(version).unwrap(),
-                file: "mako-sonari.exe".into(),
+                file: "elsewhere.exe".into(),
                 size: program.len() as u64,
                 sha256: Sha256::digest(program).into(),
                 signature: [0; 64],
@@ -773,8 +773,8 @@ mod tests {
         (port, served)
     }
 
-    const LATEST: &str = "/trymakos/sonari/releases/latest/download/sonari-update.json";
-    const PROGRAM: &str = "/trymakos/sonari/releases/download/v0.2.0/mako-sonari.exe";
+    const LATEST: &str = "/Affan0786isOP/elsewhere/releases/latest/download/sonari-update.json";
+    const PROGRAM: &str = "/Affan0786isOP/elsewhere/releases/download/v0.2.0/elsewhere.exe";
     const OLD: &[u8] = b"the one that runs";
     const NEW: &[u8] = b"the one that is newer";
 
@@ -786,7 +786,7 @@ mod tests {
     }
 
     fn about(folder: &Path, port: u16, key: [u8; 64]) -> About {
-        let path = folder.join("mako-sonari.exe");
+        let path = folder.join("elsewhere.exe");
         std::fs::write(&path, OLD).unwrap();
         About {
             here: Version::parse("0.1.0").unwrap(),
@@ -814,27 +814,27 @@ mod tests {
 
         // Only looked for, it is not brought.
         assert_eq!(find(&about, &told, false), (Stage::Found { version, size: NEW.len() as u64 }, None));
-        assert_eq!(files_in(&folder), ["mako-sonari.exe"]);
+        assert_eq!(files_in(&folder), ["elsewhere.exe"]);
         let found = find(&about, &told, true);
         assert_eq!(found, (Stage::Ready { version }, Some(release.clone())));
         assert_eq!(served.join().unwrap(), [LATEST, LATEST, PROGRAM]);
         settle(&about, &told, found);
         assert_eq!(told.state().look.stage, Stage::Ready { version });
         assert!(told.state().look.checked.is_some());
-        assert_eq!(files_in(&folder), ["mako-sonari.exe", "mako-sonari.exe.new"]);
+        assert_eq!(files_in(&folder), ["elsewhere.exe", "elsewhere.exe.new"]);
         assert_eq!(std::fs::read(&about.program.path).unwrap(), OLD, "nothing changes until it is put in place");
 
         let swapped = swap(&about.program, &release).unwrap();
         assert_eq!(std::fs::read(&about.program.path).unwrap(), NEW);
-        assert_eq!(files_in(&folder), ["mako-sonari.exe", "mako-sonari.exe.old"]);
+        assert_eq!(files_in(&folder), ["elsewhere.exe", "elsewhere.exe.old"]);
         // The new one would not start.
         swapped.undo(&about.program);
         assert_eq!(std::fs::read(&about.program.path).unwrap(), OLD);
-        assert_eq!(files_in(&folder), ["mako-sonari.exe", "mako-sonari.exe.new"]);
+        assert_eq!(files_in(&folder), ["elsewhere.exe", "elsewhere.exe.new"]);
 
         swap(&about.program, &release).unwrap();
         clear_old(&about.program);
-        assert_eq!(files_in(&folder), ["mako-sonari.exe"]);
+        assert_eq!(files_in(&folder), ["elsewhere.exe"]);
         let _ = std::fs::remove_dir_all(folder);
     }
 
@@ -848,7 +848,7 @@ mod tests {
             let about = about(&folder, port, signer.public);
             let found = find(&about, &Told::default(), true);
             served.join().unwrap();
-            assert_eq!(files_in(&folder), ["mako-sonari.exe"]);
+            assert_eq!(files_in(&folder), ["elsewhere.exe"]);
             found.0
         };
         let untrusted = Stage::Failed(Trouble::Untrusted);
@@ -873,7 +873,7 @@ mod tests {
         let about = About { starts, ..about(&folder, port, signer.public) };
         assert_eq!(find(&about, &Told::default(), true).0, Stage::Failed(Trouble::Untrusted));
         served.join().unwrap();
-        assert_eq!(files_in(&folder), ["mako-sonari.exe"]);
+        assert_eq!(files_in(&folder), ["elsewhere.exe"]);
         let _ = std::fs::remove_dir_all(folder);
     }
 
@@ -907,7 +907,7 @@ mod tests {
         // The release was taken back: what was brought of it goes.
         settle(&about, &told, (Stage::Newest, None));
         assert!(told.state().ready.is_none());
-        assert_eq!(files_in(&folder), ["mako-sonari.exe"]);
+        assert_eq!(files_in(&folder), ["elsewhere.exe"]);
         let _ = std::fs::remove_dir_all(folder);
     }
 
@@ -922,7 +922,7 @@ mod tests {
         let told = Told::default();
         told.stop.store(true, Ordering::Relaxed);
         assert_eq!(find(&about, &told, true).0, Stage::Found { version, size: NEW.len() as u64 });
-        assert_eq!(files_in(&folder), ["mako-sonari.exe"]);
+        assert_eq!(files_in(&folder), ["elsewhere.exe"]);
         std::fs::write(about.program.waiting(), NEW).unwrap();
         assert_eq!(find(&about, &told, true).0, Stage::Ready { version });
         assert_eq!(served.join().unwrap(), [LATEST, PROGRAM, LATEST]);
@@ -937,7 +937,7 @@ mod tests {
         let about = about(&folder, 1, signer.public);
         std::fs::write(about.program.waiting(), b"something else altogether").unwrap();
         assert_eq!(swap(&about.program, &release).unwrap_err(), Trouble::Untrusted);
-        assert_eq!(files_in(&folder), ["mako-sonari.exe"]);
+        assert_eq!(files_in(&folder), ["elsewhere.exe"]);
         assert_eq!(std::fs::read(&about.program.path).unwrap(), OLD);
         // An installer put its own there meanwhile: that one stays. Of another size, for a test is
         // so quick that both may have the same time.
@@ -945,22 +945,22 @@ mod tests {
         std::fs::write(&about.program.path, b"brought by an installer").unwrap();
         assert!(swap(&about.program, &release).unwrap().old.is_none());
         assert_eq!(std::fs::read(&about.program.path).unwrap(), b"brought by an installer");
-        assert_eq!(files_in(&folder), ["mako-sonari.exe"]);
+        assert_eq!(files_in(&folder), ["elsewhere.exe"]);
         let _ = std::fs::remove_dir_all(folder);
     }
 
     #[test]
     fn only_what_stepped_aside_is_cleared_away() {
         let folder = folder("clear");
-        let program = Program::at(folder.join("mako-sonari.exe"));
+        let program = Program::at(folder.join("elsewhere.exe"));
         for name in ["", ".new", ".old", ".old1", ".part", ".old-mine", ".older"] {
             std::fs::write(program.beside(name), b"x").unwrap();
         }
-        std::fs::write(folder.join("mako-sonari.old-1202.exe"), b"x").unwrap();
+        std::fs::write(folder.join("elsewhere.old-1202.exe"), b"x").unwrap();
         clear_old(&program);
         assert_eq!(
             files_in(&folder),
-            ["mako-sonari.exe", "mako-sonari.exe.new", "mako-sonari.exe.old-mine", "mako-sonari.exe.older", "mako-sonari.old-1202.exe"]
+            ["elsewhere.exe", "elsewhere.exe.new", "elsewhere.exe.old-mine", "elsewhere.exe.older", "elsewhere.old-1202.exe"]
         );
         let _ = std::fs::remove_dir_all(folder);
     }

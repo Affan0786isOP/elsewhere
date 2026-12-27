@@ -67,7 +67,7 @@ mod tests {
     use super::*;
 
     fn folder(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("mako-sonari-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("elsewhere-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("a folder for the test");
         dir

@@ -1964,18 +1964,18 @@ mod tests {
 
     #[test]
     fn a_sites_app_is_an_item_of_its_own_and_not_the_browser() {
-        const SONARI: &str = r"C:\Sonari\mako-sonari.exe";
+        const SONARI: &str = r"C:\Elsewhere\elsewhere.exe";
         let mut model = DockModel::from_config(&DockConfig { pinned: Vec::new(), ..DockConfig::default() });
         let windows = [
-            mk_win(1, "mako-sonari", SONARI, true),
-            mk_win(2, "mako.sonari.app.a1", SONARI, false),
-            mk_win(3, "mako.sonari.app.a2", SONARI, false),
+            mk_win(1, "elsewhere", SONARI, true),
+            mk_win(2, "elsewhere.browser.app.a1", SONARI, false),
+            mk_win(3, "elsewhere.browser.app.a2", SONARI, false),
         ];
         model.sync_windows(&windows, 1);
         let args = |id: &str| model.items().iter().find(|item| item.app_id == id).map(|item| item.args.clone());
-        assert_eq!(args("mako-sonari"), Some(Vec::new()));
-        assert_eq!(args("mako.sonari.app.a1"), Some(vec!["--app=a1".to_owned()]));
-        assert_eq!(args("mako.sonari.app.a2"), Some(vec!["--app=a2".to_owned()]));
+        assert_eq!(args("elsewhere"), Some(Vec::new()));
+        assert_eq!(args("elsewhere.browser.app.a1"), Some(vec!["--app=a1".to_owned()]));
+        assert_eq!(args("elsewhere.browser.app.a2"), Some(vec!["--app=a2".to_owned()]));
     }
 
     #[test]
@@ -1983,33 +1983,33 @@ mod tests {
         let app = |id: &str| PinnedApp {
             id: id.to_owned(),
             name: "Chat".to_owned(),
-            exec: r"C:\Old\mako-sonari.exe".to_owned(),
+            exec: r"C:\Old\elsewhere.exe".to_owned(),
             args: site_app_args(id),
         };
         let mut model = DockModel::from_config(&DockConfig { pinned: Vec::new(), ..DockConfig::default() });
         let there = |id: &str| match id {
-            "mako.sonari.app.a1" => SiteAppState::RunBy(r"D:\New\mako-sonari.exe".to_owned()),
-            id if id.starts_with("mako.sonari.app.") => SiteAppState::Gone,
+            "elsewhere.browser.app.a1" => SiteAppState::RunBy(r"D:\New\elsewhere.exe".to_owned()),
+            id if id.starts_with("elsewhere.browser.app.") => SiteAppState::Gone,
             _ => SiteAppState::Untold,
         };
         let others = model.pinned().len();
-        assert!(model.site_apps_changed(vec![app("mako.sonari.app.a1")], there, &[], 1));
+        assert!(model.site_apps_changed(vec![app("elsewhere.browser.app.a1")], there, &[], 1));
         assert_eq!(model.pinned().len(), others + 1);
         let kept = model.pinned().last().cloned().expect("the app");
-        assert_eq!((kept.id.as_str(), kept.exec.as_str()), ("mako.sonari.app.a1", r"D:\New\mako-sonari.exe"), "run from where it is now");
-        assert!(!model.site_apps_changed(vec![app("mako.sonari.app.a1")], there, &[], 1), "not twice");
+        assert_eq!((kept.id.as_str(), kept.exec.as_str()), ("elsewhere.browser.app.a1", r"D:\New\elsewhere.exe"), "run from where it is now");
+        assert!(!model.site_apps_changed(vec![app("elsewhere.browser.app.a1")], there, &[], 1), "not twice");
         assert!(!model.site_apps_changed(Vec::new(), |_| SiteAppState::Untold, &[], 1), "what cannot be told changes nothing");
-        assert!(model.site_apps_changed(Vec::new(), |id| if id.starts_with("mako.sonari") { SiteAppState::Gone } else { SiteAppState::Untold }, &[], 1));
+        assert!(model.site_apps_changed(Vec::new(), |id| if id.starts_with("elsewhere.browser") { SiteAppState::Gone } else { SiteAppState::Untold }, &[], 1));
         assert_eq!(model.pinned().len(), others);
         // One that is only among the recent ones, as when its window closed after it was taken away.
         let known = |_: &str| SiteAppState::RunBy(String::new());
         model.set_show_recents(true, &[], 1);
-        assert!(model.set_recent_apps(vec![app("mako.sonari.app.a2"), app("mako.sonari.app.a1")], &[], 1));
+        assert!(model.set_recent_apps(vec![app("elsewhere.browser.app.a2"), app("elsewhere.browser.app.a1")], &[], 1));
         assert!(!model.recent_site_apps_changed(known, &[], 1), "both are there");
         assert!(model.recent_site_apps_changed(there, &[], 1), "the row is laid out again");
         let recent: Vec<&str> = model.recent_apps().iter().map(|app| app.id.as_str()).collect();
-        assert_eq!(recent, ["mako.sonari.app.a1"]);
-        assert!(!model.items().iter().any(|item| item.app_id == "mako.sonari.app.a2"));
+        assert_eq!(recent, ["elsewhere.browser.app.a1"]);
+        assert!(!model.items().iter().any(|item| item.app_id == "elsewhere.browser.app.a2"));
     }
 
     #[test]

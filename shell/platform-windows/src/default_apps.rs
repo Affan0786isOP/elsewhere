@@ -163,7 +163,7 @@ pub fn defaults_backup_path() -> PathBuf {
     std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("MakoShell")
+        .join("Elsewhere")
         .join("defaults-restore.txt")
 }
 
@@ -689,15 +689,15 @@ pub fn handle_default_apps_cli(args: &[String]) -> Option<Result<(), String>> {
 }
 
 /// Registered application name under `HKCU\Software\RegisteredApplications` for Sonari.
-pub const SONARI_APP_NAME: &str = "Sonari";
+pub const SONARI_APP_NAME: &str = "Elsewhere";
 /// `ms-settings:` deep link that opens Windows 11 Default Apps directly on Sonari's page.
-pub const SONARI_DEFAULT_APPS_URI: &str = "ms-settings:defaultapps?registeredAppUser=Sonari";
-const SONARI_CAPABILITIES_PATH: &str = r"Software\Clients\StartMenuInternet\Sonari\Capabilities";
-const SONARI_CLIENT_KEY: &str = r"Software\Clients\StartMenuInternet\Sonari";
-const SONARI_PROGRAM_KEY: &str = r"Software\Classes\Applications\mako-sonari.exe";
-const SONARI_AUMID: &str = "Mako.Sonari";
-const SONARI_HTML_PROGID: &str = "SonariHTML";
-const SONARI_URL_PROGID: &str = "SonariURL";
+pub const SONARI_DEFAULT_APPS_URI: &str = "ms-settings:defaultapps?registeredAppUser=Elsewhere";
+const SONARI_CAPABILITIES_PATH: &str = r"Software\Clients\StartMenuInternet\Elsewhere\Capabilities";
+const SONARI_CLIENT_KEY: &str = r"Software\Clients\StartMenuInternet\Elsewhere";
+const SONARI_PROGRAM_KEY: &str = r"Software\Classes\Applications\elsewhere.exe";
+const SONARI_AUMID: &str = "Elsewhere.Browser";
+const SONARI_HTML_PROGID: &str = "ElsewhereHTML";
+const SONARI_URL_PROGID: &str = "ElsewhereURL";
 
 const SONARI_URL_ASSOCIATIONS: &[(&str, &str)] = &[
     ("http", SONARI_URL_PROGID),
@@ -797,7 +797,7 @@ fn unregister_sonari_under(root: &str, exe: &Path) -> bool {
 }
 
 /// Where Sonari's installer says what it installed, for Windows' list of apps.
-const SONARI_ENTRY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\MakoSonari";
+const SONARI_ENTRY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Elsewhere";
 
 /// Has Windows' list of apps say `version` of the installed Sonari, when that is `exe`: one that
 /// updated itself is not the one its installer wrote there.
@@ -847,8 +847,8 @@ fn register_sonari_under(root: &str, exe: &Path) -> Result<(), String> {
     let icon = sonari_icon_ref(exe);
 
     for (progid, label, is_url) in [
-        (SONARI_HTML_PROGID, "Sonari HTML Document", false),
-        (SONARI_URL_PROGID, "Sonari URL", true),
+        (SONARI_HTML_PROGID, "Elsewhere HTML Document", false),
+        (SONARI_URL_PROGID, "Elsewhere URL", true),
     ] {
         let base = format!(r"Software\Classes\{progid}");
         set_hkcu_str(&base, None, label)?;
@@ -919,7 +919,7 @@ mod tests {
 
     impl TestRoot {
         fn new(name: &str) -> Self {
-            Self(format!(r"Software\MakoShell-test-{name}-{}\", std::process::id()))
+            Self(format!(r"Software\Elsewhere-test-{name}-{}\", std::process::id()))
         }
     }
 
@@ -935,7 +935,7 @@ mod tests {
     fn a_sonari_takes_back_its_own_registration_and_no_other() {
         let test = TestRoot::new("browser");
         let root = test.0.as_str();
-        let (mine, other) = (Path::new(r"C:\Sonari\mako-sonari.exe"), Path::new(r"D:\Mako\mako-sonari.exe"));
+        let (mine, other) = (Path::new(r"C:\Elsewhere\elsewhere.exe"), Path::new(r"D:\Mako\elsewhere.exe"));
         assert!(!unregister_sonari_under(root, mine), "there is none yet");
         register_sonari_under(root, mine).unwrap();
         let program = format!(r"{root}{SONARI_PROGRAM_KEY}\shell\open\command");
@@ -954,12 +954,12 @@ mod tests {
     fn the_list_of_apps_hears_of_an_update_of_the_installed_sonari_alone() {
         let test = TestRoot::new("entry");
         let entry = format!("{}Entry", test.0);
-        let exe = Path::new(r"C:\Users\me\AppData\Local\Programs\Sonari\mako-sonari.exe");
+        let exe = Path::new(r"C:\Users\me\AppData\Local\Programs\Elsewhere\elsewhere.exe");
         refresh_entry(&entry, exe, "0.2.0");
         assert_eq!(hkcu_str(&entry, Some("DisplayVersion")), None, "never installed: nothing is made");
-        set_hkcu_str(&entry, Some("InstallLocation"), r"C:\Users\me\AppData\Local\Programs\Sonari\").unwrap();
+        set_hkcu_str(&entry, Some("InstallLocation"), r"C:\Users\me\AppData\Local\Programs\Elsewhere\").unwrap();
         set_hkcu_str(&entry, Some("DisplayVersion"), "0.1.0").unwrap();
-        refresh_entry(&entry, Path::new(r"D:\dist\mako-sonari.exe"), "0.3.0");
+        refresh_entry(&entry, Path::new(r"D:\dist\elsewhere.exe"), "0.3.0");
         assert_eq!(hkcu_str(&entry, Some("DisplayVersion")).as_deref(), Some("0.1.0"), "that one is another");
         refresh_entry(&entry, exe, "0.2.0");
         assert_eq!(hkcu_str(&entry, Some("DisplayVersion")).as_deref(), Some("0.2.0"));
@@ -967,14 +967,14 @@ mod tests {
 
     #[test]
     fn formats_sonari_browser_registration_values() {
-        let exe = Path::new(r"C:\Users\Deon\AppData\Local\Programs\Sonari\mako-sonari.exe");
+        let exe = Path::new(r"C:\Users\Deon\AppData\Local\Programs\Elsewhere\elsewhere.exe");
         assert_eq!(
             sonari_open_command(exe),
-            r#""C:\Users\Deon\AppData\Local\Programs\Sonari\mako-sonari.exe" "%1""#
+            r#""C:\Users\Deon\AppData\Local\Programs\Elsewhere\elsewhere.exe" "%1""#
         );
         assert_eq!(
             sonari_icon_ref(exe),
-            r"C:\Users\Deon\AppData\Local\Programs\Sonari\mako-sonari.exe,0"
+            r"C:\Users\Deon\AppData\Local\Programs\Elsewhere\elsewhere.exe,0"
         );
         assert!(SONARI_URL_ASSOCIATIONS.iter().any(|(s, _)| *s == "http"));
         assert!(SONARI_URL_ASSOCIATIONS.iter().any(|(s, _)| *s == "https"));
@@ -1048,12 +1048,12 @@ mod tests {
                 "--apply-taskmgr-default".to_string(),
                 "on".to_string(),
                 "--backup-path".to_string(),
-                r"C:\Users\Daniel\AppData\Roaming\MakoShell\defaults-restore.txt".to_string(),
+                r"C:\Users\Daniel\AppData\Roaming\Elsewhere\defaults-restore.txt".to_string(),
             ]),
             Some(TaskmgrCliCommand {
                 enabled: true,
                 backup_path: Some(PathBuf::from(
-                    r"C:\Users\Daniel\AppData\Roaming\MakoShell\defaults-restore.txt"
+                    r"C:\Users\Daniel\AppData\Roaming\Elsewhere\defaults-restore.txt"
                 )),
             })
         );

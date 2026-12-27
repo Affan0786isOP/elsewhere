@@ -28,7 +28,7 @@ use crate::tracker::to_wide_null;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const RUN_SUBKEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
-const RUN_VALUE_NAME: PCWSTR = w!("MakoShell");
+const RUN_VALUE_NAME: PCWSTR = w!("Elsewhere");
 const APPBAR_REASSERT_COOLDOWN: Duration = Duration::from_millis(500);
 
 /// Custom Win32 callback message id delivered by Windows Shell to a Top Menu Bar AppBar HWND.
@@ -396,7 +396,7 @@ fn saved_state_path() -> std::path::PathBuf {
     std::env::var_os("APPDATA")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("MakoShell")
+        .join("Elsewhere")
         .join("taskbar-restore.txt")
 }
 
@@ -767,7 +767,7 @@ pub fn set_autostart_enabled(enabled: bool) -> Result<(), PortError> {
         unsafe { RegSetValueExW(key.0, RUN_VALUE_NAME, Some(0), REG_SZ, Some(bytes)) }
             .ok()
             .map_err(|e| PortError::OsError {
-                op: "RegSetValueExW(MakoShell)",
+                op: "RegSetValueExW(Elsewhere)",
                 message: e.to_string(),
             })?;
     } else {

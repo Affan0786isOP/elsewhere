@@ -333,7 +333,7 @@ fn data_dir() -> PathBuf {
     std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("MakoShell")
+        .join("Elsewhere")
 }
 
 /// A browser's name as Settings shows it.
@@ -477,7 +477,7 @@ const PREFS_MIN: (i32, i32) = (320, 160);
 
 fn window_config(rect: ScreenRect, dark: bool, glass: bool, title: &str, settings: bool, least: (i32, i32)) -> AppWindowConfig {
     AppWindowConfig {
-        class_name: "MakoSonariWindow".to_string(),
+        class_name: "ElsewhereWindow".to_string(),
         title: title.to_string(),
         initial_rect: rect,
         min_size: least,

@@ -316,8 +316,8 @@ mod tests {
         let (t, set) = (t(), SonariSettings::default());
         let first = |speaks, windows| targets(&set, t, Reader::new(speaks, windows)).0.remove(0);
         assert_eq!(first(Language::EnUs, "ja-JP"), "Windows’ language (Japanese)");
-        assert_eq!(first(Language::EnUs, "en-GB"), "Sonari’s language (English)");
-        assert_eq!(first(Language::PtBr, "ja-JP"), "Sonari’s language (Portuguese)");
+        assert_eq!(first(Language::EnUs, "en-GB"), "Elsewhere’s language (English)");
+        assert_eq!(first(Language::PtBr, "ja-JP"), "Elsewhere’s language (Portuguese)");
         let mut sample = Sample::default();
         sample.about.reader = Reader::new(Language::EnUs, "ja-JP");
         let page = page(&sample.facts(t));

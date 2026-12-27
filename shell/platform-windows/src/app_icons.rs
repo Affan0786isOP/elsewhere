@@ -41,7 +41,7 @@ struct Shelf {
 static SHELF: LazyLock<Mutex<Shelf>> = LazyLock::new(Mutex::default);
 
 fn folders() -> Vec<PathBuf> {
-    let own = std::env::var_os("APPDATA").map(|data| Path::new(&data).join("MakoShell").join("icons"));
+    let own = std::env::var_os("APPDATA").map(|data| Path::new(&data).join("Elsewhere").join("icons"));
     let with_mako = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join("icons")));
     own.into_iter().chain(with_mako).collect()
 }
