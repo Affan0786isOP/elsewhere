@@ -243,6 +243,7 @@ pub(super) enum Key {
     BrowserSync,
     SyncFolder,
     UpdateToken,
+    TokenPage,
     /// The installed extension `n`th: on or off, its page, remove it.
     ExtEnabled(usize),
     /// Its button is in the toolbar.
@@ -1088,7 +1089,7 @@ pub(super) fn groups(
             let mut auto = group("", vec![toggle(Key::AutoUpdate, t.update_auto, set.auto_update)]);
             auto.note = t.update_auto_note.to_string();
             vec![
-                group("", vec![update_row(t, about), button(Key::UpdateToken, t.update_token, t.update_token_paste).noted(&about.token_status)]),
+                group("", vec![update_row(t, about), button(Key::TokenPage, t.update_token_make, t.update_token_page), button(Key::UpdateToken, t.update_token, t.update_token_paste).noted(&about.token_status)]),
                 auto,
                 group(
                     "",
@@ -1398,7 +1399,7 @@ pub(super) mod tests {
             Key::BlockTrackers, Key::BlockAds, Key::CloseNotices, Key::PrivacyReport, Key::SafeBrowsing, Key::HttpsFirst, Key::JavaScript, Key::Certificates, Key::Import, Key::MemorySaver,
             Key::DownloadsShowDone, Key::DownloadsInParts, Key::DownloadsKept, Key::OpenSafe, Key::AppLanguage, Key::PageLanguage, Key::HardwareAcceleration, Key::Proxy,
             Key::Develop, Key::UserAgent, Key::Reset, Key::StartBackground, Key::StartSoft, Key::StartMonitor, Key::ReduceMotion, Key::UpdateNow, Key::AutoUpdate, Key::UpdateNotes,
-            Key::BrowserSync, Key::SyncFolder, Key::UpdateToken,
+            Key::BrowserSync, Key::SyncFolder, Key::UpdateToken, Key::TokenPage,
         ] {
             assert!(keys.contains(&key), "{key:?} is nowhere");
         }

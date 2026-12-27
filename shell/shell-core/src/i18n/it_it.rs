@@ -1503,6 +1503,8 @@ pub const SONARI: SonariStrings = SonariStrings {
     sync_taken: "Un altro programma usa ciò che serve alla sincronizzazione. Riavvia il PC e riprova.",
     update_token: "Token di accesso GitHub",
     update_token_note: "Gli aggiornamenti arrivano da un repository privato. Crea un token che possa solo leggerne il contenuto, copialo e premi Incolla.",
+    update_token_make: "Crea un token su GitHub",
+    update_token_page: "Apri GitHub",
     update_token_paste: "Incolla",
     update_token_kept: "Salvato e cifrato da Windows. Incollane un altro per sostituirlo.",
     update_token_none: "Negli appunti non c’è un token GitHub. Copialo e premi Incolla.",

@@ -23,7 +23,7 @@ By hand on Windows: `.\scripts\package.ps1` (needs NSIS 3) makes the same in `di
 
 ### The token
 
-A private repository shows its releases only to its owner. GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token:
+A private repository shows its releases only to its owner. Elsewhere → Settings → About → **Open GitHub** shows the page for a new token with all but the repository filled in. By hand: GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token:
 
 - Repository access: *Only select repositories* → `elsewhere`
 - Permissions: *Contents* → **Read-only**. Nothing else.
