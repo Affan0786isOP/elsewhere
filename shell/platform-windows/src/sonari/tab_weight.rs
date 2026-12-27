@@ -88,7 +88,10 @@ fn one(infos: &ICoreWebView2ProcessExtendedInfoCollection, n: u32) -> Option<(u6
             return None;
         }
         process.ProcessId(&mut pid).ok()?;
-        let frames = info.AssociatedFrameInfos().ok()?.GetIterator().ok()?;
+        // Held until the last frame is read: the engine's iterator does not keep it, and reading on
+        // without it crashes.
+        let held = info.AssociatedFrameInfos().ok()?;
+        let frames = held.GetIterator().ok()?;
         let mut pages = Vec::new();
         let mut more = windows_core_wv::BOOL::default();
         let _ = frames.HasCurrent(&mut more);
@@ -101,6 +104,8 @@ fn one(infos: &ICoreWebView2ProcessExtendedInfoCollection, n: u32) -> Option<(u6
             more = false.into();
             let _ = frames.MoveNext(&mut more);
         }
+        drop(frames);
+        drop(held);
         Some((memory_of(u32::try_from(pid).ok()?)?, pages))
     }
 }

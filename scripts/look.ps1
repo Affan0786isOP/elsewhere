@@ -16,14 +16,33 @@ $exe = (Resolve-Path $Program).Path
 $app = Start-Process $exe -PassThru
 Start-Sleep 15
 Save-Screen "1-first-start"
-if ($app.HasExited) { throw "It closed by itself with $($app.ExitCode)" }
+function Assert-Open([string]$When) {
+    if ($app.HasExited) { throw ("It closed $When with 0x{0:X8}" -f $app.ExitCode) }
+    $engine = @(Get-Process msedgewebview2 -ErrorAction SilentlyContinue).Count
+    "${When}: $((Get-Process -Id $app.Id).MainWindowTitle) ($engine engine processes)"
+    if (-not $engine) { throw "No page engine is running $When" }
+}
 Start-Process $exe "https://example.com/"
-Start-Sleep 15
+Start-Sleep 20
 Save-Screen "2-page"
-$running = @(Get-Process elsewhere -ErrorAction SilentlyContinue)
-"Windows: " + (($running | ForEach-Object MainWindowTitle) -join " | ")
-"Page engine: " + @(Get-Process msedgewebview2 -ErrorAction SilentlyContinue).Count + " processes"
-Get-ChildItem "$env:LOCALAPPDATA\Elsewhere", "$env:APPDATA\Elsewhere" -Recurse -Depth 1 -ErrorAction SilentlyContinue | ForEach-Object FullName
-if (-not $running) { throw "It is not running any more" }
-if (-not (Get-Process msedgewebview2 -ErrorAction SilentlyContinue)) { throw "No page engine started" }
-$running | Stop-Process -Force
+Assert-Open "after a page"
+Stop-Process -Id $app.Id -Force
+Start-Sleep 3
+# Again as somebody who has been through the welcome.
+$kept = Get-ChildItem "$env:APPDATA\Elsewhere" -Filter sonari.json
+$set = Get-Content $kept.FullName -Raw | ConvertFrom-Json -AsHashtable
+$set["welcomed"] = $true
+$set | ConvertTo-Json -Depth 50 | Set-Content $kept.FullName -Encoding utf8NoBOM
+$app = Start-Process $exe -PassThru
+Start-Sleep 12
+Save-Screen "3-start-page"
+Assert-Open "on the start page"
+$n = 4
+foreach ($page in "https://example.com/", "https://en.wikipedia.org/wiki/Comet", "https://github.com/rust-lang/rust") {
+    Start-Process $exe $page
+    Start-Sleep 12
+    Save-Screen "$n-page"
+    Assert-Open "after $page"
+    $n++
+}
+Stop-Process -Id $app.Id -Force
