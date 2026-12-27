@@ -1507,7 +1507,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     update_token_paste: "Paste",
     update_token_kept: "Saved, and encrypted by Windows. Paste another to replace it.",
     update_token_none: "The clipboard has no GitHub token. Copy it, then press Paste.",
-    update_token_needed: "GitHub shows no release. A private repository needs a token that works: paste it below.",
+    update_token_needed: "No release to see. A private repository needs a token.",
     browser_comet: "Comet",
     import_none: "No other browser found on this PC.",
     import_file_done: "From the file: {0}.",

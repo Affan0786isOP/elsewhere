@@ -77,4 +77,4 @@ When filing a [Bug Report](https://github.com/trymakos/mako/issues/new?template=
 3. **Configuration (redact personal paths if needed):**
    - `%APPDATA%\MakoShell\dock.json`
    - `%APPDATA%\MakoShell\finder.json`
-4. **Finder performance stalls:** Capture a phase trace using `MAKO_PERF_TRACE` as described in [docs/perf.md](perf.md).
+4. **Finder performance stalls:** Capture a phase trace using `MAKO_PERF_TRACE` as described in [docs/mako/perf.md](perf.md).

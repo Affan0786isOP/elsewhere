@@ -14,7 +14,7 @@ Dock-style magnification, a hover card with page pictures, and drag to reorder o
 **Tech Stack:** Rust; the CPU canvas (`mako_ui::canvas`); `tidal_glass::math::Spring1D`; and
 `comp_backdrop::TopLayer` for the card.
 
-**Spec:** `docs/superpowers/specs/2026-12-21-sonari-tab-drops-design.md`
+**Spec:** `docs/mako/superpowers/specs/2026-12-21-sonari-tab-drops-design.md`
 
 ## Global Constraints
 

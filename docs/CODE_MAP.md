@@ -1,0 +1,54 @@
+# Where things are
+
+## Crates that make Elsewhere
+
+| Folder | What it is |
+| --- | --- |
+| `shell/sonari-bin` | The program: `main.rs`, the version, the icons (`assets/`), the resources (`build.rs`) |
+| `shell/platform-windows/src/sonari` | The browser: windows, drawing, WebView2, updates |
+| `shell/platform-windows/src` | What it stands on: `app_window.rs` (a window and its message loop), `app_kit/` (clipboard, menus), `web.rs` (HTTPS requests), `default_apps.rs` (default browser) |
+| `shell/shell-core/src/sonari` | The logic, with tests that run anywhere: tabs, library, settings, sync, versions |
+| `shell/shell-core/src/i18n` | All texts, one file per language |
+| `crates/mako-ui`, `mako-chrome`, `tidal-glass` | Drawing on the CPU canvas, text fields, springs, the glass |
+
+The other crates (`finder-*`, `notes-*`, `shell-bin`, `space-*`…) are Mako's other programs. They compile, are not shipped, and can be left alone.
+
+## The browser: `shell/platform-windows/src/sonari`
+
+Each file starts with `//!` lines that say what it is for; `head -5 *.rs` is a good tour.
+
+| About | Files |
+| --- | --- |
+| Program and windows | `together.rs` (all windows of one program, what one asks of the others: `Order`), `mod.rs` (`SonariApp`, the state of one window, its frame loop and commands), `desk.rs` (a second start hands its address to the first) |
+| Pages | `web.rs` and `web_*.rs` (WebView2), `*.js` (what is put into pages), `page_rules.rs` |
+| Toolbar and tabs | `scene.rs` (drawing), `layout.rs`, `input.rs`, `tab_*.rs`, `drops_view.rs`, `group_*.rs`, `halves.rs` (two pages side by side) |
+| Start Page | `pages.rs`, `start_*.rs`, `sky/` (the four pictures), `widgets/` |
+| Settings | `prefs.rs` (what each section has), `prefs_form.rs` (how it looks), `prefs_press.rs` (what a click does), `prefs_window.rs` |
+| Sync with other browsers | `sync_work.rs`, `companion/` (the extension) → [SYNC.md](SYNC.md) |
+| Import | `import.rs` (the other browsers' files), `import_icons.rs`, `welcome*.rs` |
+| Passwords and forms | `autofill.rs`, `autofill.js`; the choosing and matching in `shell-core/src/sonari/autofill.rs` |
+| Extensions | `extensions.rs` (getting one), `extensions_ui.rs`, `extension_buttons.rs`, `store.rs` + `store.js` (the Chrome Web Store's own button) |
+| Blocking | `guard.rs`, `block_lists.rs`, `blocklists/`, `hide_*.rs`, `consent.js` (cookie notices) |
+| Updates | `update.rs`, `update_ui.rs`, `github_token.rs` → [RELEASES.md](RELEASES.md) |
+| Languages of pages | `translat*.rs`, `translator/` |
+| Reading aloud, reader | `voice.rs`, `listen_*.rs`, `reader*` |
+
+## The logic: `shell/shell-core/src/sonari`
+
+`settings.rs` (every setting, and the sky that follows the time), `library.rs`/`favorites.rs`/`history.rs`, `open_tabs.rs`, `groups.rs`, `omnibox.rs` + `suggest.rs` (the address field), `start/` (the widgets), `sync.rs` + `sync_door.rs`, `update.rs`, `autofill.rs`, `profiles.rs`.
+
+## What it keeps on the PC
+
+| Where | What |
+| --- | --- |
+| `%APPDATA%\Elsewhere\sonari.json` | settings and windows |
+| `%APPDATA%\Elsewhere\sonari-library.json` | bookmarks, history, reading list |
+| `%APPDATA%\Elsewhere\sonari-autofill.dat` | passwords and form entries, encrypted by the Windows account (DPAPI) |
+| `%APPDATA%\Elsewhere\github-token.dat` | the GitHub token, encrypted the same way |
+| `%APPDATA%\Elsewhere\elsewhere-sync.json` | the sync secret and what was last had in common with each browser |
+| `%APPDATA%\Elsewhere\SonariExtensions` | the extensions that were added |
+| `%LOCALAPPDATA%\Elsewhere\Elsewhere` | the engine's profile: cookies, caches, logins to sites |
+| `%LOCALAPPDATA%\Elsewhere\elsewhere-sync` | the extension the other browsers load |
+| `%LOCALAPPDATA%\Programs\Elsewhere` | the program, when installed with the setup |
+
+Other profiles have the same files with the profile's id in the name.

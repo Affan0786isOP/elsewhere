@@ -8,7 +8,7 @@ real HTML. Nothing runs between interactions.
 
 **Tech stack:** Vite, TypeScript, Gabarito (self-hosted), no UI framework, no runtime dependency.
 
-**Spec:** `docs/superpowers/specs/2026-12-15-mako-landing-design.md`
+**Spec:** `docs/mako/superpowers/specs/2026-12-15-mako-landing-design.md`
 
 ## Global constraints
 

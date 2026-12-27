@@ -1506,7 +1506,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     update_token_paste: "Incolla",
     update_token_kept: "Salvato e cifrato da Windows. Incollane un altro per sostituirlo.",
     update_token_none: "Negli appunti non c’è un token GitHub. Copialo e premi Incolla.",
-    update_token_needed: "GitHub non mostra alcuna versione. Un repository privato richiede un token valido: incollalo qui sotto.",
+    update_token_needed: "Nessuna versione visibile. Serve un token valido.",
     browser_comet: "Comet",
     import_none: "Nessun altro browser trovato su questo PC.",
     import_file_done: "Dal file: {0}.",

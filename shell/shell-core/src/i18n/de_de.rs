@@ -1506,7 +1506,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     update_token_paste: "Einsetzen",
     update_token_kept: "Gesichert und von Windows verschlüsselt. Ein anderes einsetzen, um es zu ersetzen.",
     update_token_none: "In der Zwischenablage ist kein GitHub-Token. Kopieren und dann auf Einsetzen klicken.",
-    update_token_needed: "GitHub zeigt keine Version. Ein privates Repository braucht ein gültiges Token: unten einsetzen.",
+    update_token_needed: "Keine Version sichtbar. Ein gültiges Token fehlt.",
     browser_comet: "Comet",
     import_none: "Auf diesem PC wurde kein anderer Browser gefunden.",
     import_file_done: "Aus der Datei: {0}.",

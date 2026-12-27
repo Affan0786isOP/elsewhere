@@ -1507,7 +1507,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     update_token_paste: "Colar",
     update_token_kept: "Salvo e criptografado pelo Windows. Cole outro para substituir.",
     update_token_none: "A área de transferência não tem um token do GitHub. Copie e clique em Colar.",
-    update_token_needed: "O GitHub não mostra nenhuma versão. Um repositório privado precisa de um token válido: cole abaixo.",
+    update_token_needed: "Nenhuma versão visível. É preciso um token válido.",
     browser_comet: "Comet",
     import_none: "Nenhum outro navegador encontrado neste PC.",
     import_file_done: "Do arquivo: {0}.",

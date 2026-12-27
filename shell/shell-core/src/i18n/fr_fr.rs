@@ -1513,7 +1513,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     update_token_paste: "Coller",
     update_token_kept: "Enregistré et chiffré par Windows. Collez-en un autre pour le remplacer.",
     update_token_none: "Le presse-papiers ne contient pas de jeton GitHub. Copiez-le, puis cliquez sur Coller.",
-    update_token_needed: "GitHub ne montre aucune version. Un dépôt privé demande un jeton valide : collez-le ci-dessous.",
+    update_token_needed: "Aucune version visible. Il faut un jeton valide.",
     browser_comet: "Comet",
     import_none: "Aucun autre navigateur trouvé sur ce PC.",
     import_file_done: "Depuis le fichier : {0}.",
