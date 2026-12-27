@@ -246,6 +246,8 @@ pub(super) struct Shared {
     pub(super) copies: super::offline::Copies,
     /// Newer versions of Sonari.
     pub(super) updates: Updater,
+    /// Sync with the other browsers.
+    pub(super) sync: super::sync_work::Sync,
     /// Where the window of the settings was left on the screen, and in the settings.
     pub(super) settings_spot: Cell<Option<(i32, i32)>>,
     pub(super) settings_place: RefCell<Place>,
@@ -706,6 +708,7 @@ fn between(shared: &Rc<Shared>, windows: &mut Vec<Window>) {
             None => Order::Open(Opening::launch(&args)),
         });
     }
+    sync(shared, windows);
     loop {
         let next = shared.orders.borrow_mut().pop_front();
         let Some(order) = next else {
@@ -737,6 +740,35 @@ fn between(shared: &Rc<Shared>, windows: &mut Vec<Window>) {
     let last = shared.last.take();
     for order in last {
         carry_out(shared, order, windows);
+    }
+}
+
+/// Answers the extension in the other browsers.
+fn sync(shared: &Shared, windows: &[Window]) {
+    let Some(on) = windows.iter().find(|w| !w.is_leaving()).and_then(|w| w.with(|_, app| app.prefs.settings.browser_sync)) else {
+        return;
+    };
+    shared.sync.turn(on);
+    while let Some((asked, answer)) = shared.sync.next() {
+        let first = last_used_of(windows, Some(shell_core::sonari::profiles::FIRST));
+        let reply = if asked.to == "/open" {
+            let url = serde_json::from_str::<serde_json::Value>(&asked.body).ok().and_then(|v| Some(v.get("url")?.as_str()?.to_string()));
+            match url.filter(|url| url.starts_with("https://") || url.starts_with("http://")) {
+                Some(url) => {
+                    shared.order(Order::Show { profile: shell_core::sonari::profiles::FIRST.to_string(), url, post: None });
+                    Ok("{}".to_string())
+                }
+                None => Err(400),
+            }
+        } else if let Some((reply, changed)) = first.and_then(|w| w.with(|_, app| app.answer_sync(&asked, &shared.sync))) {
+            if let Some(window) = first.filter(|_| changed) {
+                shared.order(Order::Library { from: window.hwnd() });
+            }
+            reply
+        } else {
+            Err(503)
+        };
+        let _ = answer.send(reply);
     }
 }
 
@@ -795,7 +827,9 @@ impl Shared {
     fn count(&self, windows: &[Window]) {
         let peers = windows.iter().filter(|w| !w.is_leaving() && !is_settings(w));
         *self.peers.borrow_mut() = peers.filter_map(|w| w.with(|_, app| Peer { hwnd: w.hwnd(), kin: app.kin(), app: app.is_app() })).collect();
-        self.updates.rings(windows.iter().filter_map(|w| w.with(|window, _| window.wake_handle())).collect());
+        let bells: Vec<_> = windows.iter().filter_map(|w| w.with(|window, _| window.wake_handle())).collect();
+        self.sync.rings(bells.clone());
+        self.updates.rings(bells);
     }
 }
 

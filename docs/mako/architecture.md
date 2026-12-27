@@ -130,7 +130,7 @@ flowchart TB
   - File lists, icon grids, Miller columns, and preview panes render via `FinderRenderer` into a BGRA framebuffer with dirty-region `BitBlt` presentation for fast, low-memory updates even in large directories.
 - **Asynchronous Worker Architecture:**
   - Dedicated background threads handle directory enumeration / file operations (`mako-finder-fs`), Win32 Shell icon extraction (`mako-finder-icons`), image/PDF thumbnail decoding, and Quick Look previews without blocking the UI thread.
-  - See [docs/perf.md](perf.md) for phase-level latency instrumentation.
+  - See [docs/mako/perf.md](perf.md) for phase-level latency instrumentation.
 
 ## Dock ↔ Finder IPC (`shell-ipc`)
 

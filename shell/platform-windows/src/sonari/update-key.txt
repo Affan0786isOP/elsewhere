@@ -1,2 +1,2 @@
-# The public half of the key Elsewhere's releases are signed with (ECDSA P-256, x and y in hexadecimal).
-# None yet: with none here, no release is trusted and none is looked for.
+# The public half of a key to sign Elsewhere's releases with (ECDSA P-256, x and y in hexadecimal).
+# There is none, by choice: docs/RELEASES.md says why. With one here, only releases signed with it are taken.

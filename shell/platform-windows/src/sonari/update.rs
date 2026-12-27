@@ -2,10 +2,10 @@
 //!
 //! One [`Updater`] serves all the windows. What takes time runs on a thread of its own and rings the
 //! windows as it goes. A release says what is in it, signed ([`Manifest`]); its program is written
-//! beside the one that runs (`mako-sonari.exe.new`) and has to be exactly what was signed.
+//! beside the one that runs (`elsewhere.exe.new`) and has to be exactly what was signed.
 //!
 //! Windows lets the file of a running program be renamed, not written over: this one steps aside
-//! (`mako-sonari.exe.old`) and the new one takes its name, so that shortcuts, the taskbar and the
+//! (`elsewhere.exe.old`) and the new one takes its name, so that shortcuts, the taskbar and the
 //! default browser go on working. The old file goes the next time Sonari starts.
 
 use std::ffi::OsString;
@@ -27,7 +27,7 @@ use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitFo
 use windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
 
 use crate::app_window::AppWakeHandle;
-use crate::web::{Server, Streamed, stream};
+use crate::web::{Server, Streamed, stream_with};
 
 /// Where the releases are, for people.
 pub(super) const PAGE: &str = "https://github.com/Affan0786isOP/elsewhere/releases";
@@ -36,10 +36,12 @@ pub(super) fn page_of(version: Version) -> String {
     format!("{PAGE}/tag/v{version}")
 }
 
-const HOST: &str = "github.com";
-const RELEASES: &str = "/Affan0786isOP/elsewhere/releases";
-/// The public half of the key releases are signed with. `scripts/sonari-update-key.ps1` makes both;
-/// with none here, no release is trusted and none is looked for.
+const HOST: &str = "api.github.com";
+const RELEASES: &str = "/repos/Affan0786isOP/elsewhere/releases";
+/// What says which version a release is, among its files.
+const MANIFEST: &str = "elsewhere-update.json";
+/// The public half of the key releases are signed with. With none here, what GitHub gives over HTTPS
+/// for the owner's token is trusted as it is, and has to be exactly what the release says.
 const KEY: &str = include_str!("update-key.txt");
 /// A build to try updating with: the port of a server of this PC's and the key it signs with, both
 /// set when it is built. A Sonari for people has none, and nothing can give it one later.
@@ -63,7 +65,7 @@ const SETTLES: Duration = Duration::from_secs(20);
 /// of nothing else. It costs a wake, and draws nothing.
 const ASKS_EVERY: Duration = Duration::from_secs(15 * 60);
 /// What a release says of itself is a few lines.
-const MANIFEST_MOST: usize = 64 << 10;
+const MANIFEST_MOST: usize = 1 << 20;
 /// How often the windows hear how much came.
 const TELLS_EVERY: Duration = Duration::from_millis(150);
 
@@ -72,6 +74,8 @@ const TELLS_EVERY: Duration = Duration::from_millis(150);
 struct Source {
     server: Server,
     key: Option<[u8; 64]>,
+    /// The GitHub token, when there is one, read each time.
+    token: fn() -> Option<String>,
 }
 
 impl Source {
@@ -79,18 +83,44 @@ impl Source {
         if let Some((port, key)) = TRIAL.and_then(|trial| trial.split_once(' '))
             && let Ok(port) = port.parse()
         {
-            return Self { server: Server::here(port), key: from_hex(key) };
+            return Self { server: Server::here(port), key: from_hex(key), token: || None };
         }
         let key = KEY.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with('#'));
-        Self { server: Server::https(HOST), key: key.and_then(from_hex) }
+        Self { server: Server::https(HOST), key: key.and_then(from_hex), token: super::github_token::read }
     }
 
-    fn manifest(&self) -> String {
-        format!("{RELEASES}/latest/download/sonari-update.json")
+    /// Asks GitHub for `path`: what it knows of something, or with `file` the file itself.
+    fn ask(&self, path: &str, file: bool, part: impl FnMut(&[u8]) -> bool) -> Streamed {
+        let kind = if file { "application/octet-stream" } else { "application/vnd.github+json" };
+        let mut headers = format!("Accept: {kind}\r\n");
+        if let Some(token) = (self.token)() {
+            headers.push_str(&format!("Authorization: Bearer {token}\r\n"));
+        }
+        stream_with(&self.server, path, &headers, part)
     }
 
-    fn program(&self, manifest: &Manifest) -> String {
-        format!("{RELEASES}/download/v{}/{}", manifest.version, manifest.file)
+    /// The same, for a few lines of text.
+    fn text(&self, path: &str, file: bool) -> Result<String, Trouble> {
+        let mut text = Vec::new();
+        let asked = self.ask(path, file, |part| {
+            text.extend_from_slice(part);
+            text.len() <= MANIFEST_MOST
+        });
+        match asked {
+            Streamed::Whole => String::from_utf8(text).map_err(|_| Trouble::Unavailable),
+            Streamed::Unreachable => Err(Trouble::Offline),
+            Streamed::Stopped => Err(Trouble::Unavailable),
+            Streamed::Nothing => Err(Trouble::Token),
+        }
+    }
+
+    /// What the latest release says of itself, and where its program is.
+    fn latest(&self) -> Result<(Manifest, String), Trouble> {
+        let files = Manifest::files(&self.text(&format!("{RELEASES}/latest"), false)?);
+        let at = |name: &str| files.iter().find(|(is, _)| is == name).map(|(_, id)| format!("{RELEASES}/assets/{id}"));
+        let manifest = Manifest::read(&self.text(&at(MANIFEST).ok_or(Trouble::Unavailable)?, true)?).ok_or(Trouble::Unavailable)?;
+        let program = at(&manifest.file).ok_or(Trouble::Unavailable)?;
+        Ok((manifest, program))
     }
 }
 
@@ -209,9 +239,9 @@ impl Updater {
         updater
     }
 
-    /// Whether it has the key releases are signed with: without one there is nothing to look for.
+    /// Whether it is a program with a version, not a test's windows: only that looks for another.
     fn trusts(&self) -> bool {
-        self.about.as_ref().is_some_and(|about| about.source.key.is_some())
+        self.about.is_some()
     }
 
     pub(super) fn version(&self) -> String {
@@ -368,20 +398,11 @@ type Found = (Stage, Option<Manifest>);
 
 /// Finds out whether there is a newer version, and brings it when `bring`.
 fn find(about: &About, told: &Told, bring: bool) -> Found {
-    let mut json = Vec::new();
-    let asked = stream(&about.source.server, &about.source.manifest(), |part| {
-        json.extend_from_slice(part);
-        json.len() <= MANIFEST_MOST
-    });
-    match asked {
-        Streamed::Whole => {}
-        Streamed::Unreachable => return (Stage::Failed(Trouble::Offline), None),
-        Streamed::Nothing | Streamed::Stopped => return (Stage::Failed(Trouble::Unavailable), None),
-    }
-    let Some(manifest) = String::from_utf8(json).ok().and_then(|json| Manifest::read(&json)) else {
-        return (Stage::Failed(Trouble::Unavailable), None);
+    let (manifest, program) = match about.source.latest() {
+        Ok(latest) => latest,
+        Err(trouble) => return (Stage::Failed(trouble), None),
     };
-    if !about.source.key.is_some_and(|key| is_signed(&manifest, &key)) {
+    if about.source.key.is_some_and(|key| !is_signed(&manifest, &key)) {
         return (Stage::Failed(Trouble::Untrusted), None);
     }
     if manifest.version <= about.here {
@@ -395,7 +416,7 @@ fn find(about: &About, told: &Told, bring: bool) -> Found {
     if !bring {
         return (Stage::Found { version, size: manifest.size }, None);
     }
-    match fetch(about, told, &manifest) {
+    match fetch(about, told, &manifest, &program) {
         Ok(true) => (Stage::Ready { version }, Some(manifest)),
         Ok(false) => (Stage::Found { version, size: manifest.size }, None),
         Err(trouble) => (Stage::Failed(trouble), None),
@@ -403,9 +424,9 @@ fn find(about: &About, told: &Told, bring: bool) -> Found {
 }
 
 /// Brings the program of `manifest` beside this one. False when it was given up.
-fn fetch(about: &About, told: &Told, manifest: &Manifest) -> Result<bool, Trouble> {
+fn fetch(about: &About, told: &Told, manifest: &Manifest, from: &str) -> Result<bool, Trouble> {
     let part = about.program.beside(".part");
-    let mut brought = fetch_into(&part, about, told, manifest);
+    let mut brought = fetch_into(&part, about, told, manifest, from);
     // One that Windows does not let start, or that cannot, would leave no Sonari at all.
     if brought == Ok(true) && !(about.starts)(&part) {
         brought = Err(Trouble::Untrusted);
@@ -420,13 +441,13 @@ fn fetch(about: &About, told: &Told, manifest: &Manifest) -> Result<bool, Troubl
     brought
 }
 
-fn fetch_into(part: &Path, about: &About, told: &Told, manifest: &Manifest) -> Result<bool, Trouble> {
+fn fetch_into(part: &Path, about: &About, told: &Told, manifest: &Manifest, from: &str) -> Result<bool, Trouble> {
     let mut file = File::create(part).map_err(|_| Trouble::Folder)?;
     let coming = |got| Stage::Coming { version: manifest.version, got, size: manifest.size };
     told.tell(coming(0));
     let (mut hash, mut got, mut said) = (Sha256::new(), 0u64, Instant::now());
     let mut trouble = None;
-    let asked = stream(&about.source.server, &about.source.program(manifest), |bytes| {
+    let asked = about.source.ask(from, true, |bytes| {
         got += bytes.len() as u64;
         if got > manifest.size {
             trouble = Some(Trouble::Untrusted);
@@ -760,8 +781,17 @@ mod tests {
                 let (mut socket, _) = listener.accept().unwrap();
                 let mut lines = BufReader::new(socket.try_clone().unwrap()).lines();
                 let first = lines.next().unwrap().unwrap();
-                while lines.next().is_some_and(|line| !line.unwrap().is_empty()) {}
+                let mut token = false;
+                while let Some(line) = lines.next().map(Result::unwrap).filter(|line| !line.is_empty()) {
+                    token |= line == "Authorization: Bearer a-token";
+                }
                 let path = first.split(' ').nth(1).unwrap().to_string();
+                assert_eq!(token, path != FILE, "GitHub alone is told the token: {path}");
+                if path == PROGRAM {
+                    let _ = write!(socket, "HTTP/1.1 302 Found\r\nLocation: {FILE}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    asked.push(path);
+                    continue;
+                }
                 let found = files.iter().find(|(at, _)| *at == path);
                 let (status, body) = found.map_or(("404 Not Found", &[][..]), |(_, body)| ("200 OK", body));
                 let _ = write!(socket, "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
@@ -773,8 +803,17 @@ mod tests {
         (port, served)
     }
 
-    const LATEST: &str = "/Affan0786isOP/elsewhere/releases/latest/download/sonari-update.json";
-    const PROGRAM: &str = "/Affan0786isOP/elsewhere/releases/download/v0.2.0/elsewhere.exe";
+    const LATEST: &str = "/repos/Affan0786isOP/elsewhere/releases/latest";
+    const SAYS: &str = "/repos/Affan0786isOP/elsewhere/releases/assets/1";
+    const PROGRAM: &str = "/repos/Affan0786isOP/elsewhere/releases/assets/2";
+    /// Where GitHub sends on to for the program.
+    const FILE: &str = "/file";
+
+    /// The files of a release on GitHub.
+    fn release(manifest: &Manifest, program: &[u8]) -> Vec<(String, Vec<u8>)> {
+        let files = br#"{"tag_name":"v0.2.0","assets":[{"id":1,"name":"elsewhere-update.json"},{"id":2,"name":"elsewhere.exe"}]}"#;
+        vec![(LATEST.into(), files.to_vec()), (SAYS.into(), json(manifest)), (PROGRAM.into(), Vec::new()), (FILE.into(), program.to_vec())]
+    }
     const OLD: &[u8] = b"the one that runs";
     const NEW: &[u8] = b"the one that is newer";
 
@@ -791,7 +830,7 @@ mod tests {
         About {
             here: Version::parse("0.1.0").unwrap(),
             program: Program::at(path),
-            source: Source { server: Server::here(port), key: Some(key) },
+            source: Source { server: Server::here(port), key: Some(key), token: || Some("a-token".into()) },
             starts: |_| true,
         }
     }
@@ -806,7 +845,7 @@ mod tests {
     fn a_newer_version_is_brought_checked_and_takes_the_old_ones_name() {
         let signer = Signer::new();
         let release = signer.release("0.2.0", NEW);
-        let (port, served) = serve(vec![(LATEST.into(), json(&release)), (PROGRAM.into(), NEW.to_vec())], 3);
+        let (port, served) = serve(self::release(&release, NEW), 6);
         let folder = folder("whole");
         let about = about(&folder, port, signer.public);
         let told = Told::default();
@@ -817,7 +856,7 @@ mod tests {
         assert_eq!(files_in(&folder), ["elsewhere.exe"]);
         let found = find(&about, &told, true);
         assert_eq!(found, (Stage::Ready { version }, Some(release.clone())));
-        assert_eq!(served.join().unwrap(), [LATEST, LATEST, PROGRAM]);
+        assert_eq!(served.join().unwrap(), [LATEST, SAYS, LATEST, SAYS, PROGRAM, FILE]);
         settle(&about, &told, found);
         assert_eq!(told.state().look.stage, Stage::Ready { version });
         assert!(told.state().look.checked.is_some());
@@ -844,7 +883,7 @@ mod tests {
         let release = signer.release("0.2.0", NEW);
         let folder = folder("refused");
         let refused = |manifest: &Manifest, program: &[u8], requests| {
-            let (port, served) = serve(vec![(LATEST.into(), json(manifest)), (PROGRAM.into(), program.to_vec())], requests);
+            let (port, served) = serve(self::release(manifest, program), requests);
             let about = about(&folder, port, signer.public);
             let found = find(&about, &Told::default(), true);
             served.join().unwrap();
@@ -852,14 +891,30 @@ mod tests {
             found.0
         };
         let untrusted = Stage::Failed(Trouble::Untrusted);
-        assert_eq!(refused(&other.release("0.2.0", NEW), NEW, 1), untrusted, "another's key");
+        assert_eq!(refused(&other.release("0.2.0", NEW), NEW, 2), untrusted, "another's key");
         let relabelled = Manifest { version: Version::parse("0.3.0").unwrap(), ..release.clone() };
-        assert_eq!(refused(&relabelled, NEW, 1), untrusted, "an old program as a new one");
-        assert_eq!(refused(&release, b"the one that is NEWER", 2), untrusted, "another file as large");
-        assert_eq!(refused(&release, b"the one that is newer and larger", 2), untrusted);
-        assert_eq!(refused(&release, b"cut", 2), Stage::Failed(Trouble::Offline));
-        assert_eq!(refused(&signer.release("0.1.0", NEW), NEW, 1), Stage::Newest, "the same again");
-        assert_eq!(refused(&signer.release("0.0.9", NEW), NEW, 1), Stage::Newest, "never back to an older one");
+        assert_eq!(refused(&relabelled, NEW, 2), untrusted, "an old program as a new one");
+        assert_eq!(refused(&release, b"the one that is NEWER", 4), untrusted, "another file as large");
+        assert_eq!(refused(&release, b"the one that is newer and larger", 4), untrusted);
+        assert_eq!(refused(&release, b"cut", 4), Stage::Failed(Trouble::Offline));
+        assert_eq!(refused(&signer.release("0.1.0", NEW), NEW, 2), Stage::Newest, "the same again");
+        assert_eq!(refused(&signer.release("0.0.9", NEW), NEW, 2), Stage::Newest, "never back to an older one");
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn with_no_key_a_release_needs_no_signature_but_has_to_be_what_it_says() {
+        let plain = Manifest { signature: [0; 64], ..Signer::new().release("0.2.0", NEW) };
+        let folder = folder("unsigned");
+        for (program, right) in [(NEW, true), (&b"the one that is NEWER"[..], false)] {
+            let (port, served) = serve(self::release(&plain, program), 4);
+            let mut about = about(&folder, port, [0; 64]);
+            about.source.key = None;
+            let stage = find(&about, &Told::default(), true).0;
+            served.join().unwrap();
+            assert_eq!(stage, if right { Stage::Ready { version: plain.version } } else { Stage::Failed(Trouble::Untrusted) });
+            let _ = std::fs::remove_file(about.program.waiting());
+        }
         let _ = std::fs::remove_dir_all(folder);
     }
 
@@ -868,7 +923,7 @@ mod tests {
         let signer = Signer::new();
         let release = signer.release("0.2.0", NEW);
         let folder = folder("starts");
-        let (port, served) = serve(vec![(LATEST.into(), json(&release)), (PROGRAM.into(), NEW.to_vec())], 2);
+        let (port, served) = serve(self::release(&release, NEW), 4);
         // The words of a test are no program: Windows says no.
         let about = About { starts, ..about(&folder, port, signer.public) };
         assert_eq!(find(&about, &Told::default(), true).0, Stage::Failed(Trouble::Untrusted));
@@ -892,7 +947,7 @@ mod tests {
         let (port, served) = serve(Vec::new(), 1);
         let about = about(&folder, port, signer.public);
         let told = Told::default();
-        assert_eq!(find(&about, &told, true).0, Stage::Failed(Trouble::Unavailable), "no release yet");
+        assert_eq!(find(&about, &told, true).0, Stage::Failed(Trouble::Token), "no release yet, or none it shows");
         served.join().unwrap();
         // The server is gone.
         let found = find(&about, &told, true);
@@ -917,7 +972,7 @@ mod tests {
         let release = signer.release("0.2.0", NEW);
         let version = release.version;
         let folder = folder("before");
-        let (port, served) = serve(vec![(LATEST.into(), json(&release)), (PROGRAM.into(), NEW.to_vec())], 3);
+        let (port, served) = serve(self::release(&release, NEW), 6);
         let about = about(&folder, port, signer.public);
         let told = Told::default();
         told.stop.store(true, Ordering::Relaxed);
@@ -925,7 +980,7 @@ mod tests {
         assert_eq!(files_in(&folder), ["elsewhere.exe"]);
         std::fs::write(about.program.waiting(), NEW).unwrap();
         assert_eq!(find(&about, &told, true).0, Stage::Ready { version });
-        assert_eq!(served.join().unwrap(), [LATEST, PROGRAM, LATEST]);
+        assert_eq!(served.join().unwrap(), [LATEST, SAYS, PROGRAM, FILE, LATEST, SAYS]);
         let _ = std::fs::remove_dir_all(folder);
     }
 

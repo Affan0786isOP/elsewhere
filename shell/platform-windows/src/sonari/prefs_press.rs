@@ -213,6 +213,8 @@ impl SonariApp {
                 self.menu_under(key, menu);
             }
             Key::ImportPasswords => self.ask_import(File::Passwords),
+            Key::SyncFolder => super::opener::show(&super::sync_work::folder().join("manifest.json").to_string_lossy()),
+            Key::UpdateToken => self.paste_token(),
             Key::ExtPackage => self.pending_pick = Some(Pick::Package),
             Key::ExtFolder => self.pending_pick = Some(Pick::Folder),
             Key::StartPicture => self.pending_pick = Some(Pick::StartPicture),

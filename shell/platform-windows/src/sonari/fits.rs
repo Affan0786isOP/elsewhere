@@ -61,7 +61,7 @@ fn the_settings() {
     let version = Version { major: 1, minor: 14, patch: 10 };
     let mut stages = vec![Stage::Unknown, Stage::Looking, Stage::Newest, Stage::Found { version, size: 99_983_488 }];
     stages.extend([Stage::Coming { version, got: 42_000_000, size: 99_983_488 }, Stage::Ready { version }]);
-    stages.extend([Trouble::Offline, Trouble::Unavailable, Trouble::Untrusted, Trouble::Folder].map(Stage::Failed));
+    stages.extend([Trouble::Offline, Trouble::Unavailable, Trouble::Untrusted, Trouble::Folder, Trouble::Token].map(Stage::Failed));
     let shown = Pane::ALL.into_iter().flat_map(|pane| {
         // The updates are said in one section alone.
         let stages = if pane == Pane::About { stages.clone() } else { vec![Stage::Unknown] };

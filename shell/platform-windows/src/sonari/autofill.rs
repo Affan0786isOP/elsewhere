@@ -81,7 +81,7 @@ fn engine_rows() -> Vec<(String, String, u32, i64)> {
 }
 
 /// Seals `data` with the Windows account (DPAPI).
-fn seal(data: &[u8]) -> Option<Vec<u8>> {
+pub(super) fn seal(data: &[u8]) -> Option<Vec<u8>> {
     use windows::Win32::Foundation::{HLOCAL, LocalFree};
     use windows::Win32::Security::Cryptography::{CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData};
     let input = CRYPT_INTEGER_BLOB { cbData: data.len() as u32, pbData: data.as_ptr().cast_mut() };
@@ -97,7 +97,7 @@ fn seal(data: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// Opens what [`seal`] sealed, for this Windows account alone.
-fn unseal(data: &[u8]) -> Option<Vec<u8>> {
+pub(super) fn unseal(data: &[u8]) -> Option<Vec<u8>> {
     use windows::Win32::Foundation::{HLOCAL, LocalFree};
     use windows::Win32::Security::Cryptography::{CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptUnprotectData};
     let input = CRYPT_INTEGER_BLOB { cbData: data.len() as u32, pbData: data.as_ptr().cast_mut() };

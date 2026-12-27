@@ -1,8 +1,8 @@
-﻿; Sonari's installer, for one person and without administrator rights.
-; `scripts/package-sonari.ps1` builds it: it gives VERSION, STAGE (what is installed), ICON, SIDE (the
+﻿; Elsewhere's installer, for one person and without administrator rights.
+; `scripts/package.ps1` builds it: it gives VERSION, STAGE (what is installed), ICON, SIDE (the
 ; picture beside the first and last page) and OUT.
 ;
-; Sonari updates itself afterwards by putting a new program in this one's place, so this installs
+; Elsewhere updates itself afterwards by putting a new program in this one's place, so this installs
 ; nothing that would have to change with it, and running it again updates or repairs.
 
 Unicode true
@@ -18,15 +18,15 @@ RequestExecutionLevel user
 !include "FileFunc.nsh"
 
 !ifndef VERSION | STAGE | ICON | SIDE | OUT
-  !error "Build it with scripts\package-sonari.ps1"
+  !error "Build it with scripts\package.ps1"
 !endif
 ; Another name makes one to try, apart from the real one: a folder, a shortcut and an entry of its own.
 !ifndef NAME
-  !define NAME "Sonari"
+  !define NAME "Elsewhere"
 !endif
-!define PROGRAM "mako-sonari.exe"
-!define ENTRY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mako${NAME}"
-!define SITE "https://github.com/trymakos/sonari"
+!define PROGRAM "elsewhere.exe"
+!define ENTRY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NAME}"
+!define SITE "https://github.com/Affan0786isOP/elsewhere"
 
 Name "${NAME}"
 OutFile "${OUT}"
@@ -39,7 +39,7 @@ ShowUninstDetails nevershow
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=0 "ProductName" "${NAME}"
 VIAddVersionKey /LANG=0 "FileDescription" "${NAME}"
-VIAddVersionKey /LANG=0 "CompanyName" "Mako"
+VIAddVersionKey /LANG=0 "CompanyName" "Elsewhere"
 VIAddVersionKey /LANG=0 "LegalCopyright" "GPL-3.0-only"
 VIAddVersionKey /LANG=0 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=0 "ProductVersion" "${VERSION}"
@@ -116,8 +116,8 @@ FunctionEnd
 
 Section
   SetOutPath "$INSTDIR"
-  ; The program that is there steps aside, as when Sonari updates itself: it may be open, and then
-  ; goes on until it is closed. Sonari clears it away the next time it starts.
+  ; The program that is there steps aside, as when Elsewhere updates itself: it may be open, and then
+  ; goes on until it is closed. Elsewhere clears it away the next time it starts.
   ${If} ${FileExists} "$INSTDIR\${PROGRAM}"
     StrCpy $1 ""
     aside:
@@ -156,7 +156,7 @@ Section
   WriteRegStr HKCU "${ENTRY}" "DisplayName" "${NAME}"
   WriteRegStr HKCU "${ENTRY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${ENTRY}" "DisplayIcon" "$INSTDIR\${PROGRAM},0"
-  WriteRegStr HKCU "${ENTRY}" "Publisher" "Mako"
+  WriteRegStr HKCU "${ENTRY}" "Publisher" "Elsewhere"
   WriteRegStr HKCU "${ENTRY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${ENTRY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegStr HKCU "${ENTRY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
@@ -202,17 +202,8 @@ Section "Uninstall"
   Delete "$DESKTOP\${NAME}.lnk"
   DeleteRegKey HKCU "${ENTRY}"
 
-  ; Mako keeps its own things in the same folder: only Sonari's go, and only when asked to.
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(FORGET_DATA)" /SD IDNO IDNO keep
-    Delete "$APPDATA\MakoShell\sonari*"
-    RMDir /r "$APPDATA\MakoShell\SonariExtensions"
-    RMDir /r "$APPDATA\MakoShell\favicons"
-    RMDir /r "$APPDATA\MakoShell\start"
-    RMDir /r "$LOCALAPPDATA\MakoShell\Sonari"
-    RMDir /r "$LOCALAPPDATA\MakoShell\SonariPrivate"
-    RMDir /r "$LOCALAPPDATA\MakoShell\SonariGuard"
-    ; Gone too when Mako has nothing in them.
-    RMDir "$APPDATA\MakoShell"
-    RMDir "$LOCALAPPDATA\MakoShell"
+    RMDir /r "$APPDATA\Elsewhere"
+    RMDir /r "$LOCALAPPDATA\Elsewhere"
   keep:
 SectionEnd

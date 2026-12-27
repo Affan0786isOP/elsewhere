@@ -1,0 +1,40 @@
+# How it stands
+
+Keep this file true: it is what a fresh start knows of the state of things.
+
+## Works, seen on Windows by GitHub Actions (December 2026)
+
+- Starts, shows the Start Page with the owner's sky and icon, opens pages, closes cleanly.
+- Sync: answers what the extension asks, keeps the bookmark, refuses who lacks the secret (`look.ps1`); the extension itself in a real Chromium against the same merge code (`tools/sync-test`).
+- A password is offered to be saved after signing in, and is filled in the next time (`try-ui.ps1`).
+- uBlock Origin Lite is added from the Chrome Web Store with **Add** in the address field, and is there after a restart.
+- Updates: each release job sees the release before update itself with a token.
+- Measured on the slow machine of Actions, which has no graphics card: a window after 0.9 s (1.6 s the first time ever), 0.0 to 0.4% of a processor at rest, about 110 MB for Elsewhere itself and 550 MB with the engine and 6 tabs. Compare with the `MEASURED` lines of a run before and after a change.
+
+## Never tried
+
+- On the owner's own PC, with real Comet and Chrome in use, a graphics card, or several screens.
+- Scrolling, videos and animations: a machine without a graphics card says nothing about how smooth they are.
+- Comet's folder for the import (`%LOCALAPPDATA%\Perplexity\Comet\User Data`) comes from public guides, not from a look at a PC.
+
+## Known limits
+
+- WebView2 does not give extensions everything Chrome does. Most work; ones that need `chrome.identity`, side panels or native programs may not.
+- Extensions cannot read or write the other browsers' passwords; they come once, by a CSV file.
+- Elsewhere's history does not go to Comet and Chrome.
+- Films with strong copy protection (some 4K streams) depend on WebView2.
+- Windows says "unknown publisher" at the first install: the program has no paid certificate.
+
+## Decided, and why
+
+- **WebView2, not a Chromium of our own.** Building Chromium takes hours and 100 GB, and its security fixes every week. Windows does that for us.
+- **Based on Sonari**, instead of from nothing: it had the tabs, settings, blocking and AutoFill already.
+- **Updates from GitHub with a token**, not Vercel: one service less, and private.
+- **Sync on the PC only**: Comet has no public sync, and Google's is closed to others.
+- **No way around the encryption of the other browsers' passwords**: it is there against password thieves, and programs that do it are treated as such by antivirus programs.
+
+## Ideas for later
+
+- Sync between two PCs, through a file in the owner's private repository or a folder in a cloud drive.
+- The widgets of the owner's old new tab page (`Affan0786isOP/comet-newtab`), above all the list of GitHub repositories.
+- Send all open tabs from Comet or Chrome at once.

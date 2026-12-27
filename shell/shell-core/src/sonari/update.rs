@@ -63,6 +63,7 @@ impl Manifest {
             file: String,
             size: u64,
             sha256: String,
+            #[serde(default)]
             signature: String,
         }
         let raw: Raw = serde_json::from_str(json.trim_start_matches('\u{feff}')).ok()?;
@@ -76,8 +77,24 @@ impl Manifest {
             file: plain.then_some(raw.file)?,
             size: (1..=MOST_BYTES).contains(&raw.size).then_some(raw.size)?,
             sha256: from_hex(&raw.sha256)?,
-            signature: from_hex(&raw.signature)?,
+            // A release with none is taken only by a program that asks for none.
+            signature: if raw.signature.is_empty() { [0; 64] } else { from_hex(&raw.signature)? },
         })
+    }
+
+    /// The numbers GitHub gives the files of its latest release, by name.
+    pub fn files(release: &str) -> Vec<(String, u64)> {
+        #[derive(Deserialize)]
+        struct Release {
+            assets: Vec<Asset>,
+        }
+        #[derive(Deserialize)]
+        struct Asset {
+            name: String,
+            id: u64,
+        }
+        let read = serde_json::from_str::<Release>(release);
+        read.map(|release| release.assets.into_iter().map(|file| (file.name, file.id)).collect()).unwrap_or_default()
     }
 
     /// What is signed: everything it says, so that neither an old program passes for a new one nor
@@ -116,6 +133,8 @@ pub enum Trouble {
     Untrusted,
     /// The folder Sonari is in cannot be written to.
     Folder,
+    /// GitHub shows no release: it wants a token, or another one.
+    Token,
 }
 
 /// How far Sonari is with a newer version of itself.

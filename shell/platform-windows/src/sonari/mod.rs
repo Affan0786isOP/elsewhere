@@ -1,4 +1,4 @@
-//! Sonari, Mako's web browser (`mako-sonari.exe`), in the Golden Gate window shared with
+//! Sonari, Mako's web browser (`elsewhere.exe`), in the Golden Gate window shared with
 //! Settings, Calendar and Activity Monitor, made after Safari: Separate and Compact tab
 //! layouts, the Smart Search field with its Top Hit, the Start Page, the sidebar (Bookmarks,
 //! Reading List, History), the tab overview, Favorites, pinned tabs, private windows and
@@ -51,6 +51,7 @@ mod favicons;
 mod favorites;
 mod favorites_menu;
 mod favorites_page;
+mod github_token;
 mod glass;
 mod glide;
 pub(crate) mod glass_layer;
@@ -148,6 +149,7 @@ mod site_ui;
 mod status;
 mod store;
 mod suggestions;
+mod sync_work;
 mod tab_bar;
 mod tab_card;
 mod tab_compact;
@@ -339,6 +341,7 @@ fn data_dir() -> PathBuf {
 /// A browser's name as Settings shows it.
 fn browser_name(t: &SonariStrings, browser: import::Browser) -> &'static str {
     match browser {
+        import::Browser::Comet => t.browser_comet,
         import::Browser::Chrome => t.browser_chrome,
         import::Browser::Edge => t.browser_edge,
         import::Browser::Brave => t.browser_brave,
@@ -4103,6 +4106,7 @@ impl SonariApp {
         self.live_arrived();
         self.space_arrived();
         self.follow_updates();
+        self.follow_sync();
         self.follow_packs();
         self.web.rest_translator();
         if self.file_icons.arrived() {
@@ -4117,8 +4121,16 @@ impl SonariApp {
         if (self.library_dirty || self.privacy.dirty) && self.last_save.elapsed() >= SAVE_EVERY {
             self.save_library();
         }
-        // The wallpaper came, or the glass is ready: the Start Page puts it under itself.
-        if self.start_backdrop.is_none() || self.start_wanted.as_ref().is_some_and(|key| self.backdrops.has(key)) {
+        // The wallpaper came, the glass is ready or the sky went on: the Start Page puts it under itself.
+        let sky = |key: &start_backdrop::BackdropKey| {
+            let source = &key.cover.source;
+            source.background == Some(shell_core::sonari::settings::StartBackground::Sky) && source.stamp != start_work::sky_now()
+        };
+        let sky_went = self.start_backdrop.as_ref().is_some_and(|(key, _)| sky(key)) && self.start_wanted.as_ref().is_none_or(sky);
+        if sky_went
+            || self.start_backdrop.is_none()
+            || self.start_wanted.as_ref().is_some_and(|key| self.backdrops.has(key))
+        {
             self.start_due = true;
             if self.surface() == Surface::Start {
                 self.damage.mark(Damage::Full);

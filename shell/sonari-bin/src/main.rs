@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-//! Sonari entry point (`mako-sonari.exe`), Mako's web browser.
+//! Sonari entry point (`elsewhere.exe`), Mako's web browser.
 //!
 //! Each launch opens a window with a tab for every address or file given on the command line,
 //! or one new tab. All OS interop lives in `platform-windows`.

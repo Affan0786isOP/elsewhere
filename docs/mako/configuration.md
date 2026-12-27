@@ -37,7 +37,7 @@ mako-finder.exe [OPTIONS] [INITIAL_PATH]
 | `[INITIAL_PATH]` | Optional existing directory path to open on launch (first non-flag argument). |
 | `--dark` | Override initial Finder theme to `dark`. |
 | `--light` | Override initial Finder theme to `light`. |
-| `--perf-trace` | Enable phase-level monotonic performance tracing (see [docs/perf.md](perf.md)). |
+| `--perf-trace` | Enable phase-level monotonic performance tracing (see [docs/mako/perf.md](perf.md)). |
 | `--perf-trace-file <path>` | Enable performance tracing and write trace lines directly to `<path>`. |
 | `--smoke-test-ms <ms>` | Automatically exit cleanly after `<ms>` milliseconds (clamped to `50..=30000`). |
 
@@ -210,7 +210,7 @@ Where each item of the desktop was put, by its path: the display, and how far it
 
 | Variable | Component | Description |
 | --- | --- | --- |
-| `MAKO_PERF_TRACE` | `mako-finder.exe` | Set to `1` to enable monotonic phase performance tracing (see [docs/perf.md](perf.md)). |
+| `MAKO_PERF_TRACE` | `mako-finder.exe` | Set to `1` to enable monotonic phase performance tracing (see [docs/mako/perf.md](perf.md)). |
 | `MAKO_PERF_TRACE_FILE` | `mako-finder.exe` | Output file path for performance trace lines (recommended for release builds with `windows_subsystem = "windows"`). |
 | `MAKO_DUMP_MENU_PREVIEW` | `platform-windows` tests | Optional directory path to dump rendered BMP preview strips when running offscreen GPU menu shader tests. |
 | `RUSTFLAGS` | Build time | Set to `-C target-feature=+crt-static` for standalone portable Windows `.exe` builds with no VC++ redistributable dependency. |

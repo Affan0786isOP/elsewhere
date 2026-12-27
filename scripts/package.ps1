@@ -1,42 +1,36 @@
 <#
 .SYNOPSIS
-    Builds what a release of Sonari has.
+    Builds what a release of Elsewhere has.
 
 .DESCRIPTION
-    Into `dist/sonari-<version>/`:
+    Into `dist/elsewhere-<version>/`:
 
-      Sonari-Setup.exe     the installer (NSIS), what people download
-      mako-sonari.exe      the program alone: what Sonari updates itself with, and what is portable
-      sonari-update.json   what this version is, signed: Sonari looks for it in the latest release
-      SHA256SUMS.txt       of the two programs
+      Elsewhere-Setup.exe     the installer (NSIS), what people download
+      elsewhere.exe           the program alone: what Elsewhere updates itself with
+      elsewhere-update.json   what this version is: Elsewhere looks for it in the latest release
+      SHA256SUMS.txt          of the two programs
 
     The version is the one in `shell/sonari-bin/Cargo.toml`. The release is named `v<version>`, and
-    the files keep these names: Sonari finds them by them.
+    the files keep these names: Elsewhere finds them by them.
 
-    The private half of the key (`scripts/sonari-update-key.ps1`) is read from the environment
-    variable SONARI_UPDATE_KEY, and never written anywhere.
-
-.EXAMPLE
-    $env:SONARI_UPDATE_KEY = Get-Content "$env:USERPROFILE\sonari-update-key.txt"; .\scripts\package-sonari.ps1
+    Releases are signed only when `update-key.txt` has a key (`scripts/update-key.ps1` makes one). The
+    private half is then read from the environment variable ELSEWHERE_UPDATE_KEY.
 
 .EXAMPLE
-    .\scripts\package-sonari.ps1 -Unsigned
-
-    The installer alone, to try. Sonari would not take it as an update.
+    .\scripts\package.ps1 -Program target\release\elsewhere.exe
 #>
 [CmdletBinding()]
 param(
     # Refuses to go on when the code has another one.
     [string]$Version = "",
     [string]$OutputDir = "dist",
-    # The commit of Mako it is built from, for the source code's address.
+    # The commit it is built from, for the source code's address.
     [string]$Commit = "",
     # A program built before, instead of building it.
     [string]$Program = "",
     # Another name makes an installer to try beside the real one.
-    [string]$Name = "Sonari",
-    [string]$MakeNsis = "",
-    [switch]$Unsigned
+    [string]$Name = "Elsewhere",
+    [string]$MakeNsis = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -75,7 +69,7 @@ function Get-Licenses {
     ($all -join "`n").Replace("`r`n", "`n").Replace("`n", "`r`n")
 }
 
-# The picture beside the installer's first and last page: Sonari's icon on its own soft sky.
+# The picture beside the installer's first and last page: Elsewhere's icon on its own soft sky.
 function New-SidePicture([string]$Icon, [string]$Path) {
     Add-Type -AssemblyName System.Drawing
     $ico = [System.IO.File]::ReadAllBytes($Icon)
@@ -112,18 +106,17 @@ try {
     if ($manifest -notmatch '(?m)^version\s*=\s*"(\d+\.\d+\.\d+)"') { throw "No version in shell/sonari-bin/Cargo.toml" }
     $here = $Matches[1]
     if ($Version -and $Version.TrimStart("v") -ne $here) {
-        throw "The code is version $here, not $Version. Sonari would look for the update again forever: change shell/sonari-bin/Cargo.toml first."
+        throw "The code is version $here, not $Version. Elsewhere would look for the update again forever: change shell/sonari-bin/Cargo.toml first."
     }
 
     # Everything the signature needs is looked at before the long part.
     $secret = $null
-    if (-not $Unsigned) {
-        $public = @(Get-Content "shell\platform-windows\src\sonari\update-key.txt" | Where-Object { $_.Trim() -and -not $_.StartsWith("#") })
-        if (-not $public.Count) { throw "Sonari has no key yet: run scripts\sonari-update-key.ps1 once, or give -Unsigned to try the installer." }
-        if (-not $env:SONARI_UPDATE_KEY) { throw "SONARI_UPDATE_KEY has no private key." }
-        $secret = ConvertFrom-Hex $env:SONARI_UPDATE_KEY
-        if ($secret.Length -ne 96) { throw "SONARI_UPDATE_KEY is not a key of scripts\sonari-update-key.ps1." }
-        if ((ConvertTo-Hex $secret[0..63]) -ne $public[0].Trim()) { throw "SONARI_UPDATE_KEY is not the other half of the key Sonari has: nobody could update." }
+    $public = @(Get-Content "shell\platform-windows\src\sonari\update-key.txt" | Where-Object { $_.Trim() -and -not $_.StartsWith("#") })
+    if ($public.Count) {
+        if (-not $env:ELSEWHERE_UPDATE_KEY) { throw "ELSEWHERE_UPDATE_KEY has no private key." }
+        $secret = ConvertFrom-Hex $env:ELSEWHERE_UPDATE_KEY
+        if ($secret.Length -ne 96) { throw "ELSEWHERE_UPDATE_KEY is not a key of scripts\update-key.ps1." }
+        if ((ConvertTo-Hex $secret[0..63]) -ne $public[0].Trim()) { throw "ELSEWHERE_UPDATE_KEY is not the other half of the key Elsewhere has: nobody could update." }
     }
 
     if (-not $MakeNsis) {
@@ -149,22 +142,22 @@ try {
             $env:RUSTFLAGS, $env:SONARI_UPDATE_TRIAL = $flags, $trial
         }
         $targets = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "target" }
-        $Program = Join-Path $targets "release\mako-sonari.exe"
+        $Program = Join-Path $targets "release\elsewhere.exe"
     }
     $built = (Get-Item $Program).VersionInfo.FileVersion
     if ($built -ne $here) { throw "$Program is version $built, not $here." }
 
-    $out = Join-Path ($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDir)) "sonari-$here"
+    $out = Join-Path ($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDir)) "elsewhere-$here"
     $stage = Join-Path $out "stage"
     if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
     New-Item -ItemType Directory -Force $stage | Out-Null
 
     if (-not $Commit) { $Commit = (& git rev-parse HEAD).Trim() }
     $about = @(
-        "Sonari $here",
+        "Elsewhere $here",
         "",
-        "Sonari is free software under the GNU General Public License, version 3 (LICENSE.txt).",
-        "Its source code: https://github.com/trymakos/mako/tree/$Commit",
+        "Elsewhere is a changed version of Sonari by trymakos (https://github.com/trymakos/sonari), and free software under the GNU General Public License, version 3 (LICENSE.txt).",
+        "Its source code: https://github.com/Affan0786isOP/elsewhere/tree/$Commit",
         "",
         "Trackers and ads are recognized with EasyPrivacy and EasyList, by the EasyList authors",
         "(https://easylist.to), with the uBlock filters, by Raymond Hill and the uBlock Origin",
@@ -181,7 +174,7 @@ try {
         "The photographs that tell what is new are from Unsplash (https://unsplash.com/license).",
         "The libraries inside the program, with their licenses, are in LICENSES.txt."
     )
-    Copy-Item $Program (Join-Path $stage "mako-sonari.exe")
+    Copy-Item $Program (Join-Path $stage "elsewhere.exe")
     Copy-Item "LICENSE" (Join-Path $stage "LICENSE.txt")
     Copy-Item "crates\mako-ui\assets\cupertino\LICENSE" (Join-Path $stage "LICENSE-CupertinoIcons.txt")
     Copy-Item "crates\mako-ui\assets\ipanema\OFL.txt" (Join-Path $stage "LICENSE-MakoiPanema.txt")
@@ -189,27 +182,28 @@ try {
     [System.IO.File]::WriteAllText((Join-Path $stage "SOURCE.txt"), ($about -join "`r`n") + "`r`n", $plain)
     [System.IO.File]::WriteAllText((Join-Path $stage "LICENSES.txt"), (Get-Licenses), $plain)
 
-    $icon = Join-Path $repo "shell\sonari-bin\assets\mako-sonari.ico"
+    $icon = Join-Path $repo "shell\sonari-bin\assets\elsewhere.ico"
     $side = Join-Path $out "side.bmp"
     New-SidePicture $icon $side
     $setup = Join-Path $out ("{0}-Setup.exe" -f $Name.Replace(" ", "-"))
-    & $MakeNsis /V2 /INPUTCHARSET UTF8 "/DVERSION=$here" "/DNAME=$Name" "/DSTAGE=$stage" "/DICON=$icon" "/DSIDE=$side" "/DOUT=$setup" (Join-Path $repo "installer\sonari.nsi")
+    & $MakeNsis /V2 /INPUTCHARSET UTF8 "/DVERSION=$here" "/DNAME=$Name" "/DSTAGE=$stage" "/DICON=$icon" "/DSIDE=$side" "/DOUT=$setup" (Join-Path $repo "installer\elsewhere.nsi")
     if ($LASTEXITCODE) { throw "makensis failed ($LASTEXITCODE)" }
     Remove-Item $side
 
-    $alone = Join-Path $out "mako-sonari.exe"
-    Move-Item (Join-Path $stage "mako-sonari.exe") $alone -Force
+    $alone = Join-Path $out "elsewhere.exe"
+    Move-Item (Join-Path $stage "elsewhere.exe") $alone -Force
     Remove-Item $stage -Recurse -Force
     $sums = foreach ($file in $setup, $alone) { "$(Get-Sum $file)  $(Split-Path $file -Leaf)" }
     [System.IO.File]::WriteAllText((Join-Path $out "SHA256SUMS.txt"), ($sums -join "`n") + "`n", $plain)
 
-    $update = Join-Path $out "sonari-update.json"
+    $update = Join-Path $out "elsewhere-update.json"
     if (Test-Path $update) { Remove-Item $update }
+    $size = (Get-Item $alone).Length
+    $sum = Get-Sum $alone
+    $says = [ordered]@{ version = $here; file = "elsewhere.exe"; size = $size; sha256 = $sum }
     if ($secret) {
-        $size = (Get-Item $alone).Length
-        $sum = Get-Sum $alone
         # Exactly what `Manifest::signed_text` says in shell-core/src/sonari/update.rs.
-        $said = "sonari-update`n$here`nmako-sonari.exe`n$size`n$sum`n"
+        $said = "sonari-update`n$here`nelsewhere.exe`n$size`n$sum`n"
         $sha = [System.Security.Cryptography.SHA256]::Create()
         $hash = $sha.ComputeHash($plain.GetBytes($said))
         # BCRYPT_ECCKEY_BLOB of a private P-256 key: "ECS2", the length of a number, x, y and d.
@@ -222,9 +216,9 @@ try {
         } finally {
             $signer.Dispose(); $key.Dispose(); $sha.Dispose()
         }
-        $says = [ordered]@{ version = $here; file = "mako-sonari.exe"; size = $size; sha256 = $sum; signature = (ConvertTo-Hex $signature) }
-        [System.IO.File]::WriteAllText($update, ($says | ConvertTo-Json) + "`n", $plain)
+        $says.signature = ConvertTo-Hex $signature
     }
+    [System.IO.File]::WriteAllText($update, ($says | ConvertTo-Json) + "`n", $plain)
     Get-ChildItem $out | Select-Object Name, Length | Format-Table | Out-String | Write-Host
     Write-Host "In $out"
 } finally {

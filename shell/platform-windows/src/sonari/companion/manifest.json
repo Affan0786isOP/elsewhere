@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Elsewhere Sync",
+  "description": "Keeps bookmarks the same in Elsewhere and this browser, and brings its history to Elsewhere. Everything stays on this PC.",
+  "version": "1",
+  "minimum_chrome_version": "120",
+  "permissions": ["alarms", "bookmarks", "history", "storage", "activeTab"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "sync.js", "type": "module" },
+  "action": { "default_title": "Elsewhere Sync", "default_popup": "popup.html" }
+}

@@ -15,13 +15,13 @@ Because release builds of `mako-finder.exe` use `windows_subsystem = "windows"`,
 
 ```powershell
 $env:MAKO_PERF_TRACE = "1"
-$env:MAKO_PERF_TRACE_FILE = "docs/perf/downloads-baseline.txt"
+$env:MAKO_PERF_TRACE_FILE = "docs/mako/perf/downloads-baseline.txt"
 cargo run --release -p finder-bin -- "C:\Windows\System32" --smoke-test-ms 3500
 ```
 
 You can also enable tracing via CLI flag alone:
 ```powershell
-cargo run --release -p finder-bin -- --perf-trace --perf-trace-file docs/perf/trace.txt "$env:USERPROFILE\Downloads"
+cargo run --release -p finder-bin -- --perf-trace --perf-trace-file docs/mako/perf/trace.txt "$env:USERPROFILE\Downloads"
 ```
 
 ## Output Format

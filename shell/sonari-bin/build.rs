@@ -1,4 +1,4 @@
-//! Embeds `assets/mako-sonari.ico` as the executable's application icon (resource id 1),
+//! Embeds `assets/elsewhere.ico` as the executable's application icon (resource id 1),
 //! so Explorer, the taskbar, the Launcher, Alt+Tab, and the Dock all show it, the icons of its menu
 //! in the taskbar after it (`sonari/taskbar_tasks.rs`), and the program's
 //! name, which Task Manager and Windows' lists show instead of the file's. The `.res`

@@ -240,6 +240,9 @@ pub(super) enum Key {
     /// Everything that can be brought from the other browsers and from files, in a menu.
     Import,
     ImportPasswords,
+    BrowserSync,
+    SyncFolder,
+    UpdateToken,
     /// The installed extension `n`th: on or off, its page, remove it.
     ExtEnabled(usize),
     /// Its button is in the toolbar.
@@ -553,6 +556,9 @@ pub(super) struct About {
     /// How Sonari is with newer versions of itself, and the time of the last look that worked.
     pub update: Stage,
     pub update_checked: String,
+    /// How sync with the other browsers goes, and what there is of the GitHub token.
+    pub sync_status: String,
+    pub token_status: String,
     /// What was chosen that waits for Sonari to start again.
     pub waiting: Waiting,
     /// A page is in front in a window of the browser, which the homepage can be set to.
@@ -629,6 +635,7 @@ fn update_row(t: &SonariStrings, about: &About) -> Row {
                 Trouble::Offline => (t.update_failed, t.update_offline, t.download_retry),
                 Trouble::Unavailable => (t.update_failed, t.update_unavailable, t.download_retry),
                 Trouble::Untrusted => (t.update_untrusted, t.update_untrusted_detail, t.download_retry),
+                Trouble::Token => (t.update_failed, t.update_token_needed, t.download_retry),
                 Trouble::Folder => (t.update_folder, t.update_folder_detail, t.update_open_page),
             };
             (label.to_string(), detail.to_string(), caption, false)
@@ -825,6 +832,13 @@ pub(super) fn groups(
                         leads(info(t.keys_title, ""), Place::Keys, t.keys_customize.to_string()),
                     ],
                 ),
+                group(
+                    "",
+                    vec![
+                        toggle(Key::BrowserSync, t.sync_row, set.browser_sync).noted(t.sync_note),
+                        button(Key::SyncFolder, t.sync_extension, t.sync_show).noted(&about.sync_status).off_when(!set.browser_sync),
+                    ],
+                ),
             ]
         }
         Pane::Appearance => {
@@ -843,7 +857,7 @@ pub(super) fn groups(
             let mut start = vec![choice(
                 Key::StartBackground,
                 t.form_start_background,
-                &[t.start_bg_wallpaper, t.start_bg_space, t.start_bg_picture, t.start_bg_plain],
+                &[t.start_bg_sky, t.start_bg_wallpaper, t.start_bg_space, t.start_bg_picture, t.start_bg_plain],
                 index_of(&StartBackground::ALL, set.start_background),
             )];
             start.push(button(Key::StartPicture, t.start_picture_row, t.ext_choose));
@@ -1074,7 +1088,7 @@ pub(super) fn groups(
             let mut auto = group("", vec![toggle(Key::AutoUpdate, t.update_auto, set.auto_update)]);
             auto.note = t.update_auto_note.to_string();
             vec![
-                group("", vec![update_row(t, about)]),
+                group("", vec![update_row(t, about), button(Key::UpdateToken, t.update_token, t.update_token_paste).noted(&about.token_status)]),
                 auto,
                 group(
                     "",
@@ -1168,6 +1182,7 @@ pub(super) fn set_toggle(set: &mut SonariSettings, key: Key, on: bool) {
         Key::TabsComeBack => set.opens_with = if on { OpensWith::LastSession } else { OpensWith::NewWindow },
         Key::Develop => set.show_develop = on,
         Key::AutoUpdate => set.auto_update = on,
+        Key::BrowserSync => set.browser_sync = on,
         Key::SafeBrowsing => set.fraud_warning = on,
         Key::PrivateSame => set.private_engine = (!on).then_some(set.search_engine),
         Key::QuickSearch => set.quick_search = on,
@@ -1302,7 +1317,7 @@ pub(super) mod tests {
 
     const NEXT: Version = Version { major: 0, minor: 2, patch: 0 };
 
-    pub(in crate::sonari) fn stages() -> [(&'static str, Stage); 9] {
+    pub(in crate::sonari) fn stages() -> [(&'static str, Stage); 10] {
         [
             ("unknown", Stage::Unknown),
             ("looking", Stage::Looking),
@@ -1313,6 +1328,7 @@ pub(super) mod tests {
             ("offline", Stage::Failed(Trouble::Offline)),
             ("untrusted", Stage::Failed(Trouble::Untrusted)),
             ("folder", Stage::Failed(Trouble::Folder)),
+            ("token", Stage::Failed(Trouble::Token)),
         ]
     }
 
@@ -1382,6 +1398,7 @@ pub(super) mod tests {
             Key::BlockTrackers, Key::BlockAds, Key::CloseNotices, Key::PrivacyReport, Key::SafeBrowsing, Key::HttpsFirst, Key::JavaScript, Key::Certificates, Key::Import, Key::MemorySaver,
             Key::DownloadsShowDone, Key::DownloadsInParts, Key::DownloadsKept, Key::OpenSafe, Key::AppLanguage, Key::PageLanguage, Key::HardwareAcceleration, Key::Proxy,
             Key::Develop, Key::UserAgent, Key::Reset, Key::StartBackground, Key::StartSoft, Key::StartMonitor, Key::ReduceMotion, Key::UpdateNow, Key::AutoUpdate, Key::UpdateNotes,
+            Key::BrowserSync, Key::SyncFolder, Key::UpdateToken,
         ] {
             assert!(keys.contains(&key), "{key:?} is nowhere");
         }
