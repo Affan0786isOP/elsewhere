@@ -1,10 +1,13 @@
 name: Elsewhere
 
+# A pull request is tested, opened and looked at. A push to `main` with a version that has no release
+# yet makes one, which every Elsewhere then takes by itself. docs/RELEASES.md tells the whole of it.
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md"]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 permissions:
@@ -12,33 +15,14 @@ permissions:
 
 concurrency:
   group: elsewhere-${{ github.ref }}
-  cancel-in-progress: true
+  # A release half made is worse than one that waits.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
-    runs-on: windows-2025
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: release
-      - run: cargo build --locked --release -p sonari-bin
-      - name: Open it and look
-        shell: pwsh
-        run: ./scripts/look.ps1 -Program target/release/elsewhere.exe -Out looks
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: elsewhere
-          path: |
-            target/release/elsewhere.exe
-            looks/
-
   test:
+    if: github.event_name != 'push'
     runs-on: windows-2025
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -46,4 +30,95 @@ jobs:
         with:
           key: test
       - run: cargo test --locked -p shell-core -p sonari-bin
-      - run: cargo test --locked -p platform-windows --lib -- sonari default_apps
+      - run: cargo test --locked -p platform-windows --lib -- sonari default_apps web::
+
+  build:
+    if: github.event_name != 'push'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+      - run: cargo build --locked --release -p sonari-bin
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+      - name: Open it and look
+        shell: pwsh
+        run: ./scripts/look.ps1 -Program target/release/elsewhere.exe -Out looks
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: elsewhere
+          retention-days: 7
+          path: |
+            target/release/elsewhere.exe
+            looks/
+
+  # Cheap, and on Linux: most pushes make no release.
+  version:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      new: ${{ steps.look.outputs.new }}
+      version: ${{ steps.look.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' shell/sonari-bin/Cargo.toml | head -1)
+          if gh release view "v$version" --json tagName >/dev/null 2>&1; then new=no; else new=yes; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          echo "Version $version, to release: $new"
+
+  release:
+    needs: version
+    if: needs.version.outputs.new == 'yes'
+    runs-on: windows-2025
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+      - run: cargo build --locked --release -p sonari-bin
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+      - name: Open it and look
+        shell: pwsh
+        run: ./scripts/look.ps1 -Program target/release/elsewhere.exe -Out looks
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: looks
+          retention-days: 7
+          path: looks/
+      - name: Get what makes the installer
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+      - name: Package
+        shell: pwsh
+        run: ./scripts/package.ps1 -Version $env:VERSION -Program target/release/elsewhere.exe
+      - name: Release
+        shell: pwsh
+        run: |
+          $out = "dist/elsewhere-$env:VERSION"
+          # Only whole does it become the latest, which the browsers ask for.
+          gh release create "v$env:VERSION" --draft --target $env:GITHUB_SHA --title "Elsewhere $env:VERSION" --generate-notes "$out/Elsewhere-Setup.exe" "$out/elsewhere.exe" "$out/elsewhere-update.json" "$out/SHA256SUMS.txt"
+          if ($LASTEXITCODE) { throw "The release was not made" }
+          gh release edit "v$env:VERSION" --draft=false --latest
+          if ($LASTEXITCODE) { throw "The release was not published" }
+      - name: See the version before update itself to this one
+        shell: pwsh
+        run: ./scripts/try-update.ps1 -To $env:VERSION

@@ -1,7 +1,15 @@
-# Opens Elsewhere on a clean profile, visits a page and takes pictures of the screen, so that a
-# build that does not start or show pages fails here and not on somebody's PC.
+<#
+.SYNOPSIS
+    Opens Elsewhere on a clean profile and tries what matters, with pictures of the screen.
+
+.DESCRIPTION
+    For GitHub Actions: it starts the program, visits pages, syncs as the extension of another browser
+    would and measures it. A build that does not start or show pages fails here and not on somebody's
+    PC. It writes in %APPDATA%\Elsewhere: never run it where Elsewhere is used.
+#>
 param([Parameter(Mandatory)][string]$Program, [string]$Out = "looks")
 $ErrorActionPreference = "Stop"
+if (-not $env:CI -and (Test-Path "$env:APPDATA\Elsewhere")) { throw "There is an Elsewhere in use here: this would change its settings." }
 New-Item -ItemType Directory -Force $Out | Out-Null
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 function Save-Screen([string]$Name) {
@@ -11,38 +19,96 @@ function Save-Screen([string]$Name) {
     $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
     $picture.Save((Join-Path (Resolve-Path $Out) "$Name.png"))
 }
-try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "The screen stays as it is: $_" }
-$exe = (Resolve-Path $Program).Path
-$app = Start-Process $exe -PassThru
-Start-Sleep 15
-Save-Screen "1-first-start"
 function Assert-Open([string]$When) {
     if ($app.HasExited) { throw ("It closed $When with 0x{0:X8}" -f $app.ExitCode) }
     $engine = @(Get-Process msedgewebview2 -ErrorAction SilentlyContinue).Count
     "${When}: $((Get-Process -Id $app.Id).MainWindowTitle) ($engine engine processes)"
     if (-not $engine) { throw "No page engine is running $When" }
 }
+# What Elsewhere and its engine use over some seconds, of one processor.
+function Measure-Rest([string]$When, [int]$Seconds = 20) {
+    $all = { @(Get-Process -Id $app.Id) + @(Get-Process msedgewebview2 -ErrorAction SilentlyContinue) }
+    $sum = { param($of) ($of | ForEach-Object { $_.TotalProcessorTime.TotalMilliseconds } | Measure-Object -Sum).Sum }
+    $own, $before = (Get-Process -Id $app.Id).TotalProcessorTime.TotalMilliseconds, (& $sum (& $all))
+    Start-Sleep $Seconds
+    $now = & $all
+    $ownNow = (Get-Process -Id $app.Id).TotalProcessorTime.TotalMilliseconds
+    "MEASURED ${When}: Elsewhere {0:N1}% of a processor, all with the engine {1:N1}%; memory Elsewhere {2:N0} MB, all {3:N0} MB" -f `
+        (($ownNow - $own) / $Seconds / 10), (((& $sum $now) - $before) / $Seconds / 10), `
+        ((Get-Process -Id $app.Id).PrivateMemorySize64 / 1MB), (($now | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB)
+}
+function Start-Elsewhere {
+    $from = [System.Diagnostics.Stopwatch]::StartNew()
+    $script:app = Start-Process $exe -PassThru
+    while (-not $app.HasExited -and $from.Elapsed.TotalSeconds -lt 30) {
+        $app.Refresh()
+        if ($app.MainWindowHandle -ne 0) { break }
+        Start-Sleep -Milliseconds 20
+    }
+    "MEASURED a window after {0:N0} ms" -f $from.Elapsed.TotalMilliseconds
+}
+
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "The screen stays as it is: $_" }
+$exe = (Resolve-Path $Program).Path
+Start-Elsewhere
+Start-Sleep 15
+Save-Screen "1-first-start"
 Start-Process $exe "https://example.com/"
-Start-Sleep 20
+Start-Sleep 15
 Save-Screen "2-page"
 Assert-Open "after a page"
 Stop-Process -Id $app.Id -Force
 Start-Sleep 3
-# Again as somebody who has been through the welcome.
-$kept = Get-ChildItem "$env:APPDATA\Elsewhere" -Filter sonari.json
-$set = Get-Content $kept.FullName -Raw | ConvertFrom-Json -AsHashtable
+
+# Again as somebody who has been through the welcome, and has sync on.
+$kept = "$env:APPDATA\Elsewhere\sonari.json"
+$all = Get-Content $kept -Raw | ConvertFrom-Json -AsHashtable
+$set = $all["settings"]
 $set["welcomed"] = $true
-$set | ConvertTo-Json -Depth 50 | Set-Content $kept.FullName -Encoding utf8NoBOM
-$app = Start-Process $exe -PassThru
+$set["news_told"] = "99.0.0"
+$set["browser_sync"] = $true
+if (-not $set["translate"]) { $set["translate"] = @{} }
+$set["translate"]["offered"] = $true
+$all | ConvertTo-Json -Depth 50 | Set-Content $kept -Encoding utf8NoBOM
+Start-Elsewhere
 Start-Sleep 12
 Save-Screen "3-start-page"
 Assert-Open "on the start page"
-$n = 4
+Measure-Rest "on the start page"
+
+# As the extension in Comet or Chrome does it.
+$config = Get-Content "$env:LOCALAPPDATA\Elsewhere\elsewhere-sync\config.js" -Raw
+$port = [regex]::Match($config, 'PORT = (\d+)').Groups[1].Value
+$known = @{ "X-Elsewhere-Token" = [regex]::Match($config, 'TOKEN = "(\w+)"').Groups[1].Value }
+function Ask-Sync([string]$To, $Body) {
+    Invoke-RestMethod "http://127.0.0.1:$port$To" -Method Post -Headers $known -Body ($Body | ConvertTo-Json -Depth 9 -Compress) -TimeoutSec 20
+}
+$sent = @{ id = "look"; name = "Comet"; history = @(); favorites = @(@{ path = @("From Comet"); url = "https://www.rust-lang.org/"; title = "Rust" }) }
+$answer = Ask-Sync "/sync" $sent
+"Sync answered with $(@($answer.changes).Count) changes, mark $($answer.mark)"
+if ((Ask-Sync "/mark" @{}).mark -ne $answer.mark) { throw "Elsewhere's favorites are not what it told the extension" }
+Ask-Sync "/open" @{ url = "https://example.com/?from=comet" } | Out-Null
+Start-Sleep 8
+$library = Get-Content "$env:APPDATA\Elsewhere\sonari-library.json" -Raw
+if ($library -notmatch "rust-lang") { throw "The bookmark that came by sync is not kept" }
+try {
+    Invoke-RestMethod "http://127.0.0.1:$port/mark" -Method Post -Body "{}" -TimeoutSec 20 | Out-Null
+    $let = $true
+} catch { $let = $false }
+if ($let) { throw "Sync answers who does not know the token" }
+Save-Screen "4-synced"
+Assert-Open "after a sync"
+
+$n = 5
 foreach ($page in "https://example.com/", "https://en.wikipedia.org/wiki/Comet", "https://github.com/rust-lang/rust") {
     Start-Process $exe $page
-    Start-Sleep 12
+    Start-Sleep 10
     Save-Screen "$n-page"
     Assert-Open "after $page"
     $n++
 }
-Stop-Process -Id $app.Id -Force
+Measure-Rest "with 6 tabs"
+# Closed as a person closes it, it ends by itself.
+$null = $app.CloseMainWindow()
+if (-not $app.WaitForExit(20000)) { Save-Screen "$n-not-closed"; "It asked something before it closed"; Stop-Process -Id $app.Id -Force }
+elseif ($app.ExitCode) { throw ("It ended with 0x{0:X8}" -f $app.ExitCode) }

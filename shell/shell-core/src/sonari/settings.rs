@@ -889,6 +889,8 @@ pub struct SonariSettings {
     pub news_told: String,
     /// Sonari looks for new versions of itself and gets them ready.
     pub auto_update: bool,
+    /// Favorites are kept the same as in the other browsers with the extension, and their history comes.
+    pub browser_sync: bool,
     // What Safari's settings have besides.
     /// Tabs not looked at for so long close by themselves.
     pub close_tabs: CloseTabs,
@@ -1137,6 +1139,7 @@ impl Default for SonariSettings {
             welcomed: true,
             news_told: String::new(),
             auto_update: true,
+            browser_sync: false,
             close_tabs: CloseTabs::Manually,
             private_engine: None,
             quick_search: true,

@@ -260,7 +260,7 @@ fn program(browser: Browser) -> Option<String> {
         Browser::Vivaldi => "VivaldiHTM",
         Browser::Opera => "OperaStable",
         // Not known for sure what Windows calls it: it has a globe.
-        Browser::OperaGx => return None,
+        Browser::OperaGx | Browser::Comet => return None,
         // Named after the folder it is installed in; this is the usual one.
         Browser::Firefox => "FirefoxHTML-308046B0AF4A39CB",
     };

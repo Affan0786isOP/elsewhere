@@ -22,6 +22,7 @@ const MOST_VISITS: usize = 5000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Browser {
+    Comet,
     Chrome,
     Edge,
     Brave,
@@ -88,6 +89,7 @@ pub(super) fn find_all() -> Vec<Found> {
     let roaming = std::env::var_os("APPDATA").map(PathBuf::from);
     let mut out = Vec::new();
     let chromium = [
+        (Browser::Comet, local.as_ref().map(|l| l.join(r"Perplexity\Comet\User Data"))),
         (Browser::Chrome, local.as_ref().map(|l| l.join(r"Google\Chrome\User Data"))),
         (Browser::Edge, local.as_ref().map(|l| l.join(r"Microsoft\Edge\User Data"))),
         (Browser::Brave, local.as_ref().map(|l| l.join(r"BraveSoftware\Brave-Browser\User Data"))),

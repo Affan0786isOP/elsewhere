@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use windows::Win32::Networking::WinHttp::{
     INTERNET_DEFAULT_HTTPS_PORT, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-    WINHTTP_FLAG_SECURE, WINHTTP_OPEN_REQUEST_FLAGS, WINHTTP_OPTION_DECOMPRESSION,
-    WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_RETRY_AFTER, WINHTTP_QUERY_STATUS_CODE,
+    WINHTTP_DISABLE_REDIRECTS, WINHTTP_FLAG_SECURE, WINHTTP_OPEN_REQUEST_FLAGS, WINHTTP_OPTION_DISABLE_FEATURE, WINHTTP_OPTION_DECOMPRESSION,
+    WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_LOCATION, WINHTTP_QUERY_RETRY_AFTER, WINHTTP_QUERY_STATUS_CODE,
     WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest, WinHttpQueryHeaders,
     WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetOption,
     WinHttpSetTimeouts,
@@ -79,16 +79,43 @@ impl Server {
     pub(crate) fn here(port: u16) -> Self {
         Self { host: "127.0.0.1".to_string(), port, secure: false }
     }
+
+    /// The server and the path of an address this one sends on to. One that is asked over HTTPS
+    /// sends on to nothing less.
+    fn sent_on(&self, to: &str) -> Option<(Self, String)> {
+        if let Some(path) = to.strip_prefix('/') {
+            return Some((self.clone(), format!("/{path}")));
+        }
+        if !self.secure {
+            return None;
+        }
+        let (host, path) = to.strip_prefix("https://")?.split_once('/')?;
+        let plain = !host.is_empty() && host.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-'));
+        plain.then(|| (Self::https(host), format!("/{path}")))
+    }
 }
 
 /// Reads what is at `path`, as [`get`] does, and gives it to `part` as it comes, until that says to
 /// stop. For a file too large to have in memory.
-pub(crate) fn stream(server: &Server, path: &str, mut part: impl FnMut(&[u8]) -> bool) -> Streamed {
+pub(crate) fn stream(server: &Server, path: &str, part: impl FnMut(&[u8]) -> bool) -> Streamed {
+    stream_with(server, path, "", part)
+}
+
+/// [`stream`], with `headers` (each ending in `\r\n`) for this server alone: where it sends on to
+/// does not get them.
+pub(crate) fn stream_with(server: &Server, path: &str, headers: &str, mut part: impl FnMut(&[u8]) -> bool) -> Streamed {
     let mut stopped = false;
-    let asked = request(server, path, |bytes| {
+    let mut taken = |bytes: &[u8]| {
         stopped = !part(bytes);
         !stopped
-    });
+    };
+    let mut asked = request(server, path, headers, &mut taken);
+    if let Some(Asked::Moved(to)) = &asked {
+        asked = match server.sent_on(to) {
+            Some((server, path)) => request(&server, &path, "", &mut taken),
+            None => Some(Asked::Nothing),
+        };
+    }
     match asked {
         Some(Asked::Read) if stopped => Streamed::Stopped,
         Some(Asked::Read) => Streamed::Whole,
@@ -114,14 +141,14 @@ enum Raw {
 
 fn ask(host: &str, path: &str, most: usize) -> Option<Raw> {
     let mut body = Vec::new();
-    let asked = request(&Server::https(host), path, |bytes| {
+    let asked = request(&Server::https(host), path, "", |bytes| {
         body.extend_from_slice(bytes);
         body.len() <= most
     })?;
     Some(match asked {
         Asked::Read if body.len() > most => Raw::Nothing,
         Asked::Read => Raw::Body(body),
-        Asked::Nothing => Raw::Nothing,
+        Asked::Nothing | Asked::Moved(_) => Raw::Nothing,
         Asked::Later(wait) => Raw::Later(wait),
     })
 }
@@ -131,9 +158,11 @@ enum Asked {
     Read,
     Nothing,
     Later(Duration),
+    /// It is at that address; told only when it was asked with headers.
+    Moved(String),
 }
 
-fn request(server: &Server, path: &str, mut taken: impl FnMut(&[u8]) -> bool) -> Option<Asked> {
+fn request(server: &Server, path: &str, headers: &str, mut taken: impl FnMut(&[u8]) -> bool) -> Option<Asked> {
     // SAFETY: Each handle is closed with its `Handle`, the last opened first; the buffers outlive
     // the calls that fill them.
     unsafe {
@@ -156,7 +185,11 @@ fn request(server: &Server, path: &str, mut taken: impl FnMut(&[u8]) -> bool) ->
             std::ptr::null(),
             secure,
         ))?;
-        WinHttpSendRequest(request.0, None, None, 0, 0, 0).ok()?;
+        let said: Vec<u16> = headers.encode_utf16().collect();
+        if !said.is_empty() {
+            WinHttpSetOption(Some(request.0), WINHTTP_OPTION_DISABLE_FEATURE, Some(&WINHTTP_DISABLE_REDIRECTS.to_ne_bytes())).ok()?;
+        }
+        WinHttpSendRequest(request.0, (!said.is_empty()).then_some(&said[..]), None, 0, 0, 0).ok()?;
         WinHttpReceiveResponse(request.0, std::ptr::null_mut()).ok()?;
         let number = |what: u32| {
             let (mut value, mut size) = (0u32, size_of::<u32>() as u32);
@@ -168,6 +201,13 @@ fn request(server: &Server, path: &str, mut taken: impl FnMut(&[u8]) -> bool) ->
         };
         match number(WINHTTP_QUERY_STATUS_CODE)? {
             200 => {}
+            301 | 302 | 303 | 307 | 308 => {
+                let mut to = [0u16; 4096];
+                let mut size = size_of_val(&to) as u32;
+                let into = Some(to.as_mut_ptr().cast());
+                let read = WinHttpQueryHeaders(request.0, WINHTTP_QUERY_LOCATION, PCWSTR::null(), into, &mut size, std::ptr::null_mut());
+                return Some(read.ok().map_or(Asked::Nothing, |()| Asked::Moved(String::from_utf16_lossy(&to[..size as usize / 2]))));
+            }
             429 | 503 => {
                 let seconds = number(WINHTTP_QUERY_RETRY_AFTER).unwrap_or(60).clamp(1, 3600);
                 // And a little more, so that not everybody is back at once.
@@ -209,6 +249,17 @@ mod tests {
         assert_eq!(escaped("Name 2"), "Name%202");
         assert_eq!(escaped("a&b=c?#/%"), "a%26b%3Dc%3F%23%2F%25");
         assert_eq!(escaped("ção"), "%C3%A7%C3%A3o");
+    }
+
+    #[test]
+    fn what_a_server_sends_on_to_is_asked_as_safely() {
+        let server = Server::https("api.github.com");
+        let on = server.sent_on("https://files.example.com/a/b?c=1/2");
+        assert_eq!(on, Some((Server::https("files.example.com"), "/a/b?c=1/2".to_string())));
+        assert_eq!(server.sent_on("/there"), Some((server.clone(), "/there".to_string())));
+        for bad in ["http://files.example.com/a", "https://evil@example.com/a", "https://example.com:8/a", "file:///c:/a"] {
+            assert_eq!(server.sent_on(bad), None, "{bad}");
+        }
     }
 
     #[test]

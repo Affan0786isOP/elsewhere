@@ -754,9 +754,9 @@ pub(crate) fn set_hkcu_str(subkey: &str, name: Option<&str>, value: &str) -> Res
     }
 }
 
-/// Registers `exe` (`mako-sonari.exe`) per-user under `HKCU` as a Windows web browser
+/// Registers `exe` (`elsewhere.exe`) per-user under `HKCU` as a Windows web browser
 /// (`StartMenuInternet`, `RegisteredApplications`, `SonariHTML`/`SonariURL` ProgIDs, and
-/// `Applications\mako-sonari.exe`) so it appears in Windows Settings -> Default apps with a
+/// `Applications\elsewhere.exe`) so it appears in Windows Settings -> Default apps with a
 /// one-click "Set default" button. Requires no administrator privileges.
 pub fn register_sonari_browser(exe: &Path) -> Result<(), String> {
     register_sonari_under("", exe)?;

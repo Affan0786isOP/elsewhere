@@ -1,23 +1,23 @@
 <#
 .SYNOPSIS
-    Makes the key Sonari's releases are signed with.
+    Makes the key Elsewhere's releases are signed with.
 
 .DESCRIPTION
-    Writes the public half into `shell/platform-windows/src/sonari/update-key.txt`, where Sonari has
+    Writes the public half into `shell/platform-windows/src/sonari/update-key.txt`, where Elsewhere has
     it from then on, and the private half into a file of yours, outside the repository.
 
-    Keep the private half: a Sonari that people have only takes updates signed with it. Lost, those
+    Keep the private half: a Elsewhere that people have only takes updates signed with it. Lost, those
     can never be updated again; in other hands, someone else can sign for you. GitHub keeps it as a
     secret but never shows it again, so have a copy somewhere safe.
 
 .EXAMPLE
-    .\scripts\sonari-update-key.ps1 -PrivateKeyFile "$env:USERPROFILE\sonari-update-key.txt"
+    .\scripts\update-key.ps1 -PrivateKeyFile "$env:USERPROFILE\update-key.txt"
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$PrivateKeyFile,
     [string]$PublicKeyFile = "",
-    # Another key in place of the one there: the Sonaris with that one take no more updates.
+    # Another key in place of the one there: the copies with that one take no more updates.
     [switch]$Replace
 )
 
@@ -38,7 +38,7 @@ if (Test-Path $private) {
 $lines = @(if (Test-Path $PublicKeyFile) { Get-Content $PublicKeyFile })
 $comments = @($lines | Where-Object { $_.StartsWith("#") })
 if (@($lines | Where-Object { $_.Trim() -and -not $_.StartsWith("#") }).Count -and -not $Replace) {
-    throw "Sonari has a key already. With -Replace, the Sonaris that people have take no more updates."
+    throw "Elsewhere has a key already. With -Replace, the copies that people have take no more updates."
 }
 
 $how = New-Object System.Security.Cryptography.CngKeyCreationParameters
@@ -60,4 +60,4 @@ Write-Host "Public half:  $PublicKeyFile (commit it)"
 Write-Host "Private half: $private (keep a copy somewhere safe, never in a repository)"
 Write-Host ""
 Write-Host "For GitHub to sign the releases:"
-Write-Host "  Get-Content `"$private`" | gh secret set SONARI_UPDATE_KEY --repo trymakos/sonari"
+Write-Host "  Get-Content `"$private`" | gh secret set ELSEWHERE_UPDATE_KEY --repo Affan0786isOP/elsewhere"

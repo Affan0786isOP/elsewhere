@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: light dark; font: 14px/1.4 "Segoe UI Variable", system-ui; }
+  body { width: 260px; margin: 14px; }
+  h1 { font-size: 15px; margin: 0 0 4px; }
+  p { margin: 0 0 12px; opacity: .75; }
+  button { width: 100%; margin-top: 6px; padding: 8px; border: 0; border-radius: 8px; font: inherit; background: #5b3df5; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button + button { background: #8884; color: inherit; }
+</style>
+<h1>Elsewhere Sync</h1>
+<p id="how">…</p>
+<button id="sync">Sync now</button>
+<button id="open">Open this page in Elsewhere</button>
+<script type="module" src="popup.js"></script>
