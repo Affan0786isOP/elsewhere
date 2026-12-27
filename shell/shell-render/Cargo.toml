@@ -1,0 +1,12 @@
+[package]
+name = "shell-render"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+mako-ui.workspace = true
+shell-core.workspace = true
+shell-ui.workspace = true
+tidal-glass.workspace = true
