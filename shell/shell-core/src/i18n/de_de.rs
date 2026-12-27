@@ -1720,6 +1720,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     history_show_all: "Gesamten Verlauf anzeigen",
     start_customize: "Anpassen",
     start_bg_title: "Hintergrund",
+    start_bg_sky: "Himmel nach Tageszeit",
     start_bg_wallpaper: "Mako-Hintergrundbild",
     start_bg_space: "Weltraumbild des Tages (NASA)",
     start_bg_picture: "Eigenes Bild …",

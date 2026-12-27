@@ -530,6 +530,10 @@ fn source_of(wallpaper: &WallpaperProbe, kept: Option<Source>, key: &CoverKey) -
         return Some(kept);
     }
     let picture = match key.source.background {
+        Some(StartBackground::Sky) => {
+            const SKIES: [&[u8]; 4] = [include_bytes!("sky/night.jpg"), include_bytes!("sky/dawn.jpg"), include_bytes!("sky/day.jpg"), include_bytes!("sky/dusk.jpg")];
+            SKIES.get(key.source.stamp as usize).and_then(|bytes| super::image::decode_away(bytes, most))
+        }
         // Soft, a small picture is enough: it is blurred anyway.
         Some(StartBackground::Wallpaper) if key.blur >= SOFT => Some(wallpaper.thumbnail(160, 90)?),
         Some(StartBackground::Wallpaper) => Some(wallpaper.thumbnail(key.width, key.height)?),

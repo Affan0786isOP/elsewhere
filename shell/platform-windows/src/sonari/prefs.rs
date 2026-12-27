@@ -843,7 +843,7 @@ pub(super) fn groups(
             let mut start = vec![choice(
                 Key::StartBackground,
                 t.form_start_background,
-                &[t.start_bg_wallpaper, t.start_bg_space, t.start_bg_picture, t.start_bg_plain],
+                &[t.start_bg_sky, t.start_bg_wallpaper, t.start_bg_space, t.start_bg_picture, t.start_bg_plain],
                 index_of(&StartBackground::ALL, set.start_background),
             )];
             start.push(button(Key::StartPicture, t.start_picture_row, t.ext_choose));

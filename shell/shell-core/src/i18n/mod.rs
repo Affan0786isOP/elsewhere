@@ -1820,6 +1820,7 @@ catalog! {
         history_show_all,
         start_customize,
         start_bg_title,
+        start_bg_sky,
         start_bg_wallpaper,
         start_bg_space,
         start_bg_picture,

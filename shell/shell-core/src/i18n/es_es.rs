@@ -1726,6 +1726,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     history_show_all: "Mostrar todo el historial",
     start_customize: "Personalizar",
     start_bg_title: "Fondo",
+    start_bg_sky: "Cielo según la hora",
     start_bg_wallpaper: "Fondo de pantalla de Mako",
     start_bg_space: "Imagen espacial del día (NASA)",
     start_bg_picture: "Tu propia imagen…",

@@ -196,7 +196,7 @@ mod tests {
     #[test]
     fn the_lock_has_no_folder_in_its_name() {
         let one = turn_name(r"C:\Users\A\AppData\Roaming\Elsewhere");
-        assert_eq!(one, turn_name(r"c:\users\a\appdata\roaming\makoshell"));
+        assert_eq!(one, turn_name(r"c:\users\a\appdata\roaming\elsewhere"));
         assert_ne!(one, turn_name(r"C:\Users\B\AppData\Roaming\Elsewhere"));
         assert_eq!(one.matches('\\').count(), 1);
     }

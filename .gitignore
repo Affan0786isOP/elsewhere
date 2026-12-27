@@ -24,3 +24,5 @@ docs/implementation-plan.txt
 .idea/
 Thumbs.db
 .DS_Store
+# The sky behind the Start Page.
+!/shell/platform-windows/src/sonari/sky/*

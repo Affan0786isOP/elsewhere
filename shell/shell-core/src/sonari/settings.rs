@@ -92,8 +92,10 @@ impl CustomEngine {
 /// What is behind the Start Page.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StartBackground {
-    /// The desktop's own wallpaper.
+    /// Elsewhere's own valley, as the hour has it: dawn, day, dusk or night.
     #[default]
+    Sky,
+    /// The desktop's own wallpaper.
     Wallpaper,
     /// NASA's Astronomy Picture of the Day, a new one each day.
     Space,
@@ -104,12 +106,33 @@ pub enum StartBackground {
 }
 
 impl StartBackground {
-    pub const ALL: [StartBackground; 4] = [
+    pub const ALL: [StartBackground; 5] = [
+        StartBackground::Sky,
         StartBackground::Wallpaper,
         StartBackground::Space,
         StartBackground::Picture,
         StartBackground::Plain,
     ];
+}
+
+/// The part of the day the sky behind the Start Page is of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sky {
+    Night,
+    Dawn,
+    Day,
+    Dusk,
+}
+
+impl Sky {
+    pub const fn at(hour: u8) -> Self {
+        match hour {
+            5..8 => Self::Dawn,
+            8..17 => Self::Day,
+            17..20 => Self::Dusk,
+            _ => Self::Night,
+        }
+    }
 }
 
 /// How soon a tab left in the back gives its memory back.
@@ -1087,9 +1110,9 @@ impl Default for SonariSettings {
             extension_bar: Default::default(),
             status_bar: false,
             sidebar: false,
-            start_background: StartBackground::Wallpaper,
+            start_background: StartBackground::Sky,
             start_picture: String::new(),
-            start_soft: true,
+            start_soft: false,
             start_monitor: true,
             start_pages: super::start::StartPages::default(),
             reduce_motion: false,

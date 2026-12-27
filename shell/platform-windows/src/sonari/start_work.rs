@@ -7,7 +7,7 @@ use shell_core::i18n::fill;
 use shell_core::sonari::display_address;
 use shell_core::sonari::library::{Bookmark, Place};
 use shell_core::sonari::profiles::{Symbol, Tint};
-use shell_core::sonari::settings::{NewPage, StartBackground};
+use shell_core::sonari::settings::{NewPage, Sky, StartBackground};
 use shell_core::sonari::start::{Kind, PageBackground};
 use mako_ui::geom::RectF;
 
@@ -216,6 +216,7 @@ impl SonariApp {
     pub(super) fn source_key(&mut self, behind: &Background, width: u32, height: u32, shown: bool) -> SourceKey {
         let (background, picture) = (behind.from, behind.path.clone());
         match background {
+            StartBackground::Sky => SourceKey { background: Some(background), stamp: sky_now() as i64, ..SourceKey::default() },
             // Soft, a small picture is enough: it is blurred anyway.
             StartBackground::Wallpaper => SourceKey {
                 background: Some(background),
@@ -565,6 +566,12 @@ impl SonariApp {
     }
 }
 
+/// The part of the day it is here.
+pub(super) fn sky_now() -> Sky {
+    // SAFETY: Only reads the clock.
+    Sky::at(unsafe { windows::Win32::System::SystemInformation::GetLocalTime() }.wHour as u8)
+}
+
 impl SourceKey {
     /// Whether it is where `behind` says its picture comes from.
     fn is_of(&self, behind: &Background) -> bool {
@@ -572,6 +579,7 @@ impl SourceKey {
             && self.colors == behind.colors
             && self.pattern == behind.pattern
             && match behind.from {
+                StartBackground::Sky => self.stamp == sky_now() as i64,
                 StartBackground::Picture => self.path == behind.path,
                 // Out of focus, it is made from a small one.
                 StartBackground::Wallpaper => (self.stamp == 0) == (behind.blur >= SOFT),

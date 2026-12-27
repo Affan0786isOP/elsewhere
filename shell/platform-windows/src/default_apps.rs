@@ -944,7 +944,7 @@ mod tests {
         assert_eq!(hkcu_str(&listed, Some(SONARI_APP_NAME)).as_deref(), Some(SONARI_CAPABILITIES_PATH));
         assert!(!unregister_sonari_under(root, other), "it is another's");
         assert!(hkcu_str(&program, None).is_some());
-        assert!(unregister_sonari_under(root, Path::new(r"c:\sonari\MAKO-SONARI.exe")));
+        assert!(unregister_sonari_under(root, Path::new(r"c:\elsewhere\ELSEWHERE.exe")));
         assert_eq!(hkcu_str(&program, None), None);
         assert_eq!(hkcu_str(&listed, Some(SONARI_APP_NAME)), None);
         assert_eq!(hkcu_str(&format!("{root}{SONARI_CLIENT_KEY}"), None), None);
