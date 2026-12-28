@@ -19,7 +19,7 @@ Until 1.4 a PDF opens in the engine's own viewer. This is the plan for ours, and
 | Packing | `pdf/pack.mjs` | makes `pdf/ui.zip` from `ui/` and pdf.js: `pdf.min.mjs`, `pdf.worker.min.mjs`, `pdf_viewer.mjs`, what is used of `pdf_viewer.css`, `cmaps`, `standard_fonts`, `wasm`, `iccs`. Same bytes each time. As `inspector/pack.mjs` |
 | The host | `pdf/mod.rs` and small hooks in `web.rs` | takes PDFs over, serves the files, hands over settings and texts, remembers the place |
 | Decisions | `shell/shell-core/src/sonari/pdf.rs` | whether an answer is ours to show, the document's name, what is remembered; with tests |
-| Texts | `shell/shell-core/src/i18n/pdf/en.json` | flat `{"key": "text"}`, `{0}`-style marks for numbers; English only, none empty, checked by a test |
+| Texts | `shell/shell-core/src/i18n/pdf/en.json` | flat `{"key": "text"}`, `{n}`-style marks for what is filled in; English only, none empty, checked by a test |
 | Its tests | `tools/pdf-test/` | made PDFs, and Playwright over the page with a small server in the host's place |
 
 ## Contract
@@ -63,7 +63,7 @@ Host to page, `PostWebMessageAsJson`: `{"sonari":"pdf","do":…}` with `find`, `
 - `/ui/` answers only in a tab that shows, or is about to show, the viewer; elsewhere 404.
 - The page is answered with `Cache-Control: no-store`, and the server's `Set-Cookie` and `Strict-Transport-Security`.
 - `find`, `print`, `save` and `zoom` come from the app's keys and menus; Ctrl+G stays with the page.
-- A dirty tab is not put to sleep. Closing it asks nothing yet.
+- A dirty tab is not put to sleep. Closing it, or its window, asks first (`ask_unsaved`); closing many tabs at once leaves it open. An update that starts Elsewhere again does not ask.
 
 ## What it looks like
 

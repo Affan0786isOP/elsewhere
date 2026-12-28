@@ -2489,7 +2489,16 @@ impl SonariApp {
             }
             return;
         }
-        if self.takes_window(id) && self.stays_for_files(window) {
+        if self.web.unsaved_pdf(id) {
+            self.ask_unsaved(window, id, false);
+            return;
+        }
+        self.close_tab_now(window, id);
+    }
+
+    /// [`Self::close_tab`], with nothing asked about a PDF's changes.
+    fn close_tab_now(&mut self, window: &mut MakoAppWindow, id: u64) {
+        if self.takes_window(id) && !self.web.unsaved_pdf(id) && self.stays_for_files(window) {
             return;
         }
         if self.last_of_its_set(window, id) {
@@ -2523,7 +2532,9 @@ impl SonariApp {
         self.after_switch(window);
     }
 
-    fn close_many(&mut self, window: &mut MakoAppWindow, ids: Vec<u64>) {
+    /// Closes the tabs `ids`, but those with changes to a PDF not saved.
+    fn close_many(&mut self, window: &mut MakoAppWindow, mut ids: Vec<u64>) {
+        ids.retain(|&id| !self.web.unsaved_pdf(id));
         let (behind, ids): (Vec<u64>, Vec<u64>) = ids.into_iter().partition(|&id| self.is_behind(id));
         if !behind.is_empty() {
             self.close_behind(behind);

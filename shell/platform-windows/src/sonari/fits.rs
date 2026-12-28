@@ -227,6 +227,7 @@ fn the_questions() {
         AskKind::Help,
         AskKind::Downloads { files: 1, kept: false },
         AskKind::Downloads { files: 3, kept: true },
+        AskKind::Unsaved { window: false },
         AskKind::Restart { files: true, private: true },
         AskKind::Password(login(false)),
         AskKind::Password(login(true)),

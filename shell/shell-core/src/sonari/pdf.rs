@@ -601,8 +601,8 @@ mod tests {
             assert!(!text.trim().is_empty(), "{key} is empty");
             let mut rest = text.as_str();
             while let Some(at) = rest.find(['{', '}']) {
-                let (digits, after) = rest[at..].strip_prefix('{').and_then(|mark| mark.split_once('}')).unwrap_or_else(|| panic!("{key}: a brace alone"));
-                assert!(!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()), "{key}: {{{digits}}}");
+                let (name, after) = rest[at..].strip_prefix('{').and_then(|mark| mark.split_once('}')).unwrap_or_else(|| panic!("{key}: a brace alone"));
+                assert!(!name.is_empty() && name.bytes().all(|b| b.is_ascii_lowercase()), "{key}: {{{name}}}");
                 rest = after;
             }
         }

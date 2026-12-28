@@ -574,6 +574,11 @@ impl SonariApp {
 
     /// As [`Self::stays_for_files`], in a window that ends whatever it does when it is closed.
     pub(super) fn asks_for_files(&mut self, window: &mut MakoAppWindow) -> bool {
+        let unsaved = self.tabs.everything().map(|tab| tab.id).find(|&id| self.web.unsaved_pdf(id));
+        if let Some(tab) = unsaved.filter(|_| !self.leaves_anyway && !self.closing) {
+            self.ask_unsaved(window, tab, true);
+            return true;
+        }
         let coming = || self.library.downloads.items.iter().filter(|d| d.live && d.is_active());
         let (files, kept) = (coming().count(), coming().all(|d| d.kept));
         if files == 0 || self.leaves_anyway || self.closing || self.shared.has_others(window.hwnd(), &self.kin()) {
@@ -595,6 +600,20 @@ impl SonariApp {
         }
         window.focus_and_restore();
         true
+    }
+
+    /// Asks whether tab `tab`, or the `whole` window with it, closes with its PDF's changes not saved.
+    pub(super) fn ask_unsaved(&mut self, window: &mut MakoAppWindow, tab: u64, whole: bool) {
+        self.sheets.retain(|s| !matches!(s.ask.kind, AskKind::Unsaved { .. }));
+        self.overview = false;
+        // What it is about is seen behind it.
+        self.bring_tab(window, tab, true);
+        let ask = Ask { request: 0, tab, url: String::new(), origin: String::new(), kind: AskKind::Unsaved { window: whole }, message: String::new() };
+        self.sheets.push_front(super::dialog::Sheet::new(ask, Instant::now()));
+        self.take_sheet_focus(window);
+        self.list_dirty = true;
+        self.mark_chrome();
+        window.focus_and_restore();
     }
 
     pub(super) fn leaving_answered(&mut self, window: &mut MakoAppWindow, answer: &Answer) {

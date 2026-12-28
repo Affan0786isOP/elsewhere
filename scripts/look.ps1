@@ -284,3 +284,57 @@ Start-Sleep 3
 Save-Screen "light-settings-in-a-tab"
 Assert-Open "with the settings in a tab"
 Stop-Process -Id $app.Id -Force
+
+# PDFs in Elsewhere's own viewer: from a server, from the disk, and with Back and Forward around them.
+$made = (Resolve-Path (Join-Path $PSScriptRoot "../tools/pdf-test/files")).Path
+$server = Start-ThreadJob -ArgumentList $made {
+    param($made)
+    $l = [System.Net.HttpListener]::new(); $l.Prefixes.Add("http://localhost:8124/"); $l.Start()
+    while ($true) {
+        $c = $l.GetContext()
+        "$($c.Request.HttpMethod) $($c.Request.Url.AbsolutePath) range=$($c.Request.Headers['Range']) dest=$($c.Request.Headers['Sec-Fetch-Dest'])"
+        $path = Join-Path $made ([IO.Path]::GetFileName($c.Request.Url.LocalPath))
+        if ($path -like "*.pdf" -and (Test-Path $path)) { $c.Response.ContentType = "application/pdf"; $b = [IO.File]::ReadAllBytes($path) }
+        else { $c.Response.ContentType = "text/html"; $b = [Text.Encoding]::UTF8.GetBytes("<title>A page</title><h1>A page before the PDF</h1>") }
+        try { $c.Response.ContentLength64 = $b.Length; $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close() } catch { "left: $_" }
+    }
+}
+$all = Get-Content $kept -Raw | ConvertFrom-Json -AsHashtable
+$all["settings"]["settings_in_tab"] = $false
+$all["settings"]["theme"] = "Dark"
+$all | ConvertTo-Json -Depth 50 | Set-Content $kept -Encoding utf8NoBOM
+Start-Elsewhere
+Start-Sleep 6
+function Send([string]$Keys, [double]$Wait = 1) { [System.Windows.Forms.SendKeys]::SendWait($Keys); Start-Sleep -Milliseconds ($Wait * 1000) }
+Start-Process $exe "http://localhost:8124/before"
+Start-Sleep 4
+Send "^l" 0.5
+Send "http://localhost:8124/plain.pdf{ENTER}" 8
+Save-Screen "pdf-1-from-a-site"
+Assert-Open "with a PDF"
+Send "^f" 1
+Send "lens" 2
+Save-Screen "pdf-2-find"
+Send "{ESC}" 1
+Send "%{LEFT}" 4
+Save-Screen "pdf-3-back"
+Send "%{RIGHT}" 5
+Save-Screen "pdf-4-forward"
+$disk = Join-Path $env:TEMP "A file é #1.pdf"
+Copy-Item (Join-Path $made "outline.pdf") $disk -ErrorAction SilentlyContinue
+if (-not (Test-Path $disk)) { Copy-Item (Join-Path $made "plain.pdf") $disk }
+Start-Process $exe "`"$disk`""
+Start-Sleep 7
+Save-Screen "pdf-5-from-the-disk"
+Assert-Open "with a PDF from the disk"
+Send "^p" 5
+Save-Screen "pdf-6-print"
+Send "{ESC}" 2
+Start-Process $exe "http://localhost:8124/form.pdf"
+Start-Sleep 7
+Save-Screen "pdf-7-form"
+Measure-Rest "with three tabs of PDFs" 10
+Stop-Process -Id $app.Id -Force
+"What the PDF server was asked:"
+Receive-Job $server -ErrorAction SilentlyContinue
+Remove-Job $server -Force

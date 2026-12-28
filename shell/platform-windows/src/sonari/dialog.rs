@@ -80,6 +80,8 @@ pub(super) enum AskKind {
     /// Sonari's own: its last window closes with this many files still coming, all of which can go
     /// on another day when `kept`.
     Downloads { files: usize, kept: bool },
+    /// Sonari's own: a tab, or its whole `window`, closes with changes to a PDF not saved.
+    Unsaved { window: bool },
     /// Sonari's own: whether to start again for its new version, with what that costs: files still
     /// coming, private windows.
     Restart { files: bool, private: bool },
@@ -295,7 +297,7 @@ impl Sheet {
             }),
             Part::Secondary => Some(match self.ask.kind {
                 // For these no is an answer of its own: Escape only takes the question away.
-                AskKind::Permission(_) | AskKind::Downloads { .. } => Answer::Block,
+                AskKind::Permission(_) | AskKind::Downloads { .. } | AskKind::Unsaved { .. } => Answer::Block,
                 _ => Answer::Cancel,
             }),
             Part::Third => match self.ask.kind {
@@ -326,7 +328,7 @@ impl Sheet {
 
     pub(super) fn escape(&self) -> Answer {
         // Closing is chosen, never fallen into.
-        if matches!(self.ask.kind, AskKind::Downloads { .. }) {
+        if matches!(self.ask.kind, AskKind::Downloads { .. } | AskKind::Unsaved { .. }) {
             return Answer::Cancel;
         }
         self.answer(if self.has_secondary() { Part::Secondary } else { Part::Primary })
@@ -498,6 +500,7 @@ pub(super) fn words(t: &SonariStrings, ask: &Ask) -> Words {
             t.downloads_stay,
             t.downloads_leave,
         ),
+        AskKind::Unsaved { .. } => (t.pdf_leaving_title.to_string(), t.pdf_leaving_message.to_string(), Vec::new(), t.pdf_stay, t.pdf_leave),
         AskKind::Restart { files, private } => {
             let said = [Some(t.update_restart_tabs), files.then_some(t.update_restart_files), private.then_some(t.update_restart_private)];
             (
@@ -998,10 +1001,12 @@ mod tests {
 
     #[test]
     fn closing_with_files_coming_is_chosen_by_its_button_and_nothing_else() {
-        let s = sheet(AskKind::Downloads { files: 1, kept: true });
-        assert_eq!(s.answer(Part::Secondary), Some(Answer::Block), "Close Elsewhere");
-        for other in [s.escape(), s.enter().unwrap(), s.answer(Part::Primary).unwrap()] {
-            assert_ne!(other, Answer::Block);
+        for kind in [AskKind::Downloads { files: 1, kept: true }, AskKind::Unsaved { window: false }] {
+            let s = sheet(kind);
+            assert_eq!(s.answer(Part::Secondary), Some(Answer::Block), "closes");
+            for other in [s.escape(), s.enter().unwrap(), s.answer(Part::Primary).unwrap()] {
+                assert_ne!(other, Answer::Block);
+            }
         }
     }
 
