@@ -12,7 +12,7 @@ Keep this file true: it is what a fresh start knows of the state of things.
 - uBlock Origin Lite is added from the Chrome Web Store with **Add** in the address field, and is there after a restart.
 - PDFs in our own viewer, from a server and from the disk: opening, find, Back and Forward with the place kept, a form, marking up, arranging, and the question before changes are lost (`pdf-*`).
 - Updates: each release job sees the release before update itself with a token.
-- Measured on the slow machine of Actions, which has no graphics card: a window after 0.9 s (1.6 s the first time ever), 0.0 to 0.4% of a processor at rest, about 110 MB for Elsewhere itself and 550 MB with the engine and 6 tabs. Compare with the `MEASURED` lines of a run before and after a change.
+- Measured on the slow machine of Actions, which has no graphics card: a window after 0.9 s (1.6 s the first time ever), 0.0 to 0.4% of a processor at rest, about 110 MB for Elsewhere itself and 550 MB with the engine and 6 tabs. Compare with the `MEASURED` lines of a run before and after a change. `scripts/ram.ps1` adds a repeatable per-process-tree memory and CPU report (`looks/ram/ram.json` in the `elsewhere` artifact) using isolated temp profiles and local fixtures, and can compare a baseline exe against a candidate.
 
 ## The latest versions
 
