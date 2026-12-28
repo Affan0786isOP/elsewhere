@@ -461,7 +461,8 @@ export function install(api) {
                 turn(e.shiftKey ? -90 : 90);
             } else if (e.key === "Escape") {
                 e.preventDefault();
-                if (chosen.size) { chosen = new Set(); render(); } else leave();
+                // Focus goes to a page: the button that had it may be off now, and Escape would be lost.
+                if (chosen.size) { chosen = new Set(); focus(focused); } else leave();
             }
         });
 
@@ -474,5 +475,5 @@ export function install(api) {
     }
 
     addEventListener("beforeunload", (e) => { if (open?.changed()) { e.preventDefault(); e.returnValue = ""; } });
-    commands.add({id: "arrange", title: "arrange", icon: "arrange", in: ["bar", "menu", "palette"], group: "edit", order: 30, enabled: () => !!api.doc(), run: start});
+    commands.add({id: "arrange", title: "arrange", icon: "arrange", keys: ["A"], in: ["bar", "menu", "palette"], group: "edit", order: 30, enabled: () => !!api.doc(), run: start});
 }

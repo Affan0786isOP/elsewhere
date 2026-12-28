@@ -70,7 +70,7 @@ Host to page, `PostWebMessageAsJson`: `{"sonari":"pdf","do":…}` with `find`, `
 - `/ui/` answers only in a tab that shows, or is about to show, the viewer; elsewhere 404.
 - The page is answered with `Cache-Control: no-store`, and the server's `Set-Cookie` and `Strict-Transport-Security`.
 - `find`, `print`, `save` and `zoom` come from the app's keys and menus; Ctrl+G stays with the page.
-- A dirty tab is not put to sleep. Closing it, or its window, asks first (`ask_unsaved`); closing many tabs at once leaves it open. An update that starts Elsewhere again does not ask.
+- A dirty tab is not put to sleep. Closing it, or its window, asks first (`ask_unsaved`); closing many tabs at once leaves it open. Restarting for an update asks first if any window, a private one too, has unsaved PDF changes.
 
 ## What it looks like
 
@@ -79,7 +79,8 @@ Quiet glass, as the rest of Elsewhere: teal, rounded, few things in sight. The p
 - **Bar** on top, 44 px, floating glass: side panel, the name; page `n / N` (typed in) and zoom in the middle; find, mark up, arrange pages and ⋮ at the end. It goes away while scrolling down to read and comes back going up, or when the pointer touches the top.
 - **Side panel** left: Pages, Outline (with a filter), Comments, Attachments, Layers. Only those the file has.
 - **Mark up** (M): a floating rail with select, highlight, draw, text, signature, picture, undo and redo; beside the chosen tool its colour, width or size, and for drawing its opacity. Escape leaves the tool, then the rail.
-- **Arrange pages**: a grid to choose, drag (or Alt and an arrow), turn (R), delete, take out into a new file, insert a blank page, add other PDFs, with undo; Done or Cancel. Only the thumbnails in view are drawn.
+- **Arrange pages** (A): a grid to choose, drag (or Alt and an arrow), turn (R), delete, take out into a new file, insert a blank page, add other PDFs, with undo; Done or Cancel. Only the thumbnails in view are drawn.
+- **Way back** (B): after a link or an outline entry jumps inside the file, "Back to page N" at the bottom, until it is taken or closed.
 - **Find**: a pill on the right, "3 of 16", as one types; case, whole words, all marked.
 - **Ctrl+K**: every command by name. ⋮: layouts, paper (plain, sepia, night), turn, properties, print, save a copy, open in the engine's viewer.
 - Password, error and progress are cards in the middle. Changes not saved: a dot at the name, and a question before leaving.

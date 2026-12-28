@@ -24,7 +24,7 @@ export function install(api) {
     const {viewer, eventBus, container} = view;
     const root = document.documentElement;
     const settings = structuredClone(DEFAULTS);
-    let ui = null, tool = null, selected = false, undoable = false, redoable = false;
+    let ui = null, tool = null, selected = false;
 
     const allowed = () => !!api.doc() && viewer.annotationEditorMode !== MODE.DISABLE;
 
@@ -133,7 +133,6 @@ export function install(api) {
 
     function act(name) {
         if (!ui) return;
-        api.setDirty(true);
         ui[name]();
     }
 
@@ -188,23 +187,45 @@ export function install(api) {
     commands.add({id: "markup", title: "markup", icon: "markup", keys: ["M"], in: ["bar", "menu", "palette"], group: "edit", order: 20, enabled: allowed, pressed: () => !!tool, run: () => choose(tool ? null : "select")});
     commands.add({id: "markup.close", title: "edit_done", icon: "close", in: [], enabled: () => !!tool, run: () => choose(null)});
 
-    // Every change goes through the editors' list of commands: that is what says "not saved".
+    // Keyboard shortcuts call pdf.js's prototype directly. Hook the commands themselves:
+    // post runs after either undo or redo, including when pdf.js merges commands.
     eventBus.on("annotationeditoruimanager", ({uiManager}) => {
         ui = uiManager;
         const addCommands = ui.addCommands.bind(ui);
-        ui.addCommands = (command) => { addCommands(command); api.setDirty(true); };
+        const clean = ui.cleanUndoStack.bind(ui);
+        // Until the drawing is committed its strokes aren't in annotation storage.
+        let strokes = 0;
+        ui.cleanUndoStack = (type) => {
+            clean(type);
+            if (type === PARAM.DRAW_STEP) strokes = 0;
+        };
+        ui.addCommands = (command) => {
+            const {cmd, undo, post, type} = command;
+            const step = type === PARAM.DRAW_STEP;
+            if (step) strokes++;
+            addCommands({
+                ...command,
+                ...(step && {
+                    cmd() { cmd(); strokes++; },
+                    undo() { undo(); strokes--; },
+                }),
+                post() {
+                    post?.();
+                    if (ui === uiManager) api.setDirty(strokes !== 0);
+                },
+            });
+            if (ui === uiManager) api.setDirty(true);
+        };
     });
     eventBus.on("editingstateschanged", ({details}) => {
         const was = selected;
         selected = !!details.hasSelectedEditor;
-        undoable = !!details.hasSomethingToUndo;
-        redoable = !!details.hasSomethingToRedo;
-        undo.disabled = !undoable;
-        redo.disabled = !redoable;
+        undo.disabled = !details.hasSomethingToUndo;
+        redo.disabled = !details.hasSomethingToRedo;
         if (was && !selected) apply();
     });
     api.onDocument(() => {
-        selected = undoable = redoable = false;
+        selected = false;
         undo.disabled = redo.disabled = true;
         show(null);
     });
@@ -213,9 +234,6 @@ export function install(api) {
     addEventListener("keydown", (e) => {
         if (!tool || cardOpen() || popupOpen() || root.classList.contains("arranging")) return;
         const typing = e.target.closest?.("input:not([type=range]), textarea, [contenteditable=true]");
-        const mod = e.ctrlKey || e.metaKey;
-        // pdf.js undoes by key by itself; that it did is noted here.
-        if (mod && /^[zy]$/i.test(e.key) && !typing && (undoable || redoable)) api.setDirty(true);
         // Escape first ends typing or a selection (pdf.js), then leaves the tool.
         if (e.key !== "Escape" || typing || selected || root.querySelector(".find:not([hidden])")) return;
         e.preventDefault();

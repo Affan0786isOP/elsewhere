@@ -92,6 +92,13 @@ html:not(.ready) .bar { opacity: 0; visibility: hidden; }
 .page-of { color: var(--dim); white-space: nowrap; }
 .zoom-amount { min-width: 54px; height: 32px; border-radius: 9px; font-variant-numeric: tabular-nums; }
 
+/* The way back after a link inside the document. */
+.back { position: fixed; z-index: 17; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; user-select: none; }
+.back[hidden] { display: none; }
+.has-side .back { left: calc(50% + var(--side) / 2); }
+.back-go { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px 0 6px; border-radius: 9px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.back-go:hover { background: var(--hover); }
+
 /* Menus. */
 .popup { position: fixed; z-index: 50; min-width: 232px; overflow: auto; border-radius: 14px; padding: 6px; animation: appear .14s var(--ease); }
 .popup-group + .popup-group { border-top: 1px solid var(--line); margin-top: 5px; padding-top: 5px; }
@@ -258,6 +265,7 @@ ul { list-style: none; padding: 0; }
 /* Narrow: the panel lies over the page, and the bar keeps what matters. */
 @media (max-width: 760px) {
     .has-side .pages { left: 0; }
+    .has-side .back { visibility: hidden; }
     .has-side .bar { left: 8px; visibility: hidden; }
     .has-side :is(.rail, .tool-options) { visibility: hidden; }
     .marking .pages { left: 52px; }
