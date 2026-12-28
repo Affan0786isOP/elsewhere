@@ -360,7 +360,7 @@ impl Scene {
                 self.draw_widget(&mut canvas, geom, n, item, panel, data, hovered, look);
             }
         }
-        if let Some(word) = geom.word.filter(|word| layer != StartLayer::Middle && canvas.is_visible(*word)) {
+        if let Some(word) = geom.word.filter(|word| canvas.is_visible(*word)) {
             let bare = WidgetLook { material: Some(Material::Bare), ..WidgetLook::default() };
             let ink = ink_of(bare, look.palette, look.glassy, None, look.scale);
             self.say(&mut canvas, &ink, "elsewhere", word, Along::Middle, FontFace::Regular, 46.0, ink.main());

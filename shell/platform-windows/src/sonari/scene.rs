@@ -507,7 +507,7 @@ impl Scene {
             let line = s.round().max(1.0);
             canvas.fill_rect(
                 RectF::new(band.x, layout.chrome.bottom() - line, band.width, line),
-                with_alpha(palette.separator, if view.tint.is_some() { 0.5 } else { 1.0 }),
+                with_alpha(palette.separator, if flat { 0.35 } else if view.tint.is_some() { 0.5 } else { 1.0 }),
             );
         }
 
@@ -537,7 +537,10 @@ impl Scene {
                     }
                 }
             }
-            let ink = |weight: Weight, enabled: bool| super::glass::ink(palette.dark, weight, enabled, front);
+            let ink = |weight: Weight, enabled: bool| {
+                let ink = super::glass::ink(palette.dark, weight, enabled, front);
+                if flat { with_alpha(ink, super::tab_top::QUIET) } else { ink }
+            };
             self.draw_start_buttons(canvas, layout, view, palette);
             let (back, forward) = view.history;
             // The Finder's `< >` pill: a line between its halves while neither is lit.

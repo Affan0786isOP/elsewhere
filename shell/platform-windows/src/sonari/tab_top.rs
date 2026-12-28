@@ -20,10 +20,10 @@ use super::{SonariApp, win_buttons};
 use crate::app_window::MakoAppWindow;
 
 /// Sizes in DIPs. The row of tabs, and the toolbar under it.
-pub(super) const TABS_H: f32 = 41.0;
-const BAR_H: f32 = 44.0;
+pub(super) const TABS_H: f32 = 38.0;
+const BAR_H: f32 = 40.0;
 /// From the window's top to the tabs.
-const TAB_TOP: f32 = 6.0;
+const TAB_TOP: f32 = 5.0;
 const TAB_MOST: f32 = 240.0;
 const TAB_LEAST: f32 = 36.0;
 /// The tab in front keeps its name and its × for longer than the others.
@@ -32,8 +32,10 @@ const PINNED: f32 = 42.0;
 /// Kept free after the tabs, to move the window by.
 const GRIP: f32 = 44.0;
 const ROUND: f32 = 9.0;
-const FIELD_H: f32 = 34.0;
+const FIELD_H: f32 = 30.0;
 const FIELD_LEAST: f32 = 180.0;
+/// How much of the usual ink the signs of this toolbar have.
+pub(super) const QUIET: f32 = 0.78;
 const ASSISTANT_W: f32 = 112.0;
 /// A window narrower than this has the Assistant's sign alone.
 const ASSISTANT_FROM: f32 = 900.0;
@@ -243,7 +245,8 @@ impl Layout {
 
 /// The colour of the row of tabs over a toolbar of colour `bar`.
 fn behind(bar: u32, dark: bool) -> u32 {
-    if dark { mix(bar, 0xFF_000000, 0.36) } else { mix(bar, 0xFF_000000, 0.065) }
+    // Hardly apart: the bar is one with the page, not a frame round it.
+    if dark { mix(bar, 0xFF_000000, 0.17) } else { mix(bar, 0xFF_000000, 0.035) }
 }
 
 /// The address field: a quiet fill, clearer while it is typed in.
@@ -259,7 +262,7 @@ pub(super) fn draw_field(canvas: &mut Canvas<'_>, field: RectF, palette: &Palett
 }
 
 fn field_fill(dark: bool) -> u32 {
-    if dark { with_alpha(0xFF_FFFFFF, 0.075) } else { with_alpha(0xFF_000000, 0.055) }
+    if dark { with_alpha(0xFF_FFFFFF, 0.06) } else { with_alpha(0xFF_000000, 0.04) }
 }
 
 /// The tab in front: round at its top, and flowing into the toolbar at its foot.
@@ -315,11 +318,11 @@ impl Scene {
                 row.fill_rounded_rect(pill(rect), (ROUND * s).round(), mix(back, bar, 0.6));
             }
             if over == Some(n) {
-                row.fill_rounded_rect(pill(rect), (ROUND * s).round(), with_alpha(palette.primary, 0.08));
+                row.fill_rounded_rect(pill(rect), (ROUND * s).round(), with_alpha(palette.primary, 0.05));
             }
             if plain(n) && n + 1 < tabs.len() && plain(n + 1) {
                 let h = (16.0 * s).round();
-                row.fill_rect(RectF::new(rect.right(), (rect.center_y() - h * 0.5 - s).round(), line, h), with_alpha(palette.primary, 0.16));
+                row.fill_rect(RectF::new(rect.right(), (rect.center_y() - h * 0.5 - s).round(), line, h), with_alpha(palette.primary, 0.10));
             }
             self.top_tab(&mut row, layout, view, palette, &look, n, tab, rect);
         }
@@ -375,7 +378,7 @@ impl Scene {
         let menu = layout.page_menu;
         let motion = view.buttons.motion(Hit::PageMenu);
         super::glass::well(canvas, menu, motion.hover, motion.press, palette.dark, s);
-        let ink = super::glass::ink(palette.dark, super::glass::Weight::Full, true, front);
+        let ink = with_alpha(super::glass::ink(palette.dark, super::glass::Weight::Full, true, front), QUIET);
         for n in [-1.0, 0.0, 1.0] {
             canvas.fill_circle(menu.center_x(), menu.center_y() + 5.0 * n * s, 1.55 * s, ink);
         }
@@ -385,15 +388,18 @@ impl Scene {
         let motion = view.buttons.motion(Hit::Assistant);
         let inset = (3.0 * s).round();
         let plate = RectF::new(rect.x + inset, rect.y + inset, rect.width - inset * 2.0, rect.height - inset * 2.0);
-        let lit = 0.13 + 0.09 * motion.hover.clamp(0.0, 1.0) + 0.09 * motion.press.clamp(0.0, 1.0);
-        canvas.fill_rounded_rect(plate, (plate.height * 0.5).round(), with_alpha(palette.blue, lit));
+        let lit = 0.12 * motion.hover.clamp(0.0, 1.0) + 0.09 * motion.press.clamp(0.0, 1.0);
+        if lit > 0.002 {
+            canvas.fill_rounded_rect(plate, (plate.height * 0.5).round(), with_alpha(palette.blue, lit));
+        }
         let ink = if palette.dark { mix(palette.blue, 0xFF_FFFFFF, 0.35) } else { mix(palette.blue, 0xFF_000000, 0.25) };
         if rect.width <= rect.height * 1.5 {
             return spark(canvas, plate.center_x(), plate.center_y(), 8.0 * s, ink);
         }
         spark(canvas, plate.x + 17.0 * s, plate.center_y(), 7.0 * s, ink);
+        let ink = with_alpha(palette.primary, QUIET);
         let text = RectF::new(plate.x + 27.0 * s, plate.y, plate.width - 34.0 * s, plate.height);
-        self.text.draw_text_in_rect(canvas, view.strings.assistant, text, FontFace::Semibold, (Typography::FOOTNOTE * s).round(), ink);
+        self.text.draw_text_in_rect(canvas, view.strings.assistant, text, FontFace::Regular, (Typography::FOOTNOTE * s).round(), ink);
     }
 }
 

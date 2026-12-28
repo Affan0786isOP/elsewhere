@@ -592,6 +592,26 @@ fn cover(picture: &IconBitmap, key: &CoverKey) -> IconBitmap {
     IconBitmap::new(key.width, key.height, pixels)
 }
 
+/// The colour of `picture` along its top edge, where the toolbar meets it.
+pub(super) fn edge(picture: &IconBitmap) -> Option<u32> {
+    const ACROSS: usize = 64;
+    let (w, h) = (picture.width as usize, picture.height as usize);
+    let mut sum = [0u32; 3];
+    let mut count = 0;
+    for y in [0, 4, 8] {
+        for n in 0..ACROSS {
+            let Some(&p) = picture.bgra_premul.get(y * w + n * w / ACROSS).filter(|_| y < h) else {
+                continue;
+            };
+            for (sum, shift) in sum.iter_mut().zip([16, 8, 0]) {
+                *sum += (p >> shift) & 0xFF;
+            }
+            count += 1;
+        }
+    }
+    (count > 0).then(|| sum.iter().fold(0xFF, |all, part| all << 8 | part / count))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

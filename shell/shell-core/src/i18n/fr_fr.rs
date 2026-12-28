@@ -2459,7 +2459,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     choose_folder: "Autre…",
     open_safe_files: "Ouvrir automatiquement les fichiers « fiables »",
     tab_layout: "Disposition des onglets",
-    layout_top: "Onglets en haut",
+    layout_top: "En haut",
     colours_row: "Couleurs",
     colours_comet: "Comet",
     colours_classic: "Classiques",

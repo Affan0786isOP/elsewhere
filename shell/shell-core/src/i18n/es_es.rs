@@ -2458,7 +2458,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     choose_folder: "Otra…",
     open_safe_files: "Abrir archivos “seguros” al descargarlos",
     tab_layout: "Disposición de las pestañas",
-    layout_top: "Pestañas arriba",
+    layout_top: "Arriba",
     colours_row: "Colores",
     colours_comet: "Comet",
     colours_classic: "Clásicos",

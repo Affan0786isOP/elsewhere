@@ -870,7 +870,7 @@ mod tests {
             favorites_button: false,
             privacy_button: false,
             assistant: false,
-            buttons: Default::default(),
+            buttons: WindowButtons::Marbles,
             drops: &[],
         }
     }
@@ -906,7 +906,7 @@ mod tests {
             favorites_button: false,
             privacy_button: false,
             assistant: false,
-            buttons: Default::default(),
+            buttons: WindowButtons::Marbles,
             drops: &drops,
         });
         (l, drops)
@@ -1077,7 +1077,7 @@ mod tests {
                     favorites_button: false,
                     privacy_button: false,
                     assistant: false,
-                    buttons: Default::default(),
+                    buttons: WindowButtons::Marbles,
                     drops: &[],
                 });
                 let capsules = [l.sidebar_button, l.nav_group, l.address, l.actions_group];
@@ -1222,7 +1222,7 @@ mod tests {
                     favorites_button: false,
                     privacy_button: false,
                     assistant: false,
-                    buttons: Default::default(),
+                    buttons: WindowButtons::Marbles,
                     drops: &[],
                 });
                 let bar = l.tab_strip.expect("there while it slides");
@@ -1259,7 +1259,7 @@ mod tests {
             favorites_button: false,
             privacy_button: false,
             assistant: false,
-            buttons: Default::default(),
+            buttons: WindowButtons::Marbles,
             drops: &[],
         });
         assert_eq!(l.favorites.len(), 3);
@@ -1291,7 +1291,7 @@ mod tests {
                 favorites_button: true,
                 privacy_button: false,
                 assistant: false,
-                buttons: Default::default(),
+                buttons: WindowButtons::Marbles,
                 drops: &[],
             });
             let more = l.favorites_more.expect("20 of them do not fit");
@@ -1358,7 +1358,7 @@ mod tests {
             favorites_button: false,
             privacy_button: false,
             assistant: false,
-            buttons: Default::default(),
+            buttons: WindowButtons::Marbles,
             drops: &[],
         });
         assert!(!l.has_chrome() && l.sidebar.is_none());
@@ -1388,7 +1388,7 @@ mod tests {
                         favorites_button: false,
                         privacy_button,
                         assistant: false,
-                        buttons: Default::default(),
+                        buttons: WindowButtons::Marbles,
                         slide: None,
                         drops: &[],
                     })
@@ -1454,7 +1454,7 @@ mod tests {
                         favorites_button: true,
                         privacy_button,
                         assistant: false,
-                        buttons: Default::default(),
+                        buttons: WindowButtons::Marbles,
                         slide: None,
                         drops: &[],
                     })

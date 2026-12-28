@@ -136,17 +136,17 @@ $all | ConvertTo-Json -Depth 50 | Set-Content $kept -Encoding utf8NoBOM
 Start-Elsewhere
 Start-Sleep 8
 Save-Screen "dark-1-start"
-Press-FromEnd 202 64
+Press-FromEnd 202 58
 Start-Sleep 3
 Save-Screen "dark-2-favorites"
-Press-FromEnd 202 64
+Press-FromEnd 202 58
 Start-Process $exe "https://en.wikipedia.org/wiki/Comet"
 Start-Sleep 7
-Press-FromEnd 98 64
+Press-FromEnd 98 58
 Start-Sleep 9
 Save-Screen "dark-3-assistant"
 Assert-Open "with the Assistant"
-Press-FromEnd 24 64
+Press-FromEnd 24 58
 Start-Sleep 2
 Save-Screen "dark-4-menu"
 Stop-Process -Id $app.Id -Force

@@ -5448,12 +5448,18 @@ impl SonariApp {
             .and_then(|id| self.tints.get(&id).copied())
             // Until its page says one, the app's own.
             .or_else(|| self.web_app.as_ref()?.app.color);
+        // On top, over the Start Page, the bar is of the sky's own colour at its edge.
+        let sky = self
+            .start_backdrop
+            .as_ref()
+            .filter(|b| surface == Surface::Start && !self.private && self.layout.on_top() && b.0.cover.dark == dark)
+            .and_then(|b| start_backdrop::edge(&b.1.picture));
         // From one colour to the next, never a jump.
         let base = palette.background | 0xFF00_0000;
         // The Reader's back goes on into the toolbar, whatever the page's own colour.
         let back = reading.filter(|_| !self.private);
         let own = tone.map(|(colour, _)| colour);
-        self.fade.aim(own.or(back).or(tint.map(|t| night::under(fade::toolbar_tint(base, t, dark), dark))).unwrap_or(base));
+        self.fade.aim(own.or(back).or(sky).or(tint.map(|t| night::under(fade::toolbar_tint(base, t, dark), dark))).unwrap_or(base));
         let shown = self.fade.now();
         let tint = (!self.private && shown != base).then_some(shown);
         let (chrome_palette, chrome_dark) = match tint {

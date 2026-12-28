@@ -27,7 +27,7 @@ Keep this file true: it is what a fresh start knows of the state of things.
 
 ## Decided, and why
 
-- **It looks like Comet and Chrome** (since 1.3.0): tabs on top, flat toolbar, Windows' buttons, teal, a centred search field on the Start Page. `SonariSettings::wear_comet` put it once on settings from before; Safari's look is still there (Settings: Tabs, Colours, Window buttons).
+- **It looks like Comet and Chrome** (since 1.3.0): tabs on top, flat toolbar, Windows' buttons, teal, a centred search field on the Start Page. The bar is kept quiet: it takes the page's colour, or the sky's on the Start Page (`start_backdrop::edge`). `SonariSettings::wear_comet` put it once on settings from before; Safari's look is still there (Settings: Tabs, Colours, Window buttons).
 - **Favorites are in the toolbar's button, not on the Start Page.** One without a name shows its icon alone, as in Comet's bar.
 - **The Assistant is a web page beside the page** (Perplexity, ChatGPT, Claude or Gemini), in the split view there was. It does not read the page: Comet's own assistant is closed.
 - **WebView2, not a Chromium of our own.** Building Chromium takes hours and 100 GB, and its security fixes every week. Windows does that for us.

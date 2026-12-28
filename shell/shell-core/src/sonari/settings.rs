@@ -981,14 +981,14 @@ pub struct SonariSettings {
 }
 
 impl SonariSettings {
-    /// Dresses as Comet and Chrome: the tabs on top, Windows' own buttons, a toolbar that keeps its
+    /// Dresses as Comet and Chrome: the tabs on top, Windows' own buttons, a toolbar of the page's
     /// colour, and the favorites in their button and not on the Start Page.
     pub fn wear_comet(&mut self) {
         self.comet_look = true;
         self.tab_layout = TabLayout::Top;
         self.window_buttons = WindowButtons::Windows;
         self.colours = Colours::Comet;
-        self.color_in_tab_bar = false;
+        self.color_in_tab_bar = true;
         self.favorites_button = true;
         self.start_favorites = false;
         for page in &mut self.start_pages.pages {
@@ -1198,7 +1198,7 @@ impl Default for SonariSettings {
             reader: ReaderSettings::default(),
             sites: BTreeMap::new(),
             show_full_address: false,
-            color_in_tab_bar: false,
+            color_in_tab_bar: true,
             page_under_toolbar: true,
             show_develop: false,
             keys: BTreeMap::new(),

@@ -50,11 +50,11 @@ if (-not $all.settings.translate) { $all.settings.translate = @{} }; $all.settin
 $all | ConvertTo-Json -Depth 50 | Set-Content $kept -Encoding utf8NoBOM
 $app = Start-Process $Program -PassThru; Start-Sleep 10; Shot start
 Start-Process $Program "http://localhost:8123/"; Start-Sleep 5
-Click 107 173; Keys "someone@example.com"; Click 107 194; Keys "a-Secret-1"; Keys "{ENTER}"; Start-Sleep 3; Shot asked
+Click 107 166; Keys "someone@example.com"; Click 107 187; Keys "a-Secret-1"; Keys "{ENTER}"; Start-Sleep 3; Shot asked
 Keys "{ENTER}"; Start-Sleep 2
 "SAY passwords file: $((Get-Item "$env:APPDATA\Elsewhere\sonari-autofill.dat" -EA SilentlyContinue).Length)"
-Start-Process $Program "http://localhost:8123/again"; Start-Sleep 4; Click 107 173; Shot offered; Keys "{DOWN}{ENTER}"; Start-Sleep 1; Keys "{ESC}"; Shot filled
-Start-Process $Program "https://chromewebstore.google.com/detail/ublock-origin-lite/ddkjiahejlhfcafbddmgiahcphecmpfh"; Start-Sleep 10; Click 736 63; Start-Sleep 12
+Start-Process $Program "http://localhost:8123/again"; Start-Sleep 4; Click 107 166; Shot offered; Keys "{DOWN}{ENTER}"; Start-Sleep 1; Keys "{ESC}"; Shot filled
+Start-Process $Program "https://chromewebstore.google.com/detail/ublock-origin-lite/ddkjiahejlhfcafbddmgiahcphecmpfh"; Start-Sleep 10; Click 736 58; Start-Sleep 12
 Click 648 357; Start-Sleep 8; Shot added
 Get-ChildItem "$env:APPDATA\Elsewhere\SonariExtensions" -EA SilentlyContinue | % { "SAY extension $($_.Name)" }
 Keys "^,"; Start-Sleep 3; Click 720 48; Shot extensions; Click 904 48; Start-Sleep 5; Shot about; Click 119 48; Start-Sleep 1; $null = [M]::SetCursorPos(500, 400); 1..30 | % { [M]::mouse_event(0x800,0,0,[uint32]4294967176,[UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }; Start-Sleep 1; Shot sync
