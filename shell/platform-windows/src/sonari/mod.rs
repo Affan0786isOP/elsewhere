@@ -163,6 +163,7 @@ mod taskbar_tasks;
 mod tells;
 mod together;
 mod toolbar_marks;
+mod toolbar_menu;
 #[cfg(test)]
 mod toolbar_tests;
 mod tooltip;
@@ -3988,6 +3989,7 @@ impl SonariApp {
             }
             Action::Media(id, spot, act) => self.web.media_act(id, &spot, act),
             Action::App(act) => self.app_act(window, act),
+            Action::Bar(act) => self.bar_act(window, act),
             Action::CopyLink(id) => self.copy_link(id),
             Action::CloseTab(id) => self.close_tab(window, id),
             Action::CloseOthers(id) => {

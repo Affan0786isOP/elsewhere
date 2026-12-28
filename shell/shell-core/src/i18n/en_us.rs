@@ -2658,6 +2658,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     bar_usual: "Usual",
     bar_minimal: "Minimal",
     bar_own: "Custom",
+    bar_customize: "Customize Toolbar…",
     tip_sidebar_show: "Show the sidebar",
     tip_sidebar_hide: "Hide the sidebar",
     tip_mute: "Mute this tab",

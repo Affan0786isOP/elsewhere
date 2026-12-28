@@ -33,6 +33,8 @@ pub(super) enum Action {
     Groups(GroupAction),
     /// Something about an extension.
     Extension(super::extension_buttons::ExtAction),
+    /// Something about the toolbar.
+    Bar(super::toolbar_menu::BarAct),
     NewTab,
     NewWindow,
     NewPrivateWindow,

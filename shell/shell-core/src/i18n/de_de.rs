@@ -2657,6 +2657,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     bar_usual: "Üblich",
     bar_minimal: "Minimal",
     bar_own: "Eigene",
+    bar_customize: "Symbolleiste anpassen …",
     tip_sidebar_show: "Seitenleiste einblenden",
     tip_sidebar_hide: "Seitenleiste ausblenden",
     tip_mute: "Diesen Tab stummschalten",

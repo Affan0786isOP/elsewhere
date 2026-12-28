@@ -907,6 +907,9 @@ impl SonariApp {
         {
             return;
         }
+        if (hit != Some(Hit::TabGroups) || self.profile_shown_on_bar().is_none()) && self.toolbar_menu_at(hit, x, y) {
+            return;
+        }
         let builder = match hit {
             Some(Hit::Tab(n) | Hit::TabClose(n) | Hit::TabAudio(n)) => {
                 if let Some(id) = self.tabs.all().get(n).map(|tab| tab.id) {
@@ -1370,6 +1373,9 @@ impl AppWindowHandler for SonariApp {
             return self.dragged_over(window);
         }
         if let Some(answer) = self.caption_message(window, msg, wparam, lparam) {
+            return Some(answer);
+        }
+        if let Some(answer) = self.toolbar_message(window, msg, wparam, lparam) {
             return Some(answer);
         }
         if self.lock_message(window, msg, wparam) || self.whole_message(window, msg, wparam) {

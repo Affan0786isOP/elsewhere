@@ -2761,6 +2761,7 @@ catalog! {
         bar_usual,
         bar_minimal,
         bar_own,
+        bar_customize,
         // Tooltips.
         tip_sidebar_show,
         tip_sidebar_hide,
