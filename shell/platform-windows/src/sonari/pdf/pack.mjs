@@ -19,19 +19,35 @@ const take = (name, file) => files.set(name, fs.readFileSync(file));
 for (const f of fs.readdirSync(path.join(here, "ui"))) take(f, path.join(here, "ui", f));
 take("LICENSE", path.join(from, "LICENSE"));
 take("pdf.min.mjs", path.join(from, "build/pdf.min.mjs"));
-take("pdf.worker.min.mjs", path.join(from, "build/pdf.worker.min.mjs"));
+// The one change to pdf.js (see docs/PDF_VIEWER.md): its page merging keeps every page's turn,
+// and "Arrange pages" turns pages. `turns` comes with the first of the page lists, in degrees
+// by the new page's index.
+function patched(file) {
+    let text = fs.readFileSync(file, "utf8");
+    const swap = (find, put) => {
+        const found = text.match(new RegExp(find, "g"));
+        if (found?.length !== 1) throw new Error(`pdf.js is not as expected: ${find} found ${found?.length || 0} times`);
+        text = text.replace(new RegExp(find), put);
+    };
+    const at = /async#[\w$]+\(([\w$]+)\)\{const\{page:[\w$]+,documentData:/.exec(text)?.[1];
+    if (!at) throw new Error("pdf.js is not as expected: the copying of a page");
+    swap("(async extractPages\\(([\\w$]+)(?:,[\\w$]+){4}\\)\\{)", "$1this.turns=$2[0]?.turns;");
+    swap('\\.set\\("Rotate",([\\w$]+)\\)', `.set("Rotate",($1+(this.turns?.[${at}]|0))%360)`);
+    return Buffer.from(`/* Changed by Elsewhere: pages can be turned while they are merged. */\n${text}`);
+}
+files.set("pdf.worker.min.mjs", patched(path.join(from, "build/pdf.worker.min.mjs")));
 take("pdf_viewer.mjs", path.join(from, "web/pdf_viewer.mjs"));
 // Left out of `wasm`: the engine for PDFs' own scripts, which never run, and the stand-ins for
 // browsers without WebAssembly.
 const skip = (dir, f) => dir === "wasm" && (/^quickjs|QUICKJS/.test(f) || f.endsWith(".js"));
 for (const dir of ["cmaps", "standard_fonts", "wasm", "iccs"])
     for (const f of fs.readdirSync(path.join(from, dir))) if (!skip(dir, f)) take(`${dir}/${f}`, path.join(from, dir, f));
-// The pictures of notes and pinned files that have none of their own.
-for (const f of fs.readdirSync(path.join(from, "web/images"))) if (/^annotation-.*\.svg$/.test(f)) take(`images/${f}`, path.join(from, "web/images", f));
 
-// Of pdf.js's styles, only those of the pages: text, annotations and forms, layout. The
-// blocks are whole, top level ones, with what is nested in them.
-const KEEP = /^(\.textLayer|\.textLayerImages|\.annotationLayer|\.pdfViewer|\.spread|\[data-main-rotation)/;
+// Of pdf.js's styles, only those of the pages: text, annotations, forms, the editors and what
+// they draw, layout. The blocks are whole, top level ones, with what is nested in them.
+const KEEP = /^(\.textLayer|\.textLayerImages|\.annotationLayer|\.annotationEditorLayer|:is\(\.annotationLayer, \.annotationEditorLayer\)|\.page:has\(\.annotationEditorLayer|\.canvasWrapper|\[data-editor-rotation|\.pdfViewer|\.spread|\[data-main-rotation)/;
+// Their variables are in `:root` blocks of their own, among those of pdf.js's whole interface.
+const VARS = /^:root\s*\{[^]*--(editor|outline|resizer|freetext|ink|highlight)/;
 function blocks(css) {
     const out = [];
     let depth = 0, start = 0, quote = "";
@@ -45,7 +61,11 @@ function blocks(css) {
     return out;
 }
 const styles = fs.readFileSync(path.join(from, "web/pdf_viewer.css"), "utf8").replace(/\r\n/g, "\n").replace(/\/\*[^]*?\*\//g, "");
-const kept = blocks(styles).filter((b) => KEEP.test(b) && !/^[^{]*loading/.test(b));
+const kept = blocks(styles).filter((b) => (KEEP.test(b) || VARS.test(b)) && !/^[^{]*loading/.test(b));
+// The pictures those styles name (cursors, the editors' buttons), and those of notes and pinned
+// files that have none of their own.
+const named = new Set(kept.flatMap((b) => [...b.matchAll(/url\(["']?images\/([\w.-]+)/g)].map((m) => m[1])));
+for (const f of fs.readdirSync(path.join(from, "web/images"))) if (named.has(f) || /^annotation-.*\.svg$/.test(f)) take(`images/${f}`, path.join(from, "web/images", f));
 files.set("pdf_viewer.css", Buffer.from(`/* From pdf.js ${VERSION}, Copyright Mozilla Foundation, Apache License 2.0 (see LICENSE). Only the pages' styles. */\n${kept.join("\n\n")}\n`));
 
 // Line ends must not depend on who checked the files out.

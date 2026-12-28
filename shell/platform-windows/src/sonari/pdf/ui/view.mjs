@@ -3,6 +3,7 @@
 import {pdfjs, imagesUrl} from "./lib.mjs";
 import {EventBus, PDFFindController, PDFViewer, ScrollMode, SpreadMode} from "./pdf_viewer.mjs";
 import {Links, downloads} from "./links.mjs";
+import {l10n} from "./l10n.mjs";
 
 // The height the floating bar covers at the top.
 export const PAD = 60;
@@ -17,14 +18,19 @@ export function createView(container, inner, state) {
     const viewer = new PDFViewer({
         container, viewer: inner, eventBus, linkService: links, findController,
         downloadManager: downloads,
-        // "Mark up" turns the editors on here (AnnotationEditorType.NONE).
-        annotationEditorMode: pdfjs.AnnotationEditorType.DISABLE,
+        // The editors are there, and off until "Mark up" asks for one.
+        annotationEditorMode: pdfjs.AnnotationEditorType.NONE,
+        l10n,
         annotationMode: pdfjs.AnnotationMode.ENABLE_FORMS,
         imageResourcesPath: imagesUrl,
+        // pdf.js needs a list of the highlighter colours; "Mark up" offers the same ones.
+        annotationEditorHighlightColors: "yellow=#FFF066,green=#53FFBC,blue=#80EBFF,pink=#FFCBE6,red=#FF4F5F",
         enableSelectionRendering: false,
         // Scripts inside PDFs never run: no scripting manager is given.
     });
     links.setViewer(viewer);
+    // pdf.js leaves the words to whoever gave it `l10n`.
+    l10n.translate(container);
 
     // Jumps of our own are not "scrolling down to read": the bar stays as it is.
     let jumping = 0;

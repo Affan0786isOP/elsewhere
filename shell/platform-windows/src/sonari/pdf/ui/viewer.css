@@ -46,7 +46,8 @@ button:disabled { opacity: .38; cursor: default; }
 .glass { background: var(--glass); border: 1px solid var(--line); box-shadow: var(--shadow); backdrop-filter: blur(18px) saturate(1.4); }
 
 /* The pages. */
-.pages { position: absolute; inset: 0; overflow: auto; outline: none; overflow-anchor: none; }
+/* Its own layer: the editors' z-index stays among the pages. */
+.pages { position: absolute; z-index: 0; inset: 0; overflow: auto; outline: none; overflow-anchor: none; }
 /* The document itself holds the focus most of the time: a ring around all of it says nothing. */
 .pages:focus-visible { outline: none; }
 .pdfViewer { padding: 60px 0 16px; }
@@ -184,7 +185,7 @@ ul { list-style: none; padding: 0; }
 .note { color: var(--dim); margin-bottom: 12px; }
 .note:empty { display: none; }
 .error { color: var(--danger); margin-top: 8px; }
-.buttons { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.card .buttons { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .button { min-width: 82px; height: 32px; padding: 0 14px; border-radius: 10px; background: var(--hover); }
 .button:hover { filter: brightness(1.15); }
 .button.primary { background: var(--accent); color: #042124; font-weight: 600; }
@@ -204,10 +205,65 @@ ul { list-style: none; padding: 0; }
 @keyframes appear { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 
+/* Mark up: the rail of tools, and the chosen one's colour and width beside it. */
+.rail { position: fixed; z-index: 16; left: 10px; top: 62px; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 14px; animation: appear .16s var(--ease); }
+.has-side .rail { left: calc(var(--side) + 10px); }
+.rail hr, .arrange-tools hr { border: 0; border-top: 1px solid var(--line); margin: 3px 4px; }
+.rail .tool[aria-pressed="true"] { background: color-mix(in srgb, var(--accent), transparent 80%); color: var(--accent); }
+.tool-options { position: fixed; z-index: 16; left: 60px; width: 200px; padding: 10px 12px; border-radius: 14px; animation: appear .14s var(--ease); }
+.has-side .tool-options { left: calc(var(--side) + 60px); }
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.swatch { width: 22px; height: 22px; border-radius: 11px; background: var(--swatch); box-shadow: inset 0 0 0 1px rgb(127 127 127 / .5); }
+.swatch[aria-checked="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.slide { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin-top: 10px; font-size: 12px; color: var(--dim); }
+.slide output { font-variant-numeric: tabular-nums; }
+.slide input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+/* Of the editor's own little bar, only removing: colour is chosen beside the rail. */
+.annotationEditorLayer .editToolbar :is(.basicColorPicker, .colorPicker, .altText, .comment, .divider) { display: none !important; }
+.pdfViewer .annotationEditorLayer, .pdfViewer .annotationEditorLayer > div { --outline-color: var(--accent); --resizer-bg-color: var(--accent); --editor-selection-outline: solid 2px var(--accent); --hover-outline: solid 2px color-mix(in srgb, var(--accent), transparent 40%); }
+/* The editors' layer has a huge type size, which our inheriting buttons would take. */
+.annotationEditorLayer .editToolbar { font-size: 0; line-height: 0; }
+.annotationEditorLayer .editToolbar { --editor-toolbar-bg-color: var(--glass); --editor-toolbar-fg-color: var(--text); --editor-toolbar-border-color: var(--line); --editor-toolbar-hover-bg-color: var(--hover); --editor-toolbar-hover-fg-color: var(--accent); --editor-toolbar-focus-outline-color: var(--accent); }
+/* The sliders, the same in both themes. */
+.slide input { appearance: none; height: 16px; background: none; }
+.slide input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--dim), transparent 65%); }
+.slide input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 7px; background: var(--accent); }
+.card-signature { width: 380px; }
+.sign-pad { display: block; width: 100%; height: 150px; border-radius: 10px; background: #fff; touch-action: none; cursor: crosshair; }
+
+/* Arrange pages: a grid over everything. */
+.arrange { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--back); animation: appear .18s var(--ease); }
+.arrange-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 8px; padding: 5px 6px 5px 14px; border-radius: 14px; }
+.arrange-bar h2 { font-size: 13px; white-space: nowrap; }
+.arrange-count { color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 0; margin-right: auto; }
+.arrange-tools { display: flex; align-items: center; gap: 1px; }
+.arrange-tools hr { border-top: 0; border-left: 1px solid var(--line); height: 20px; margin: 0 6px; }
+.arrange-end { display: flex; gap: 8px; margin-left: auto; }
+.grid { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, 164px); justify-content: center; align-content: start; gap: 8px; padding: 8px 12px 24px; overscroll-behavior: contain; user-select: none; }
+.tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; height: 212px; padding: 8px; border-radius: 12px; cursor: pointer; }
+.tile:hover { background: var(--hover); }
+.tile[aria-selected="true"] { background: color-mix(in srgb, var(--accent), transparent 82%); }
+.tile-room { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
+.tile-paper { display: block; background: var(--paper, #fff); filter: var(--paper-filter, none); border-radius: 3px; overflow: hidden; box-shadow: var(--page-shadow); }
+.tile canvas { display: block; width: 100%; height: 100%; }
+.tile[aria-selected="true"] .tile-paper { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tile:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tile-number { font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.tile[aria-selected="true"] .tile-number { color: var(--text); font-weight: 600; }
+.tile.added .tile-number::before { content: "+ "; color: var(--accent); }
+.tile.dragged { opacity: .4; }
+.tile.drop-before::after, .tile.drop-after::after { content: ""; position: absolute; top: 8px; bottom: 26px; width: 3px; border-radius: 2px; background: var(--accent); left: -6px; }
+.tile.drop-after::after { left: auto; right: -6px; }
+
 /* Narrow: the panel lies over the page, and the bar keeps what matters. */
 @media (max-width: 760px) {
     .has-side .pages { left: 0; }
     .has-side .bar { left: 8px; visibility: hidden; }
+    .has-side :is(.rail, .tool-options) { visibility: hidden; }
+    .marking .pages { left: 52px; }
+    .arrange-end { order: 1; }
+    .arrange-count { margin-right: 0; }
+    .arrange-tools { order: 2; width: 100%; justify-content: center; flex-wrap: wrap; }
     .side { box-shadow: var(--shadow); }
     .bar { gap: 4px; }
     .pager [data-command^="page."] { display: none; }

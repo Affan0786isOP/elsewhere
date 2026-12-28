@@ -502,6 +502,149 @@ test("a module can replace the document", async () => {
     await page.done();
 });
 
+// A small red picture, made here.
+function redPng(size = 40) {
+    const zlib = require("zlib");
+    const chunk = (type, data) => {
+        const body = Buffer.concat([Buffer.from(type), data]), out = Buffer.alloc(body.length + 8);
+        out.writeUInt32BE(data.length, 0); body.copy(out, 4); out.writeUInt32BE(zlib.crc32(body), body.length + 4);
+        return out;
+    };
+    const head = Buffer.alloc(13);
+    head.writeUInt32BE(size, 0); head.writeUInt32BE(size, 4); head[8] = 8; head[9] = 2;
+    const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({length: size}, () => [220, 30, 30]).flat())]);
+    return Buffer.concat([Buffer.from("\x89PNG\r\n\x1a\n", "latin1"), chunk("IHDR", head), chunk("IDAT", zlib.deflateSync(Buffer.concat(Array(size).fill(row)))), chunk("IEND", Buffer.alloc(0))]);
+}
+// What a file holds, read by opening it in the viewer again: its pages' marks, sizes and turns.
+async function reopened(bytes, options = {}) {
+    const page = await open("saved.pdf", {options: {...options, bytes}});
+    const found = await page.evaluate(async (host) => {
+        const {api} = await import(`${host}/ui/viewer.mjs`);
+        const doc = api.doc(), pages = [];
+        for (let n = 1; n <= doc.numPages; n++) {
+            const p = await doc.getPage(n);
+            const marks = (await p.getAnnotations()).filter((a) => !["Popup", "Link"].includes(a.subtype));
+            pages.push({
+                text: (await p.getTextContent()).items.map((i) => i.str).join(" ").trim(),
+                rotate: p.rotate, size: p.view.slice(2).map(Math.round),
+                marks: marks.map((a) => a.subtype).sort(),
+                fields: Object.fromEntries(marks.filter((a) => a.subtype === "Widget").map((a) => [a.fieldName, a.fieldValue])),
+                words: marks.map((a) => (a.textContent || []).join(" ")).join(""),
+            });
+        }
+        return pages;
+    }, HOST);
+    await page.done();
+    return found;
+}
+const mode = (page, tool) => page.waitForSelector(`.rail [data-tool=${tool}][aria-pressed=true]`);
+const tool = async (page, name) => {
+    await page.click(`.rail [data-tool=${name}]`);
+    await mode(page, name);
+    await page.waitForSelector(".annotationEditorLayer", {state: "attached"});
+    await page.waitForTimeout(350);
+};
+const pageBox = (page, n = 1) => page.locator(`.page[data-page-number="${n}"]`).boundingBox();
+const drag = async (page, from, to) => {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, {steps: 12});
+    await page.mouse.up();
+};
+const editors = (page, kind) => page.locator(`.annotationEditorLayer .${kind}Editor`).count();
+
+async function markEverything(page) {
+    await ink(page);
+    await key(page, "m");
+    await mode(page, "select");
+    await tool(page, "highlight");
+    const line = await page.locator(".textLayer span", {hasText: "evening sky"}).first().boundingBox();
+    await drag(page, [line.x + 2, line.y + line.height / 2], [line.x + line.width - 2, line.y + line.height / 2]);
+    await until(() => page.locator(".canvasWrapper svg.highlight").count(), 1, "highlighted");
+    const box = await pageBox(page);
+    await tool(page, "draw");
+    await drag(page, [box.x + 120, box.y + 300], [box.x + 320, box.y + 360]);
+    await tool(page, "text");
+    await page.mouse.click(box.x + 150, box.y + 420);
+    await page.waitForSelector(".freeTextEditor [contenteditable=true]");
+    await page.keyboard.type("Seen by hand");
+    await key(page, "Escape");
+    const chooser = page.waitForEvent("filechooser");
+    await tool(page, "picture");
+    await (await chooser).setFiles({name: "red.png", mimeType: "image/png", buffer: redPng()});
+    await until(() => editors(page, "stamp"), 1, "the picture is placed");
+    await page.click(".rail [data-tool=signature]");
+    const pad = await page.locator(".sign-pad").boundingBox();
+    await drag(page, [pad.x + 30, pad.y + 100], [pad.x + 140, pad.y + 40]);
+    await drag(page, [pad.x + 140, pad.y + 40], [pad.x + 300, pad.y + 110]);
+    await shot(page, "26-signature");
+    await page.click("[data-sign=add]");
+    await mode(page, "select");
+    await until(() => editors(page, "signature"), 1, "the signature is placed");
+}
+
+test("mark up: every tool, saved into the file and read back", async () => {
+    const page = await open("plain.pdf");
+    assert.ok(await page.locator(".rail").isHidden());
+    await markEverything(page);
+    await page.waitForSelector(".dot.on");
+    assert.equal((await sent(page, "dirty")).at(-1).on, true);
+    await tool(page, "draw");
+    await shot(page, "27-markup-dark");
+    const copy = await download(page, () => key(page, "Control+s"));
+    await until(() => page.locator(".dot.on").count(), 0, "saved");
+    await page.done();
+    const pages = await reopened(copy.bytes);
+    assert.equal(pages.length, 3);
+    assert.deepEqual(pages[0].marks, ["FreeText", "Highlight", "Ink", "Stamp", "Stamp"]);
+    assert.match(pages[0].words, /Seen by hand/);
+    assert.deepEqual([pages[1].marks, pages[2].marks], [[], []]);
+});
+
+test("mark up: colour, width, undo, redo, delete, copy, paste, Escape", async () => {
+    const page = await open("plain.pdf", {options: {theme: "light"}});
+    await ink(page);
+    await page.click("[data-command=markup]");
+    await tool(page, "draw");
+    await page.click(".tool-options .swatch[data-color='#1a73e8']");
+    await page.locator(".tool-options [data-option=width]").fill("8");
+    await page.locator(".tool-options [data-option=opacity]").fill("0.5");
+    const box = await pageBox(page);
+    await drag(page, [box.x + 100, box.y + 250], [box.x + 300, box.y + 300]);
+    await shot(page, "28-markup-light");
+    // Escape ends the stroke and leaves the tool.
+    await key(page, "Escape");
+    if ((await page.locator(".rail [aria-pressed=true]").getAttribute("data-tool")) !== "select") await key(page, "Escape");
+    await mode(page, "select");
+    await until(() => editors(page, "ink"), 1);
+    await key(page, "Control+z");
+    await until(() => editors(page, "ink"), 0, "undone");
+    await key(page, "Control+y");
+    await until(() => editors(page, "ink"), 1, "redone");
+    await page.click(".inkEditor");
+    await page.waitForSelector(".inkEditor.selectedEditor");
+    await key(page, "Control+c");
+    await key(page, "Control+v");
+    await until(() => editors(page, "ink"), 2, "pasted");
+    await key(page, "Delete");
+    await until(() => editors(page, "ink"), 1, "deleted");
+    await page.click(".rail [data-tool=undo]");
+    await until(() => editors(page, "ink"), 2);
+    await page.click(".rail [data-tool=redo]");
+    await until(() => editors(page, "ink"), 1);
+    const copy = await download(page, () => key(page, "Control+s"));
+    await key(page, "Escape");
+    await until(() => page.locator(".rail").isHidden(), true, "Escape closes the rail");
+    await page.done();
+    const again = await open("saved.pdf", {options: {bytes: copy.bytes}});
+    const marks = await again.evaluate(async (host) => {
+        const {api} = await import(`${host}/ui/viewer.mjs`);
+        return (await (await api.doc().getPage(1)).getAnnotations()).map((a) => ({subtype: a.subtype, color: [...a.color], width: a.borderStyle.width}));
+    }, HOST);
+    assert.deepEqual(marks, [{subtype: "Ink", color: [26, 115, 232], width: 8}]);
+    await again.done();
+});
+
 test("the place is told, at most once a second, and restored", async () => {
     let page = await open("outline.pdf");
     await page.mouse.move(640, 500);

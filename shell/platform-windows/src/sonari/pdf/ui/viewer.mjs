@@ -15,10 +15,11 @@
 //   replaceDocument(bytes)     opens other bytes in place of the file (arranged pages); they
 //                              count as not saved, and "Save a copy" saves them
 //   save()                     save a copy
+//   bytes()                    the file as it stands now: marks and filled in fields written in
+//   password()                 what opened it, or undefined
+//   onCommit(fn), commit()     whatever is half typed or drawn is finished before it is read
 //   t(key, n), icon(name), h(tag, props, ...children), card / closeCard
 //
-// The editors of pdf.js are off in view.mjs (annotationEditorMode) and their styles are left
-// out by pack.mjs; a module that wants them changes both.
 import {pdfjs, startWorker, documentOptions} from "./lib.mjs";
 import {h, t, setTexts, missing, download, safeName} from "./dom.mjs";
 import {icon} from "./icons.mjs";
@@ -39,7 +40,7 @@ import {layersPanel} from "./panel-layers.mjs";
 import {print} from "./print.mjs";
 import {properties} from "./properties.mjs";
 
-const FEATURES = [];
+const FEATURES = ["./markup.mjs", "./arrange.mjs"];
 
 const setup = JSON.parse(document.getElementById("setup").textContent);
 setTexts(setup.texts);
@@ -68,7 +69,7 @@ const view = createView(container, inner, state);
 const {viewer, eventBus} = view;
 view.setPaper(state.paper);
 
-let doc = null, loading = null, edited = false, told = false;
+let doc = null, loading = null, edited = false, told = false, password;
 const listeners = new Set();
 
 // Changes not saved: form values, or what a module says of its own. pdf.js writes to its
@@ -95,11 +96,14 @@ const side = createSide(state, {onChange: () => {
 }});
 const tellPlace = host.placeSender(() => told ? view.place() : null);
 
+const commits = new Set();
+const commit = () => { for (const fn of commits) fn(); };
+const bytes = () => touched ? doc.saveDocument() : doc.getData();
 async function save() {
     if (!doc) return;
-    const current = doc;
     try {
-        const data = touched ? await current.saveDocument() : await current.getData();
+        commit();
+        const data = await bytes();
         download(data, safeName(name.toLowerCase().endsWith(".pdf") ? name : `${name}.pdf`), "application/pdf");
         formDirty = moduleDirty = edited = false;
         updateDirty();
@@ -134,7 +138,7 @@ const PERCENTS = [50, 75, 100, 125, 150, 200, 400];
 for (const percent of PERCENTS) add(`zoom.${percent}`, "cmd_zoom_percent", "search", {n: percent, checked: () => state.zoom === percent / 100, run: () => view.setZoom(percent / 100)});
 // Arrows and Page keys turn pages only where scrolling cannot: one page at a time.
 const single = (e) => state.layout === "single" && !!e.target.closest?.(".pages");
-const sideways = (e) => single(e) && container.scrollWidth <= container.clientWidth + 1;
+const sideways = (e) => single(e) && container.scrollWidth <= container.clientWidth + 1 && !container.querySelector(".selectedEditor");
 add("page.prev", "cmd_page_prev", "up", {keys: ["ArrowLeft"], when: sideways, run: () => view.step(-1)});
 add("page.next", "cmd_page_next", "down", {keys: ["ArrowRight"], when: sideways, run: () => view.step(1)});
 add("page.first", "cmd_page_first", "first", {keys: ["Mod+Home", "Home"], run: () => view.goTo(1)});
@@ -160,13 +164,15 @@ const comments = commentsPanel(view);
 for (const panel of [pagesPanel(view), outlinePanel(view), comments, attachmentsPanel(), layersPanel(view)]) side.add(panel);
 
 export const api = {
-    commands, view, state, side, t, h, icon, card, closeCard, save,
+    commands, view, state, side, t, h, icon, card, closeCard, save, commit, bytes, name,
+    password: () => password,
+    onCommit: (fn) => commits.add(fn),
     doc: () => doc,
     onDocument: (fn) => { listeners.add(fn); if (doc) fn(doc); },
     setDirty: (on) => { moduleDirty = !!on; touched ||= moduleDirty; updateDirty(); },
     async replaceDocument(bytes) {
         const at = view.place();
-        const next = pdfjs.getDocument({...documentOptions(), data: bytes});
+        const next = pdfjs.getDocument({...documentOptions(), data: bytes, password});
         const opened = await next.promise;
         const old = loading;
         loading = next;
@@ -174,7 +180,8 @@ export const api = {
         formDirty = touched = false;
         await show(opened, at);
         updateDirty();
-        old?.destroy();
+        // Waited for: the worker's port is shared, and is not to be asked for while it is let go.
+        await old?.destroy();
     },
     // For the tests: what the interface asked words for and had none.
     missingTexts: () => [...missing],
@@ -217,10 +224,12 @@ container.addEventListener("wheel", (e) => {
 container.addEventListener("scroll", () => tellPlace(), {passive: true});
 for (const event of ["pagechanging", "uizoom", "uilayout", "uipaper"]) eventBus.on(event, () => { tellPlace(); commands.changed(); });
 
+// While pages are arranged, the document under the grid is left alone.
+const arranging = () => root.classList.contains("arranging");
 host.listen({
-    find: (m) => { if (doc && !cardOpen()) find.show(m.query); },
-    print: () => commands.run("print"),
-    save: () => commands.run("save"),
+    find: (m) => { if (doc && !cardOpen() && !arranging()) find.show(m.query); },
+    print: () => { if (!arranging()) commands.run("print"); },
+    save: () => { if (!arranging()) commands.run("save"); },
     zoom: (m) => commands.run(m.by > 0 ? "zoom.in" : m.by < 0 ? "zoom.out" : "zoom.auto"),
     theme: (m) => setTheme(m.theme, m.accent),
 });
@@ -269,7 +278,7 @@ async function open() {
         };
         loading.onPassword = (give, reason) => {
             passwordCard(reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD, {
-                enter: (password) => { progressCard(t("opening"))(null); give(password); },
+                enter: (given) => { password = given; progressCard(t("opening"))(null); give(given); },
                 cancel: () => {
                     cancelled = true;
                     loading.destroy();
