@@ -41,7 +41,7 @@ const AFTER_PINS: f32 = 4.0;
 const FRONT_LEAST: f32 = 196.0;
 const LEAST: f32 = 32.0;
 /// A narrower tab shows its icon alone.
-const TITLE_LEAST: f32 = 90.0;
+pub(super) const TITLE_LEAST: f32 = 90.0;
 /// From a tab's share to the capsule in it.
 const INSET: f32 = 2.0;
 const LINE_H: f32 = 16.0;
@@ -282,13 +282,20 @@ impl TabBar {
         let s = layout.scale;
         let line = s.round().max(1.0);
         let compact = layout.mode == TabLayout::Compact;
+        let top = layout.on_top();
         let hold = if compact { 0.5 } else { 0.0 };
         if hold != self.hold {
             (self.hold, self.keep, self.scroll) = (hold, None, 0.0);
             self.glides.clear();
         }
         let middle = layout.width * 0.5;
-        let place = |ask: &Ask| if compact { tab_compact::place(ask, strip, middle, s) } else { place(ask, strip, s) };
+        let place = |ask: &Ask| if compact {
+            tab_compact::place(ask, strip, middle, s)
+        } else if top {
+            super::tab_top::place(ask, strip, s)
+        } else {
+            place(ask, strip, s)
+        };
         let first = self.glides.is_empty();
         if strip.width != self.strip_w || ids.iter().any(|id| !self.glides.contains_key(id)) {
             self.keep = None;
@@ -342,7 +349,7 @@ impl TabBar {
         if self.keep.is_some() {
             // The bar ends where its last tab does.
             let end = row.tabs[layout.pinned.min(row.tabs.len())..].iter().map(|r| r.right()).fold(row.track.x, f32::max);
-            row.track.width = (end - row.track.x).min(strip.right() - (EDGE * s).round() - row.track.x);
+            row.track.width = (end - row.track.x).min(strip.right() - if top { 0.0 } else { (EDGE * s).round() } - row.track.x);
         }
         layout.track = (row.track.width > 0.0).then_some(row.track);
         layout.tabs = row.tabs;
@@ -468,6 +475,8 @@ impl Layout {
     /// The tab at `(x, y)` of the bar: the one in front lies over the others, and the lines
     /// between two are the second's.
     pub(super) fn bar_tab_at(&self, x: f32, y: f32) -> Option<usize> {
+        // On top, a tab answers from the window's very edge.
+        let y = if self.on_top() { self.track.filter(|t| y >= 0.0 && y < t.y).map_or(y, |t| t.y) } else { y };
         if self.tabs.get(self.front).is_some_and(|r| r.contains(x, y)) {
             return Some(self.front);
         }
@@ -489,6 +498,8 @@ impl Layout {
             let bar = self.track.filter(|_| front).unwrap_or(*tab);
             let inset = if front { tab_compact::INSET } else { 0.0 };
             (tab.x.max(bar.x), tab.right().min(bar.right()), tab_compact::CROSS_IN + inset, s)
+        } else if self.on_top() {
+            (tab.x, tab.right(), 18.0, -s)
         } else {
             (tab.x, tab.right(), 14.0 + if front { INSET } else { 0.0 }, 0.0)
         };
@@ -502,6 +513,7 @@ impl Layout {
         let tab = self.tabs.get(index).filter(|r| index >= self.pinned && r.width >= TITLE_LEAST * s)?;
         let middle = match self.mode {
             TabLayout::Compact if index == self.front => self.field_speaker(),
+            _ if self.on_top() => tab.right() - 38.0 * s,
             _ if self.close_right => tab.x + SPEAKER_IN * s,
             _ => tab.right() - SPEAKER_IN * s,
         };
@@ -716,6 +728,11 @@ fn speaker(canvas: &mut Canvas<'_>, x: f32, cy: f32, waves: usize, argb: u32, s:
 }
 
 /// How light a picture is, 0 to 1, where it is not clear.
+/// Whether `icon` is too dark to be seen on a dark tab.
+pub(super) fn is_lost(icon: &IconBitmap) -> bool {
+    lightness(icon) < LOST
+}
+
 fn lightness(icon: &IconBitmap) -> f32 {
     let linear = |v: f32| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
     let (mut sum, mut all) = (0.0, 0.0);
@@ -885,6 +902,8 @@ impl Scene {
         let dx = rect.x - layout.tabs.get(index).map_or(rect.x, |r| r.x);
         let held = view.drag.is_some_and(|(n, _)| n == index);
         let cross = view.bar.crosses.get(&tab.id).copied().unwrap_or(0.0);
+        // On top, the tab in front has it always.
+        let cross = if layout.on_top() && index == layout.front { 1.0 } else { cross };
         if cross > 0.004
             && !held
             && let Some(close) = layout.bar_close(index)
@@ -968,7 +987,7 @@ fn capsule(rect: RectF, clear: bool, inset: f32, s: f32) -> RectF {
 
 impl SonariApp {
     pub(super) fn separate(&self) -> bool {
-        matches!(self.layout.mode, TabLayout::Separate | TabLayout::Vertical)
+        matches!(self.layout.mode, TabLayout::Top | TabLayout::Separate | TabLayout::Vertical)
     }
 
     /// Lays the bar's tabs out in `layout`, where they are now.
@@ -982,6 +1001,9 @@ impl SonariApp {
         self.tab_rest = self.bar.settle(layout, ids, animate);
         if layout.mode == TabLayout::Compact {
             layout.field_on_front();
+        }
+        if layout.on_top() {
+            layout.new_tab_follows();
         }
     }
 
@@ -1279,6 +1301,7 @@ mod tests {
             home: false,
             favorites_button: false,
             privacy_button: false,
+            assistant: false,
             buttons: Default::default(),
             slide: None,
             drops: &[],

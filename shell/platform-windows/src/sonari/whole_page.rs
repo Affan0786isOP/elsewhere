@@ -24,7 +24,6 @@ use windows::core::{HSTRING, PCWSTR};
 
 use super::dialogs::{self, Reply};
 use super::web::Run;
-use super::reader_ui::segment;
 use super::{SonariApp, image, in_parts, menus, now_secs, picture};
 use crate::app_kit::clipboard;
 use crate::app_window::{AppWakeHandle, MakoAppWindow};
@@ -444,7 +443,7 @@ impl SonariApp {
                 self.close_popovers();
                 self.blur_address();
                 let read = self.page_in_front().is_some_and(|id| self.reader.is_open(id));
-                let button = if read { segment(self.layout.address) } else { self.layout.page_menu };
+                let button = self.layout.page_spot(read);
                 // With no toolbar there is no button either.
                 let shown = button.width > 0.0 && self.full_screen.is_none() && !self.is_bare();
                 let at = if shown { button } else { RectF::new(self.layout.page.x, self.layout.page.y, 1.0, 1.0) };

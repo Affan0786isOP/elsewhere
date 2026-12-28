@@ -274,6 +274,10 @@ fn base_pixels(layout: &Layout, key: &BaseKey, palette: &Palette) -> Vec<u32> {
     let band = RectF::new(key.toolbar_x, 0.0, key.width - key.toolbar_x, key.height);
     c.fill_rounded_gradient(band, 0.0, key.colours.0, key.colours.1);
     let mut shells = vec![layout.actions_group];
+    if layout.on_top() {
+        // Flat: the field alone has a face of its own, which goes with being typed in.
+        return pixels;
+    }
     if layout.app.is_none() {
         shells.push(layout.lead);
         shells.extend(layout.extensions_more);
@@ -487,10 +491,11 @@ impl Scene {
             sliding: view.sliding,
         };
         self.draw_base(canvas, layout, key, palette, layout.toolbar.x);
-        if view.sliding && arrows {
+        let flat = layout.on_top();
+        if view.sliding && arrows && !flat {
             self.moving_capsule(canvas, 1, layout.nav_group, layout.toolbar.height, (top, bottom), glass, palette, s, 1.0);
         }
-        if let Some(home) = layout.home.filter(|_| view.sliding) {
+        if let Some(home) = layout.home.filter(|_| view.sliding && !flat) {
             self.moving_capsule(canvas, 3, home, layout.toolbar.height, (top, bottom), glass, palette, s, 1.0);
         }
         if band.height > layout.toolbar.height {
@@ -506,13 +511,16 @@ impl Scene {
             );
         }
 
+        if flat {
+            self.draw_top_tabs(canvas, layout, view, palette, dark);
+        }
         if canvas.is_visible(inflate(layout.toolbar, 8.0 * s)) {
             self.draw_lights(canvas, &layout.lights, &view.lights, palette);
             let tab = view.tabs.active();
             // The sidebar button and the Tab Groups' arrow: at rest their glass is in the cached
             // part, and as the sidebar opens it goes.
             let glassy = super::start_buttons::left_of(layout.start.open);
-            if !sidebar_still && glassy > 0.0 {
+            if !sidebar_still && glassy > 0.0 && !flat {
                 // Swells a little while pressed, the Finder's capsule all the same.
                 let shared = layout.start.group.is_none();
                 let press = |hit| view.buttons.motion(hit).press.clamp(-0.3, 1.2);
@@ -538,7 +546,7 @@ impl Scene {
                 let motion = view.buttons.motion(hit);
                 motion.hover + motion.press > 0.001
             };
-            if arrows && !lit(Hit::Back) && !lit(Hit::Forward) {
+            if arrows && !flat && !lit(Hit::Back) && !lit(Hit::Forward) {
                 super::glass::divider(canvas, layout.back.right(), pill.center_y(), palette.dark, s);
             }
             if arrows {
@@ -581,6 +589,9 @@ impl Scene {
                 super::marks::shield(canvas, cx, rect.center_y() + 0.73 * s, wide, 16.5 * s, 1.39 * s, ink(Weight::Full, on));
             }
             self.draw_extensions(canvas, layout, view, palette, layout.lead, 1.0);
+            if flat {
+                self.draw_top_buttons(canvas, layout, view, palette);
+            }
             if let Some((rect, (true, done, got))) = downloads {
                 // The progress runs round the symbol's own circle, so it can never be cut by the
                 // capsule as a bar under it was.
@@ -605,7 +616,7 @@ impl Scene {
         {
             self.draw_favorites(&mut canvas.with_clip(below(layout.favorites_clip)), layout, view, palette);
         }
-        if let Some(strip) = layout.tab_strip
+        if let Some(strip) = layout.tab_strip.filter(|_| !flat)
             && canvas.is_visible(strip)
         {
             if layout.mode == TabLayout::Drops {
@@ -815,6 +826,10 @@ impl Scene {
             canvas.fill_rounded_gradient(field, radius, top, bottom);
             canvas.stroke_rounded_rect_specular(field, radius, palette.search_rim, palette.search_rim_low);
         }
+        let flat = layout.on_top();
+        if flat && !view.private {
+            super::tab_top::draw_field(canvas, field, palette, view.field_focused, s);
+        }
         // Otherwise the Smart Search field's fill is in the cached part.
         let _ = (top, bottom);
         // No ring around the Smart Search field while typing, as in Safari 26: the caret says it.
@@ -822,15 +837,15 @@ impl Scene {
         let url = tab.map_or("", |tab| tab.url.as_str());
         let sign_ink = field_ink(palette.dark);
         // The page menu.
-        let menu = layout.page_menu;
-        let over = matches!(view.hovered, Some(Hit::PageMenu));
+        let menu = layout.first_sign();
+        let over = matches!(view.hovered, Some(Hit::PageMenu)) && !flat;
         // How far what is said of the page is over its address.
         let telling = match view.reader {
             Mark::Told(telling) => telling,
             _ => Telling::default(),
         };
         let told = telling.over();
-        let reading = view.reader == Mark::Open && !view.field_focused;
+        let reading = view.reader == Mark::Open && !view.field_focused && !flat;
         if reading {
             self.draw_reading(canvas, field, radius, over, dark, s);
         } else if over && !view.field_focused {
@@ -841,7 +856,10 @@ impl Scene {
         } else if view.field_focused || url.is_empty() || is_own_page(url) && view.notice.is_none() {
             self.marks.draw(canvas, Icon::Search, field.x, field.y, sign_ink, s);
         } else {
-            self.marks.draw(canvas, Icon::Page, field.x, field.y, with_alpha(sign_ink, 1.0 - told), s);
+            // On top, the lock is there and the page menu has a button of its own.
+            if !flat {
+                self.marks.draw(canvas, Icon::Page, field.x, field.y, with_alpha(sign_ink, 1.0 - told), s);
+            }
             self.marks.draw(canvas, Icon::Sheet, field.x, field.y, with_alpha(sign_ink, telling.reader), s);
             if telling.translation > 0.0 {
                 self.signs.draw(canvas, WebIcon::Translate, (menu.center_x(), menu.center_y()), with_alpha(sign_ink, telling.translation), s * TRANSLATE);
@@ -888,7 +906,7 @@ impl Scene {
             // What the page asked for (camera, microphone, location…) sits just before Reload, as
             // in Safari; a click opens the site panel, where it can be changed.
             let side = (20.0 * s).round();
-            let mut x = layout.reload.x - (2.0 * s).round();
+            let mut x = layout.field_end() - (2.0 * s).round();
             if view.notice.is_none() && url.starts_with("http") && !view.permits.is_empty() {
                 x = self.draw_permits(canvas, view, x, field.center_y(), text_ink, s);
                 room.width = (x - 2.0 * s - room.x).max(0.0);
@@ -943,13 +961,15 @@ impl Scene {
             // A web page's address comes after its lock, which opens the site panel.
             let lock = view.notice.is_none() && url.starts_with("http");
             let chip_w = if lock { (22.0 * s).round() } else { 0.0 };
-            let centred = wide + chip_w + 8.0 * s < room.width
+            let chip_w = if flat { 0.0 } else { chip_w };
+            let centred = !flat && wide + chip_w + 8.0 * s < room.width
                 && field.center_x() - (wide + chip_w) * 0.5 > room.x
                 && field.center_x() + (wide + chip_w) * 0.5 < room.right();
             let text_x = if centred { (field.center_x() - (wide - chip_w) * 0.5).round() } else { room.x + chip_w };
             if lock {
                 let side = (20.0 * s).round();
-                let chip = RectF::new(text_x - chip_w - 1.0 * s, field.center_y() - side * 0.5, side, side);
+                let start = if flat { menu.x } else { text_x - chip_w - 1.0 * s };
+                let chip = RectF::new(start, field.center_y() - side * 0.5, side, side);
                 if self.site_chip_hover || view.site_panel_open {
                     canvas.fill_rounded_rect(chip, side * 0.5, with_alpha(text_ink, 0.12));
                 }
@@ -963,7 +983,7 @@ impl Scene {
         }
 
         let loading = tab.is_some_and(|tab| tab.loading);
-        if tab.is_some_and(|t| !is_own_page(&t.url)) && (!view.field_focused || loading) {
+        if tab.is_some_and(|t| !is_own_page(&t.url)) && (!view.field_focused || loading || flat) {
             let motion = view.buttons.motion(Hit::Reload);
             let glow = motion.hover.clamp(0.0, 1.0) * 0.10 + motion.press.clamp(0.0, 1.0) * 0.06;
             let r = layout.reload;
@@ -972,7 +992,7 @@ impl Scene {
             }
             // Safari's place for each, from the end of the field; a press draws them in a little.
             let small = s * (1.0 - 0.12 * motion.press.clamp(0.0, 1.0));
-            let at = |(from_end, down): (f32, f32)| (field.right() - from_end * s, field.y + down * s);
+            let at = |(from_end, down): (f32, f32)| if flat { (r.center_x(), r.center_y()) } else { (field.right() - from_end * s, field.y + down * s) };
             // Stop while it loads; the arrow, which turns once as the page reloads, the rest of
             // the time.
             if loading && view.reload_turn == 0.0 {
@@ -1227,7 +1247,9 @@ impl Scene {
             self.draw_line_icon(canvas, icon, entry, view.site_icons, palette);
             let mark = if folder { 12.0 * s } else { 0.0 };
             let text = RectF::new(icon.right() + 5.0 * s, rect.y, rect.right() - icon.right() - 8.0 * s - mark, rect.height);
-            self.text.draw_text_in_rect(canvas, &entry.title, text, FontFace::Regular, size, palette.primary);
+            if !entry.unnamed {
+                self.text.draw_text_in_rect(canvas, &entry.title, text, FontFace::Regular, size, palette.primary);
+            }
             if folder {
                 self.sign(canvas, cup::CHEVRON_DOWN, 8.0 * s, rect.right() - 9.0 * s, rect.center_y() + 0.5 * s, palette.secondary);
             }
@@ -1376,6 +1398,7 @@ mod bench {
                 home: false,
                 favorites_button: false,
                 privacy_button: false,
+                assistant: false,
                 buttons: Default::default(),
                 drops: &drops,
             });
@@ -1575,6 +1598,7 @@ mod bench {
                 home: false,
                 favorites_button: false,
                 privacy_button: false,
+                assistant: false,
                 buttons: Default::default(),
                 drops: &[],
             });
@@ -1748,6 +1772,7 @@ mod bench {
             home: false,
             favorites_button: false,
             privacy_button: false,
+            assistant: false,
             buttons: Default::default(),
             drops: &[],
         });
@@ -1827,6 +1852,7 @@ mod bench {
                     home: false,
                     favorites_button: false,
                     privacy_button: false,
+                    assistant: false,
                     buttons: Default::default(),
                     drops: &[],
                 });
@@ -1924,6 +1950,7 @@ mod bench {
                 home: false,
                 favorites_button: false,
                 privacy_button: false,
+                assistant: false,
                 buttons: Default::default(),
                 drops: &[],
             });

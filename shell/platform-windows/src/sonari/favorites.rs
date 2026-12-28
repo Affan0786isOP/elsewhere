@@ -321,6 +321,7 @@ pub(super) fn holds(t: &SonariStrings, items: &[Bookmark]) -> String {
 pub(super) fn entry_of(item: &Bookmark) -> Entry {
     let mut entry = Entry::new(&item.label(), &item.url);
     entry.favorite = item.id;
+    entry.unnamed = !item.is_folder() && item.title.trim().is_empty();
     entry.folder = item
         .is_folder()
         .then(|| item.pages().iter().take(4).map(|p| (p.url.clone(), p.label())).collect());

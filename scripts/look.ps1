@@ -83,7 +83,8 @@ $known = @{ "X-Elsewhere-Token" = [regex]::Match($config, 'TOKEN = "(\w+)"').Gro
 function Ask-Sync([string]$To, $Body) {
     Invoke-RestMethod "http://127.0.0.1:$port$To" -Method Post -Headers $known -Body ($Body | ConvertTo-Json -Depth 9 -Compress) -TimeoutSec 20
 }
-$sent = @{ id = "look"; name = "Comet"; history = @(); favorites = @(@{ path = @("From Comet"); url = "https://www.rust-lang.org/"; title = "Rust" }) }
+$sent = @{ id = "look"; name = "Comet"; history = @(); favorites = @(@{ path = @("From Comet"); url = "https://www.rust-lang.org/"; title = "Rust" },
+    @{ path = @(); url = "https://www.youtube.com/"; title = "" }, @{ path = @(); url = "https://github.com/"; title = "" }, @{ path = @(); url = "https://claude.ai/"; title = "My Claude" }) }
 $answer = Ask-Sync "/sync" $sent
 "Sync answered with $(@($answer.changes).Count) changes, mark $($answer.mark)"
 if ((Ask-Sync "/mark" @{}).mark -ne $answer.mark) { throw "Elsewhere's favorites are not what it told the extension" }
@@ -112,3 +113,40 @@ Measure-Rest "with 6 tabs"
 $null = $app.CloseMainWindow()
 if (-not $app.WaitForExit(20000)) { Save-Screen "$n-not-closed"; "It asked something before it closed"; Stop-Process -Id $app.Id -Force }
 elseif ($app.ExitCode) { throw ("It ended with 0x{0:X8}" -f $app.ExitCode) }
+
+# In the dark, what is pressed on the toolbar: the favorites, the Assistant, and the page's menu.
+Add-Type -Namespace Look -Name Win -MemberDefinition @"
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+public struct RECT { public int Left, Top, Right, Bottom; }
+"@
+function Press-FromEnd([int]$End, [int]$Down) {
+    $r = New-Object Look.Win+RECT
+    $app.Refresh()
+    $null = [Look.Win]::GetWindowRect($app.MainWindowHandle, [ref]$r)
+    $null = [Look.Win]::SetCursorPos($r.Right - $End, $r.Top + $Down)
+    Start-Sleep -Milliseconds 300
+    foreach ($f in 2, 4) { [Look.Win]::mouse_event($f, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
+}
+$all = Get-Content $kept -Raw | ConvertFrom-Json -AsHashtable
+$all["settings"]["theme"] = "Dark"
+$all["settings"]["favorites_bar"] = $true
+$all | ConvertTo-Json -Depth 50 | Set-Content $kept -Encoding utf8NoBOM
+Start-Elsewhere
+Start-Sleep 8
+Save-Screen "dark-1-start"
+Press-FromEnd 202 64
+Start-Sleep 3
+Save-Screen "dark-2-favorites"
+Press-FromEnd 202 64
+Start-Process $exe "https://en.wikipedia.org/wiki/Comet"
+Start-Sleep 7
+Press-FromEnd 98 64
+Start-Sleep 9
+Save-Screen "dark-3-assistant"
+Assert-Open "with the Assistant"
+Press-FromEnd 24 64
+Start-Sleep 2
+Save-Screen "dark-4-menu"
+Stop-Process -Id $app.Id -Force

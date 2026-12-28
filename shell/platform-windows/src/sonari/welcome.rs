@@ -52,7 +52,7 @@ const SCENE_RADIUS: f32 = 16.0;
 const EDGE: f32 = 6.0;
 
 /// The layouts shown, in their order.
-pub(super) const LAYOUTS: [TabLayout; 3] = [TabLayout::Separate, TabLayout::Compact, TabLayout::Drops];
+pub(super) const LAYOUTS: [TabLayout; 3] = [TabLayout::Top, TabLayout::Separate, TabLayout::Compact];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Step {
@@ -746,7 +746,7 @@ fn content(pen: &mut Pen<'_>, geom: &mut Geom, page: &Page, t: &SonariStrings, y
             let tile_w = ((w - gap * 2.0) / 3.0).floor();
             let tile_h = (tile_w * 0.5).round();
             let themes = [t.theme_device, t.theme_light, t.theme_dark];
-            let layouts = [t.layout_separate, t.layout_compact, t.layout_drops];
+            let layouts = [t.layout_top, t.layout_separate, t.layout_compact];
             let groups = [(t.theme_mode, themes, Part::Theme as fn(usize) -> Part), (t.tab_layout, layouts, Part::Layout)];
             for (head, names, of) in groups {
                 let said = pen.words(head, FontFace::Semibold, SMALL, (x, y, w), 1);
@@ -1413,6 +1413,8 @@ fn draw_theme(canvas: &mut Canvas<'_>, rect: RectF, radius: f32, n: usize, layou
 /// A small Sonari window with its tabs as the layout `n` has them, and Windows' buttons or ours.
 fn draw_window(canvas: &mut Canvas<'_>, rect: RectF, radius: f32, dark: bool, (n, windows): (usize, bool), look: &Look<'_>) {
     let s = look.s * rect.height / (76.0 * look.s).max(1.0);
+    // By how it is drawn: the tabs on top, the row under the address, all in one, down the side.
+    let n = [4, 0, 1, 3][n.min(3)];
     let ink = if dark { 0xFF_FFFFFF } else { 0xFF_000000 };
     let soft = |amount: f32| with_alpha(ink, amount);
     canvas.fill_rounded_rect(rect, radius, if dark { 0xFF_1D1D20 } else { 0xFF_FFFFFF });
@@ -1455,6 +1457,14 @@ fn draw_window(canvas: &mut Canvas<'_>, rect: RectF, radius: f32, dark: bool, (n
             for n in 0..2 {
                 pill(canvas, rect.right() - 9.0 * s - shift - small - (small + gap) * n as f32, cy, small, 9.0 * s, soft(0.07));
             }
+        }
+        // The tabs on top, the address all the way under them.
+        4 => {
+            let w = rect.width * 0.24;
+            for n in 0..2 {
+                pill(canvas, left + (w + 3.0 * s) * n as f32, cy, w, 9.0 * s, soft(if n == 0 { 0.17 } else { 0.06 }));
+            }
+            pill(canvas, rect.x + 7.0 * s, rect.y + 21.5 * s, rect.width - 14.0 * s, 9.0 * s, soft(0.12));
         }
         // The tabs down the side.
         3 => {
@@ -1611,7 +1621,7 @@ mod tests {
     fn a_layout_chosen_here_is_the_one_shown() {
         let names = SonariSettings::default();
         assert_eq!(LAYOUTS[0], names.tab_layout, "the first is what there is before a choice");
-        assert_eq!(LAYOUTS, [TabLayout::Separate, TabLayout::Compact, TabLayout::Drops], "as the words under them");
+        assert_eq!(LAYOUTS, [TabLayout::Top, TabLayout::Separate, TabLayout::Compact], "as the words under them");
     }
 
     #[test]

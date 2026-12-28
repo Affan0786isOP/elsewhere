@@ -152,6 +152,7 @@ fn sonari_toolbar_snapshot() {
                     home: row.all,
                     favorites_button: row.all,
                     privacy_button: row.all,
+                    assistant: false,
                     buttons: Default::default(),
                     drops: &[],
                 });
@@ -300,6 +301,7 @@ fn sonari_app_bar_snapshot() {
                     home: false,
                     favorites_button: false,
                     privacy_button: false,
+                    assistant: false,
                     buttons: Default::default(),
                     drops: &[],
                 };
