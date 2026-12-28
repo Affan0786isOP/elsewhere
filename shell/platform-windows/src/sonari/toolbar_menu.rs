@@ -51,7 +51,7 @@ fn customize(b: &mut Builder, t: &SonariStrings) {
 }
 
 /// The button of the toolbar that is at `hit`, of those that can go.
-const fn item_of(hit: Hit) -> Option<Item> {
+pub(super) const fn item_of(hit: Hit) -> Option<Item> {
     Some(match hit {
         Hit::Sidebar | Hit::TabGroups => Item::Sidebar,
         Hit::Back => Item::Back,

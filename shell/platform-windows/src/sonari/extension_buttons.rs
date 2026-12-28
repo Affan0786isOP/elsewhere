@@ -71,13 +71,15 @@ struct Known {
     worker: bool,
 }
 
-/// A button held with Ctrl.
+/// A button held.
 #[derive(Clone, Debug)]
 struct Held {
     id: String,
     from: (f32, f32),
     at: (f32, f32),
     moved: bool,
+    /// With Ctrl, out of the toolbar takes it away. Without, it only moves along it.
+    ctrl: bool,
     /// The row as it was, to go back to.
     row: Vec<String>,
 }
@@ -479,11 +481,11 @@ impl SonariApp {
 
     // Moving them.
 
-    /// The button went down on the `n`th with Ctrl held.
-    pub(super) fn hold_extension(&mut self, n: usize, x: f32, y: f32) {
+    /// The button went down on the `n`th.
+    pub(super) fn hold_extension(&mut self, n: usize, x: f32, y: f32, ctrl: bool) {
         if let Some(id) = self.ext_buttons.row.get(n).cloned() {
             let row = self.ext_buttons.row.clone();
-            self.ext_buttons.held = Some(Held { id, from: (x, y), at: (x, y), moved: false, row });
+            self.ext_buttons.held = Some(Held { id, from: (x, y), at: (x, y), moved: false, ctrl, row });
         }
     }
 
@@ -518,7 +520,7 @@ impl SonariApp {
         let near = NEAR * self.scale;
         let bar = self.layout.toolbar;
         let inside = held.at.1 >= bar.y - near && held.at.1 <= bar.bottom() + near && held.at.0 >= bar.x && held.at.0 <= bar.right();
-        if inside {
+        if inside || !held.ctrl {
             let shown = self.layout.extensions.len();
             let slot = match self.layout.extensions.first() {
                 Some(first) => bar::slot_at(held.at.0, first.x, first.width, shown.max(1)),
@@ -551,11 +553,14 @@ impl SonariApp {
     }
 
     /// The button came up. True when one was held: it stays where it was let go, and out of the
-    /// toolbar it is taken away.
+    /// toolbar it is taken away. One pressed without Ctrl and not moved is not of here.
     pub(super) fn let_go_extension(&mut self, window: &mut MakoAppWindow) -> bool {
         let Some(held) = self.ext_buttons.held.take() else {
             return false;
         };
+        if !held.moved && !held.ctrl {
+            return false;
+        }
         self.pressed = None;
         self.buttons.set_pressed(None);
         self.mark_chrome();

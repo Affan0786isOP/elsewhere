@@ -145,6 +145,21 @@ impl Toolbar {
         order
     }
 
+    /// Puts `item` right after `before`, or before all the others. The sidebar's button is always the
+    /// first, and the list of the tabs is not in this row.
+    pub fn place(&mut self, item: Item, before: Option<Item>) {
+        if matches!(item, Item::Sidebar | Item::Tabs) || before == Some(item) {
+            return;
+        }
+        let mut order = self.order();
+        order.retain(|&other| other != item);
+        let at = before.and_then(|before| order.iter().position(|&other| other == before)).map_or(0, |at| at + 1);
+        order.insert(at, item);
+        // Those of another version stay for it.
+        let others = std::mem::take(&mut self.order).into_iter().filter(|id| Item::of(id).is_none());
+        self.order = order.into_iter().map(|item| item.id().to_string()).chain(others).collect();
+    }
+
     pub fn sanitize(&mut self) {
         for list in [&mut self.order, &mut self.hidden] {
             let mut seen = std::collections::HashSet::new();
@@ -184,11 +199,17 @@ impl SonariSettings {
 
     /// Which buttons to start from it has now, when it is one of those.
     pub fn preset(&self) -> Option<Preset> {
-        Preset::ALL.into_iter().find(|preset| Item::ALL.into_iter().all(|item| self.shows(item) == preset.has(item)))
+        // With the usual ones in an order of the user's own it is the user's own.
+        let usual = self.toolbar.order() == Item::ALL;
+        Preset::ALL.into_iter().find(|&preset| (usual || preset != Preset::Usual) && Item::ALL.into_iter().all(|item| self.shows(item) == preset.has(item)))
     }
 
-    /// Shows the buttons of `preset`, and only those, where they are.
+    /// Shows the buttons of `preset`, and only those: where they are, or for the usual ones where
+    /// they usually are.
     pub fn wear(&mut self, preset: Preset) {
+        if preset == Preset::Usual {
+            self.toolbar.order.clear();
+        }
         for item in Item::ALL {
             self.show(item, preset.has(item));
         }
@@ -201,6 +222,26 @@ mod tests {
 
     fn read(json: &str) -> SonariSettings {
         serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn a_button_goes_where_it_is_put_and_usual_puts_all_back() {
+        let mut set = read(r#"{"toolbar":{"order":["later"]}}"#);
+        set.toolbar.place(Item::Reload, Some(Item::Share));
+        let order = set.toolbar.order();
+        let at = |item: Item| order.iter().position(|&other| other == item).unwrap();
+        assert_eq!(at(Item::Reload), at(Item::Share) + 1);
+        assert_eq!(order.len(), Item::ALL.len());
+        assert!(set.toolbar.order.contains(&"later".to_string()), "another version's stays");
+        assert_eq!(set.preset(), None);
+        set.toolbar.place(Item::Downloads, None);
+        assert_eq!(set.toolbar.order()[..2], [Item::Sidebar, Item::Downloads], "nothing is before the sidebar's");
+        let before = set.toolbar.clone();
+        set.toolbar.place(Item::Sidebar, Some(Item::Share));
+        set.toolbar.place(Item::Share, Some(Item::Share));
+        assert_eq!(set.toolbar, before);
+        set.wear(Preset::Usual);
+        assert_eq!((set.toolbar.order(), set.preset()), (Item::ALL.to_vec(), Some(Preset::Usual)));
     }
 
     #[test]
@@ -257,11 +298,11 @@ mod tests {
     }
 
     #[test]
-    fn a_preset_only_chooses_the_buttons() {
+    fn a_preset_chooses_the_buttons_and_the_usual_one_their_order() {
         let mut set = read(r#"{"toolbar":{"order":["share","back"]}}"#);
         let order = set.toolbar.order();
         set.wear(Preset::Minimal);
-        assert_eq!(set.preset(), Some(Preset::Minimal));
+        assert_eq!((set.preset(), set.toolbar.order()), (Some(Preset::Minimal), order));
         let shown: Vec<Item> = Item::ALL.into_iter().filter(|&item| set.shows(item)).collect();
         assert_eq!(shown, [Item::Back, Item::Forward, Item::Reload, Item::Address, Item::Extensions]);
         set.toolbar.looks.centred = true;
@@ -269,7 +310,7 @@ mod tests {
         set.show(Item::Home, true);
         assert_eq!(set.preset(), None);
         set.wear(Preset::Usual);
-        assert_eq!((set.preset(), set.toolbar.order()), (Some(Preset::Usual), order));
+        assert_eq!((set.preset(), set.toolbar.order()), (Some(Preset::Usual), Item::ALL.to_vec()));
         let kept: SonariSettings = serde_json::from_str(&serde_json::to_string(&set).unwrap()).unwrap();
         assert_eq!(kept, set);
     }

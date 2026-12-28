@@ -365,6 +365,17 @@ fn between(tones: &[(u32, Vec<u32>); 2], colour: u32, out: &mut Vec<u32>) {
     }));
 }
 
+/// The sign of the browser's own page at `url`, when it is one.
+pub(super) fn own_sign(url: &str) -> Option<char> {
+    Some(match own_page(url)? {
+        OwnPage::NewTab => cup::HOUSE,
+        OwnPage::Settings(_) => cup::GEAR_ALT,
+        OwnPage::Downloads => cup::ARROW_DOWN_CIRCLE,
+        OwnPage::History => cup::CLOCK,
+        OwnPage::Favorites(_) => super::marks::STAR,
+    })
+}
+
 impl Scene {
     pub(super) fn new(fonts: &SystemFonts) -> Self {
         Self {
@@ -834,14 +845,7 @@ impl Scene {
             return;
         }
         // Sonari's own pages by their own signs, whatever section or address they are at.
-        let glyph = match own_page(&tab.url) {
-            Some(OwnPage::NewTab) => cup::HOUSE,
-            Some(OwnPage::Settings(_)) => cup::GEAR_ALT,
-            Some(OwnPage::Downloads) => cup::ARROW_DOWN_CIRCLE,
-            Some(OwnPage::History) => cup::CLOCK,
-            Some(OwnPage::Favorites(_)) => super::marks::STAR,
-            None => cup::GLOBE,
-        };
+        let glyph = own_sign(&tab.url).unwrap_or(cup::GLOBE);
         self.sign(canvas, glyph, side * 0.85, cx, cy, with_alpha(palette.primary, 0.55));
     }
 

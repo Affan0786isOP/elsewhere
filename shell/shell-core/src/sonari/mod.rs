@@ -55,6 +55,17 @@ pub const HISTORY_URL: &str = "mako://history";
 pub const FAVORITES_URL: &str = "mako://favorites";
 
 const OWN: &str = "mako://";
+/// What the user sees in its place, and may type. The addresses kept (sessions, settings) have the
+/// old name, so that they are the same in every version.
+const OWN_SHOWN: &str = "elsewhere://";
+
+/// The address of one of the browser's own pages by the name the user knows; any other as it is.
+fn shown(url: &str) -> String {
+    match url.get(..OWN.len()) {
+        Some(head) if head.eq_ignore_ascii_case(OWN) => format!("{OWN_SHOWN}{}", &url[OWN.len()..]),
+        _ => url.to_string(),
+    }
+}
 
 /// One of Sonari's own pages.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,7 +114,7 @@ pub fn internal_address(url: &str) -> Option<String> {
     let rest = rest.trim_start_matches('/');
     let page = rest.split(['/', '?', '#']).next().unwrap_or("");
     // Extensions live in the settings, as `chrome://extensions` is Chrome's page for them.
-    if page == "extensions" && matches!(scheme, "mako" | "sonari" | "chrome" | "edge" | "about") {
+    if page == "extensions" && matches!(scheme, "elsewhere" | "mako" | "sonari" | "chrome" | "edge" | "about") {
         return Some(format!("{SETTINGS_URL}/extensions"));
     }
     let ours = matches!(page, "newtab" | "start" | "settings" | "preferences" | "downloads" | "history" | "favorites" | "bookmarks" | "");
@@ -119,8 +130,8 @@ pub fn internal_address(url: &str) -> Option<String> {
         format!("{OWN}{name}{tail}")
     };
     match scheme {
-        "mako" | "sonari" if ours => Some(canonical()),
-        "mako" => Some(format!("edge://{rest}")),
+        "elsewhere" | "mako" | "sonari" if ours => Some(canonical()),
+        "elsewhere" | "mako" => Some(format!("edge://{rest}")),
         "chrome" | "edge" | "about" if ours && !page.is_empty() => Some(canonical()),
         "chrome" => Some(format!("edge://{rest}")),
         _ => None,
@@ -138,6 +149,7 @@ const SCHEMES: &[&str] = &[
     "mailto:",
     "edge:",
     "chrome:",
+    "elsewhere:",
     "mako:",
     "sonari:",
 ];
@@ -271,7 +283,7 @@ pub fn display_address(url: &str) -> String {
     }
     if is_own_page(url) || url.to_ascii_lowercase().starts_with("edge://") {
         // Sonari's own pages show their address, as Chrome shows chrome://settings.
-        return url.trim_end_matches('/').to_ascii_lowercase();
+        return shown(url.trim_end_matches('/')).to_ascii_lowercase();
     }
     let rest = url
         .strip_prefix("https://")
@@ -289,7 +301,7 @@ pub fn editable_address(url: &str) -> String {
     if url.eq_ignore_ascii_case(BLANK_URL) || own_page(url) == Some(OwnPage::NewTab) {
         String::new()
     } else {
-        url.to_string()
+        shown(url)
     }
 }
 
@@ -414,6 +426,9 @@ const CLOSED_KEPT: usize = 20;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Closed {
     pub url: String,
+    /// What the page called itself. Empty in what an older version kept.
+    #[serde(default)]
+    pub title: String,
     /// The Tab Group it was in, `None` for the window's own tabs.
     pub group: Option<groups::GroupId>,
     pub at: usize,
@@ -558,7 +573,7 @@ impl Tabs {
 
     fn remember_closed(&mut self, tab: Tab, group: Option<groups::GroupId>, at: usize) {
         if !tab.url.is_empty() && !tab.url.eq_ignore_ascii_case(BLANK_URL) && !is_own_page(&tab.url) {
-            self.closed.push(Closed { url: tab.url, group, at, when: suggest::now_secs() });
+            self.closed.push(Closed { url: tab.url, title: tab.title, group, at, when: suggest::now_secs() });
             if self.closed.len() > CLOSED_KEPT {
                 self.closed.remove(0);
             }
@@ -885,6 +900,11 @@ mod tests {
     fn internal_addresses_lead_to_sonaris_pages_or_the_engines() {
         let open = |text: &str| resolve_input(text).unwrap();
         assert_eq!(open("mako://settings"), "mako://settings");
+        // By the name it is shown with too, which comes back as it was kept.
+        assert_eq!(open("elsewhere://settings/privacy"), "mako://settings/privacy");
+        assert_eq!(open("elsewhere://extensions"), "mako://settings/extensions");
+        assert_eq!(display_address("mako://Settings/General/"), "elsewhere://settings/general");
+        assert_eq!(open(&editable_address("mako://favorites/12")), "mako://favorites/12");
         assert_eq!(open("chrome://settings/privacy"), "mako://settings/privacy");
         assert_eq!(open("edge://settings"), "mako://settings");
         assert_eq!(open("chrome://downloads"), "mako://downloads");
@@ -904,10 +924,10 @@ mod tests {
         assert_eq!(own_page("mako://history"), Some(OwnPage::History));
         assert_eq!(own_page("mako://newtab"), Some(OwnPage::NewTab));
         assert_eq!(own_page("https://mako.com"), None);
-        assert_eq!(display_address("mako://settings"), "mako://settings");
+        assert_eq!(display_address("mako://settings"), "elsewhere://settings");
         assert_eq!(display_address("mako://newtab"), "", "the new tab's field stays empty");
         assert_eq!(display_address("edge://gpu/"), "edge://gpu");
-        assert_eq!(editable_address("mako://downloads"), "mako://downloads");
+        assert_eq!(editable_address("mako://downloads"), "elsewhere://downloads");
     }
 
     #[test]

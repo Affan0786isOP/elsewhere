@@ -508,7 +508,7 @@ impl SonariApp {
             }
             // As on the Mac with its Command: it is to be moved, not opened.
             Hit::Extension(n) if mods.ctrl => {
-                self.hold_extension(n, x, y);
+                self.hold_extension(n, x, y, true);
                 self.buttons.set_pressed(Some(hit));
                 window.capture_pointer();
                 self.mark_chrome();
@@ -520,6 +520,10 @@ impl SonariApp {
                 {
                     self.hold_favorite(id, x, y);
                 }
+                if let Hit::Extension(n) = hit {
+                    self.hold_extension(n, x, y, false);
+                }
+                let held = self.hold_piece(hit, x, y);
                 if is_button(hit) {
                     self.buttons.set_pressed(Some(hit));
                     if hit.opens_menu() {
@@ -527,7 +531,8 @@ impl SonariApp {
                         self.buttons.kick(hit);
                     }
                 }
-                if hit.opens_menu() {
+                // One that can be moved waits to be let go.
+                if hit.opens_menu() && !held {
                     // Menus open on the press, as on the Mac.
                     self.pressed = None;
                     if hit == Hit::Translate {
@@ -675,7 +680,7 @@ impl SonariApp {
             }
             return;
         }
-        if self.let_go_group(window, x, y) || self.let_go_extension(window) {
+        if self.let_go_group(window, x, y) || self.let_go_piece(window) || self.let_go_extension(window) {
             return;
         }
         if self.let_go_favorite() {
@@ -746,6 +751,7 @@ impl SonariApp {
             Hit::NewTab => self.new_tab(window),
             Hit::Downloads => self.toggle_downloads(window),
             Hit::Extension(n) => self.press_extension(window, n),
+            Hit::Share => self.open_button_menu(hit),
             Hit::Overview | Hit::MoreTabs => self.toggle_overview(window),
             Hit::Tab(index) => self.select_tab(window, index),
             Hit::TabClose(index) => {
@@ -778,7 +784,7 @@ impl SonariApp {
             Hit::FavoritesMore => self.toggle_favorites_menu(window, Hung::More),
             Hit::Favorites => self.toggle_favorites_menu(window, Hung::Button),
             Hit::Privacy => self.toggle_privacy(window),
-            Hit::PageMenu | Hit::Share | Hit::Address | Hit::TabGroups | Hit::AddGroup | Hit::AppMenu | Hit::Translate | Hit::MoreExtensions => {}
+            Hit::PageMenu | Hit::Address | Hit::TabGroups | Hit::AddGroup | Hit::AppMenu | Hit::Translate | Hit::MoreExtensions => {}
         }
     }
 
@@ -1126,7 +1132,7 @@ impl SonariApp {
         if self.groups_key(window, key, mods) {
             return;
         }
-        if key == vk::ESCAPE && (self.drop_extension() || self.close_popup()) {
+        if key == vk::ESCAPE && (self.drop_piece() || self.drop_extension() || self.close_popup()) {
             return;
         }
         if self.fav_menu.is_none() && (self.arrange_key(window, key, mods) || self.write_key(window, key, mods)) {
@@ -1628,6 +1634,7 @@ impl AppWindowHandler for SonariApp {
                     self.forget_half();
                     self.drop_nothing();
                     self.drop_extension();
+                    self.drop_piece();
                     self.carry.let_go();
                     self.lights_leave();
                     self.save_library();
@@ -1654,6 +1661,8 @@ impl AppWindowHandler for SonariApp {
                     // Where it would go shows.
                 } else if self.carry_moved(window, x, y) {
                     // It goes on as a drag of Windows' own.
+                } else if self.drag_piece(x, y) {
+                    // The button is where the pointer is, and the others make room.
                 } else if self.drag_extension(window, x, y) {
                     // A button goes with the pointer.
                 } else if self.drag.is_some() {
@@ -1706,6 +1715,7 @@ impl AppWindowHandler for SonariApp {
                 self.drop_group();
                 self.drop_nothing();
                 self.drop_extension();
+                self.drop_piece();
                 self.carry.let_go();
                 self.arrange_lost();
                 self.write_release();
