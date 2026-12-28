@@ -81,7 +81,7 @@ const F4: u8 = 0x73;
 const F5: u8 = 0x74;
 
 /// Every command there are keys to choose for, as the page lists them.
-const LINES: [Line; 45] = [
+const LINES: [Line; 46] = [
     line(Command::NewTab, "new-tab", Part::Tabs, |t| t.menu_new_tab, &[ctrl(b'T')]),
     line(Command::NewWindow, "new-window", Part::Tabs, |t| t.menu_new_window, &[ctrl(b'N')]),
     line(Command::NewPrivateWindow, "new-private-window", Part::Tabs, |t| t.menu_new_private_window, &[ctrl_shift(b'N')]),
@@ -121,6 +121,7 @@ const LINES: [Line; 45] = [
     line(Command::ToggleSidebar, "sidebar", Part::Show, |t| t.menu_show_sidebar, &[ctrl_shift(b'L')]),
     line(Command::ToggleFavoritesBar, "favorites-bar", Part::Show, |t| t.menu_show_favorites_bar, &[ctrl_shift(b'B')]),
     line(Command::ToggleStatusBar, "status-bar", Part::Show, |t| t.menu_show_status_bar, &[ctrl(0xBF)]),
+    line(Command::FullScreen, "full-screen", Part::Show, |t| t.do_full_screen, &[bare(vk::F11)]),
     line(Command::ShowFavorites, "favorites", Part::Show, |t| t.fav_show_all, &[ctrl_shift(b'O')]),
     line(Command::OpenHistory, "history", Part::Show, |t| t.history_show_all, &[ctrl(b'H')]),
     line(Command::ShowHistory, "history-aside", Part::Show, |t| t.do_history, &[ctrl(b'Y')]),
@@ -584,12 +585,13 @@ mod tests {
         assert_eq!(press(bare(vk::TAB)), Answer::Leave { on: true });
         assert_eq!(press(bare(vk::DELETE)), Answer::Take(None));
         assert_eq!(press(bare(vk::ENTER)), Answer::Back);
-        for unfit in [bare(b'K' as u16), ctrl(b'C'), ctrl(b'V'), alt(0x73), alt(vk::TAB), ctrl(vk::LEFT as u8), bare(vk::F11)] {
+        for unfit in [bare(b'K' as u16), ctrl(b'C'), ctrl(b'V'), alt(0x73), alt(vk::TAB), ctrl(vk::LEFT as u8), bare(0x79)] {
             assert_eq!(press(unfit), Answer::Unfit, "{unfit:?}");
         }
         assert_eq!(press(ctrl(b'K')), Answer::Take(Some(ctrl(b'K'))));
         assert_eq!(press(ctrl_shift(b'U')), Answer::Take(Some(ctrl_shift(b'U'))), "its own");
         assert_eq!(press(ctrl(b'T')), Answer::Others(Command::NewTab, ctrl(b'T')));
+        assert_eq!(press(bare(vk::F11)), Answer::Others(Command::FullScreen, bare(vk::F11)));
         assert_eq!(press(ctrl(b'3')), Answer::Others(Command::Tab(2), ctrl(b'3')));
         let twice = Asked { pressed: Some(ctrl(b'T')), ..asked.clone() };
         assert_eq!(answer(&twice, line, &none, false, ctrl(b'T')), Answer::Take(Some(ctrl(b'T'))));

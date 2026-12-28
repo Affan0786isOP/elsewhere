@@ -574,7 +574,10 @@ impl Scene {
                     }
                 }
             }
-            let ink = |weight: Weight, enabled: bool| super::glass::ink(palette.dark, weight, enabled, front);
+            let ink = |weight: Weight, enabled: bool| {
+                let ink = super::glass::ink(palette.dark, weight, enabled, front);
+                if flat && enabled { with_alpha(ink, super::tab_top::QUIET) } else { ink }
+            };
             self.draw_start_buttons(canvas, layout, view, palette);
             let (back, forward) = view.history;
             // The Finder's `< >` pill: a line between its halves while neither is lit.
@@ -869,7 +872,7 @@ impl Scene {
         // No ring around the Smart Search field while typing, as in Safari 26: the caret says it.
         let tab = view.tabs.active();
         let url = tab.map_or("", |tab| tab.url.as_str());
-        let sign_ink = field_ink(palette.dark);
+        let sign_ink = if flat { with_alpha(field_ink(palette.dark), super::tab_top::QUIET) } else { field_ink(palette.dark) };
         // The page menu.
         let menu = layout.first_sign();
         let over = matches!(view.hovered, Some(Hit::PageMenu)) && !flat;
@@ -995,7 +998,8 @@ impl Scene {
             // A web page's address comes after its lock, which opens the site panel.
             let lock = view.notice.is_none() && url.starts_with("http");
             let chip_w = if lock { (22.0 * s).round() } else { 0.0 };
-            let chip_w = if flat { 0.0 } else { chip_w };
+            // On top it stands where the page menu's sign was: the address keeps a little clear of it.
+            let chip_w = if flat && lock { (5.0 * s).round() } else if flat { 0.0 } else { chip_w };
             let centred = !flat && wide + chip_w + 8.0 * s < room.width
                 && field.center_x() - (wide + chip_w) * 0.5 > room.x
                 && field.center_x() + (wide + chip_w) * 0.5 < room.right();
@@ -1008,8 +1012,14 @@ impl Scene {
                     canvas.fill_rounded_rect(chip, side * 0.5, with_alpha(text_ink, 0.12));
                 }
                 let (icon, ink) = if is_secure(url) { (Icon::Lock, sign_ink) } else { (Icon::OpenLock, 0xFF_FF9F0A) };
+                // As in Comet, a site is known by its own icon; one that is not secure keeps the open lock.
+                let own = tab.and_then(|tab| view.icons.get(&tab.id)).filter(|own| flat && icon == Icon::Lock && !(palette.dark && super::tab_bar::is_lost(own)));
                 let half = ROOM * 0.5 * s;
-                self.marks.draw(canvas, icon, chip.center_x() - half, chip.center_y() - half, with_alpha(ink, 1.0 - told), s);
+                if let Some(own) = own {
+                    canvas.blit_bitmap(own, super::tab_bar::square(chip.center_x(), chip.center_y(), 16.0 * s), 1.0 - told);
+                } else {
+                    self.marks.draw(canvas, icon, chip.center_x() - half, chip.center_y() - half, with_alpha(ink, 1.0 - told), s);
+                }
                 self.site_chip = Some(chip);
             }
             let line = RectF::new(text_x - 4.0 * s, room.y, room.right() - text_x + 4.0 * s, room.height);

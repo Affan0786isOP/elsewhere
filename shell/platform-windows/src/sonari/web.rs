@@ -644,6 +644,11 @@ pub(super) const READER_WORLD: &str = "reader";
 /// The store's pages, the only ones heard.
 const STORE_ORIGIN: &str = "https://chromewebstore.google.com/";
 
+/// Whether `message` is `store.js` asking, from the store's own page.
+fn is_store_call(source: &str, message: &str) -> bool {
+    source.starts_with(STORE_ORIGIN) && message.starts_with(r#"{"sonari":"store""#)
+}
+
 /// Runs DevTools method `method` with `params` (JSON) on `view`, then `done`.
 pub(super) fn devtools(view: &ICoreWebView2, method: &str, params: &str, done: impl FnOnce() + 'static) {
     let mut done = Some(done);
@@ -871,6 +876,8 @@ const TAB_MARK: &str = "__SONARI_TAB__";
 /// A popup's size until its page says its own, in CSS pixels, and the least and the most it may be:
 /// Safari's.
 const OVERLAY_START: (i32, i32) = (360, 480);
+/// How wide a side panel is, in CSS pixels, as Chrome's begins.
+const PANEL_WIDE: i32 = 400;
 const OVERLAY_LEAST: (i32, i32) = (50, 50);
 const OVERLAY_MOST: (i32, i32) = (800, 600);
 /// How round its corners are.
@@ -914,6 +921,15 @@ fn hung_from(from: (i32, i32), size: (i32, i32), pages: Bounds, s: f32) -> Bound
     let height = px(size.1.clamp(OVERLAY_LEAST.1, OVERLAY_MOST.1)).min(most.1);
     let x = (from.0 - width / 2).min(right - edge - width).max(edge);
     Bounds { x, y: from.1, width, height }
+}
+
+/// Where a side panel goes: at the end of the `pages`, as tall as they are.
+fn panel_at(pages: Bounds, s: f32) -> Bounds {
+    let px = |css: i32| (css as f32 * s).round() as i32;
+    let edge = px(8);
+    let width = px(PANEL_WIDE).min(pages.width - edge * 2).max(px(OVERLAY_LEAST.0));
+    let height = (pages.height - edge * 2).max(px(OVERLAY_LEAST.1));
+    Bounds { x: pages.x + pages.width - edge - width, y: pages.y + edge, width, height }
 }
 
 /// The size a popup's page said it is, in CSS pixels.
@@ -1880,6 +1896,8 @@ pub(super) struct Web {
     clicked: Option<Click>,
     clicks: u32,
     overlay_ready: bool,
+    /// It is an extension's side panel, which stays at the end of the page until it is closed.
+    panel: bool,
     /// The mouse went down on it, and stays with it until let go.
     on_overlay: bool,
     /// The Web Inspectors, by the page each is about, and whether the mouse is on one or was pressed
@@ -2114,6 +2132,7 @@ impl Web {
             clicked: None,
             clicks: 0,
             overlay_ready: false,
+            panel: false,
             on_overlay: false,
             inspectors: HashMap::new(),
             on_inspector: false,
@@ -2469,9 +2488,10 @@ impl Web {
     }
 
     /// Opens `url` (an extension's popup) floating over the page in front, which is at `page`: its
-    /// middle under `from.0` and its top at `from.1`. It shows once it knows that page as its tab and has its own size.
-    pub(super) fn open_overlay(&mut self, url: &str, from: (i32, i32), page: Option<&str>) {
+    /// middle under `from.0` and its top at `from.1`, or at the pages' end when it is a side `panel`. It shows once it knows that page as its tab and has its own size.
+    pub(super) fn open_overlay(&mut self, url: &str, from: (i32, i32), page: Option<&str>, panel: bool) {
         self.close_overlay();
+        self.panel = panel;
         self.overlay_from = from;
         self.overlay = Some(self.hung(OVERLAY_START));
         self.overlay_url = url.to_string();
@@ -2550,6 +2570,7 @@ impl Web {
 
     pub(super) fn close_overlay(&mut self) {
         let clicked = self.clicked.take().is_some();
+        self.panel = false;
         if self.overlay.take().is_some() || clicked {
             self.on_overlay = false;
             self.close(OVERLAY);
@@ -2613,6 +2634,11 @@ impl Web {
         self.overlay.filter(|_| self.overlay_ready && self.visible())
     }
 
+    /// Whether what floats over the page is a side panel.
+    pub(super) fn has_panel(&self) -> bool {
+        self.panel && self.overlay.is_some()
+    }
+
     pub(super) fn overlay(&self) -> Option<Bounds> {
         self.overlay
     }
@@ -2629,7 +2655,8 @@ impl Web {
 
     /// Where a popup of `size` CSS pixels goes, from what it hangs from.
     fn hung(&self, size: (i32, i32)) -> Bounds {
-        hung_from(self.overlay_from, size, self.bounds, self.scale.max(0.5))
+        let s = self.scale.max(0.5);
+        if self.panel { panel_at(self.bounds, s) } else { hung_from(self.overlay_from, size, self.bounds, s) }
     }
 
     /// Asks the popup's page its size, once it is drawn.
@@ -4109,15 +4136,15 @@ impl Web {
                         tell(note);
                         return Ok(());
                     }
+                    // The store's buttons ask in the same way as those below, and wait for the answer.
+                    if is_store_call(&source, &message) {
+                        tell(Note::Store { id, message });
+                        return Ok(());
+                    }
                     // AutoFill's and sign-in's script, from any web page.
                     if id != OVERLAY && message.starts_with("{\"sonari\":") && (source.starts_with("https://") || source.starts_with("http://")) {
                         tell(Note::Page { id, source, message });
-                        return Ok(());
                     }
-                    if !source.starts_with(STORE_ORIGIN) {
-                        return Ok(());
-                    }
-                    tell(Note::Store { id, message });
                     Ok(())
                 })),
                 &mut token,
@@ -4506,6 +4533,9 @@ impl Web {
         self.halves = halves;
         self.scale = scale;
         self.shown = shown;
+        if self.has_panel() {
+            self.overlay = Some(self.hung(OVERLAY_START));
+        }
         if rescale {
             for page in self.pages.values().chain(self.docked()) {
                 page.placed.set(None);
@@ -4797,6 +4827,7 @@ impl Web {
     /// is asked for. Pages opened from now on wait for it.
     pub(super) fn engine_lost(&mut self) {
         self.overlay = None;
+        self.panel = false;
         self.on_overlay = false;
         self.lose_inspectors();
         // Gone with the engine, their downloads too.
@@ -5898,6 +5929,23 @@ mod tests {
         // The page's address goes in as text, whatever it has in it.
         let script = CLICK_SCRIPT.replace(PAGE_MARK, &serde_json::Value::from("https://a.b/\"+x+\"").to_string());
         assert!(script.contains(r#"const page = "https://a.b/\"+x+\"";"#) && !script.contains(PAGE_MARK));
+    }
+
+    /// Its Add button stayed grey: what it asked went to AutoFill, which has no answer for it.
+    #[test]
+    fn the_stores_buttons_are_heard_from_the_store_alone() {
+        let call = r#"{"sonari":"store","op":"status","id":3,"ext":"abc"}"#;
+        assert!(is_store_call("https://chromewebstore.google.com/detail/claude/abc", call));
+        assert!(!is_store_call("https://chromewebstore.google.com.evil.example/", call));
+        assert!(!is_store_call("https://chromewebstore.google.com/", r#"{"sonari":"af","k":"focus"}"#), "AutoFill's own goes on to it");
+    }
+
+    #[test]
+    fn a_side_panel_is_at_the_end_of_the_pages_and_as_tall() {
+        let pages = Bounds { x: 0, y: 85, width: 1200, height: 700 };
+        assert_eq!(panel_at(pages, 1.0), Bounds { x: 792, y: 93, width: 400, height: 684 });
+        let narrow = panel_at(Bounds { width: 300, ..pages }, 1.0);
+        assert!(narrow.x >= 8 && narrow.x + narrow.width <= 292);
     }
 
     #[test]

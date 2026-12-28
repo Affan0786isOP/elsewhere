@@ -4,7 +4,7 @@
 //! What the tabs do (gliding, being dragged, their cards) is the bar's of `tab_bar`.
 
 use mako_ui::canvas::{Canvas, ClipRect};
-use mako_ui::color::with_alpha;
+use mako_ui::color::{mix_argb, with_alpha};
 use mako_ui::geom::RectF;
 use mako_ui::text::FontFace;
 use mako_ui::tokens::{ThemeTokens as Palette, Typography};
@@ -29,6 +29,11 @@ const TAB_LEAST: f32 = 36.0;
 /// The tab in front keeps its name and its × for longer than the others.
 const FRONT_LEAST: f32 = 110.0;
 const PINNED: f32 = 42.0;
+const ROUND: f32 = 10.0;
+/// How much of the usual ink the signs up here have: Comet's are this quiet, and the page is not.
+pub(super) const QUIET: f32 = 0.70;
+/// Over how much of its end a name that is too long fades away.
+const FADES: f32 = 26.0;
 /// Kept free after the tabs, to move the window by.
 const GRIP: f32 = 44.0;
 const FIELD_LEAST: f32 = 180.0;
@@ -192,8 +197,10 @@ impl Layout {
         // The row of tabs.
         let strip_x = if theirs { left } else { left.max(l.lights.group_rect.right()) } + px(4.0);
         let strip_end = if theirs { l.lights.group_rect.x } else { w };
-        l.overview = RectF::new(strip_x, ((tabs_h - item) * 0.5).round() + px(1.0), item, item);
-        let tabs_x = l.overview.right() + px(4.0);
+        // All the tabs are at the end, before the window's buttons, where Comet has its list of them.
+        let strip_end = strip_end - item - px(4.0);
+        l.overview = RectF::new(strip_end, ((tabs_h - item) * 0.5).round() + px(1.0), item, item);
+        let tabs_x = strip_x + px(4.0);
         let strip = RectF::new(tabs_x, 0.0, (strip_end - px(GRIP) - item - tabs_x).max(0.0), tabs_h);
         l.tab_strip = Some(strip);
         l.pinned = input.pinned.min(input.tabs);
@@ -235,7 +242,7 @@ impl Layout {
 }
 
 impl Scene {
-    /// The row of tabs: one capsule they share, as the toolbar's own are, and in it the one in front.
+    /// The row of tabs, with nothing between them, as Comet's: the one in front alone is on glass.
     pub(super) fn draw_top_tabs(&mut self, canvas: &mut Canvas<'_>, layout: &Layout, view: &View<'_>, palette: &Palette, dark: bool) {
         let (Some(strip), s) = (layout.tab_strip, layout.scale) else {
             return;
@@ -250,32 +257,20 @@ impl Scene {
         let held = view.drag.map(|(n, _)| n);
         let other = layout.cut.map(|cut| cut.other);
         let over = layout.tab_of(view.hovered).filter(|_| held.is_none());
-        let line = s.round().max(1.0);
         // Seen through, all of them: what is behind may be a picture.
         let (white, black) = (|much: f32| with_alpha(0xFF_FFFFFF, much), |much: f32| with_alpha(0xFF_000000, much));
-        let track = if dark { white(0.075) } else { black(0.055) };
         let face = match (dark, focused) {
             (true, true) => white(0.17),
             (true, false) => white(0.08),
-            (false, true) => white(0.82),
-            (false, false) => white(0.45),
+            (false, true) => black(0.085),
+            (false, false) => black(0.045),
         };
         let inside = |rect: RectF| {
             let by = (2.0 * s).round();
             RectF::new(rect.x + by, rect.y + by, (rect.width - by * 2.0).max(1.0), rect.height - by * 2.0)
         };
-        let fill = |canvas: &mut Canvas<'_>, rect: RectF, argb: u32| canvas.fill_rounded_rect(rect, rect.width.min(rect.height) * 0.5, argb);
+        let fill = |canvas: &mut Canvas<'_>, rect: RectF, argb: u32| canvas.fill_rounded_rect(rect, (ROUND * s).min(rect.width * 0.5).round(), argb);
         let mut row = canvas.with_clip(ClipRect::from_rect_f(RectF::new(strip.x, 0.0, strip.width, strip.height)));
-        let there = layout.tabs.iter().filter(|r| r.width > 0.0);
-        let (from, to) = there.fold((f32::MAX, f32::MIN), |(from, to), r| (from.min(r.x), to.max(r.right())));
-        let (from, to) = (from.max(strip.x), to.min(strip.right()));
-        if let Some(first) = layout.tabs.first().filter(|_| to > from) {
-            let whole = RectF::new(from, first.y, to - from, first.height);
-            fill(&mut row, whole, track);
-            let edge = if dark { white(0.10) } else { black(0.05) };
-            row.stroke_rounded_rect_specular(whole, whole.width.min(whole.height) * 0.5, edge, edge);
-        }
-        let plain = |n: usize| n != front && Some(n) != other && Some(n) != over && Some(n) != held;
         for (n, (tab, &rect)) in tabs.iter().zip(&layout.tabs).enumerate() {
             if n == front || Some(n) == held || rect.width <= 0.0 || !row.is_visible(rect) {
                 continue;
@@ -285,10 +280,6 @@ impl Scene {
             }
             if over == Some(n) {
                 fill(&mut row, inside(rect), look.over_front);
-            }
-            if plain(n) && n + 1 < tabs.len() && plain(n + 1) {
-                let h = (15.0 * s).round();
-                row.fill_rect(RectF::new(rect.right(), (rect.center_y() - h * 0.5).round(), line, h), with_alpha(palette.primary, 0.13));
             }
             self.top_tab(&mut row, layout, view, palette, &look, n, tab, rect);
         }
@@ -303,8 +294,8 @@ impl Scene {
             let rect = RectF::new(rect.x + dx, rect.y, rect.width, rect.height);
             let shape = inside(rect);
             fill(&mut row, shape, face);
-            let light = if dark { white(0.24) } else { white(0.9) };
-            row.stroke_rounded_rect_specular(shape, shape.width.min(shape.height) * 0.5, light, with_alpha(light, 0.5));
+            let light = if dark { white(0.24) } else { black(0.07) };
+            row.stroke_rounded_rect_specular(shape, (ROUND * s).min(shape.width * 0.5).round(), light, with_alpha(light, 0.5));
             self.top_tab(&mut row, layout, view, palette, &look, n, tab, rect);
         }
     }
@@ -332,12 +323,44 @@ impl Scene {
         }
         let x = if shows { cx + icon * 0.5 + 8.0 * s } else { rect.x + 15.0 * s };
         let sounds = has_speaker(tab, view.tabs.active_id(), layout.mode);
-        let end = rect.right() - if sounds { 50.0 } else { 30.0 } * s;
+        // The × is there under the pointer only: until then the name has its room.
+        let cross = view.bar.crosses.get(&tab.id).copied().unwrap_or(0.0).clamp(0.0, 1.0);
+        let end = rect.right() - if sounds { 50.0 } else { 12.0 + 18.0 * cross } * s;
         let label = tab_bar::name(tab, view.strings);
-        let ink = if index == view.tabs.active_index() { with_alpha(look.ink | 0xFF00_0000, if look.focused { 0.95 } else { 0.6 }) } else { look.ink };
+        let ink = if index == view.tabs.active_index() { with_alpha(look.ink | 0xFF00_0000, if look.focused { 0.95 } else { 0.6 }) } else { with_alpha(look.ink, 0.80) };
         let text = RectF::new(x, rect.y, (end - x).max(4.0), rect.height);
-        self.text.draw_text_in_rect(&mut within, &label, text, FontFace::Regular, (Typography::FOOTNOTE * s).round(), ink);
+        self.fading_name(&mut within, &label, text, (Typography::FOOTNOTE * s).round(), ink, s);
         self.bar_extras(&mut within, layout, view, look, index, tab, rect);
+    }
+
+    /// `name` from the start of `room`, fading away at its end when there is more of it than room.
+    fn fading_name(&mut self, canvas: &mut Canvas<'_>, name: &str, room: RectF, size: f32, ink: u32, s: f32) {
+        let wide = self.text.measure_width(name, FontFace::Regular, size);
+        if wide <= room.width {
+            return self.text.draw_text_in_rect(canvas, name, room, FontFace::Regular, size, ink);
+        }
+        let mut within = canvas.with_clip(ClipRect::from_rect_f(room));
+        let clip = within.clip.intersect(ClipRect::from_size(within.width, within.height));
+        let from = (room.right() - FADES * s).max(room.x);
+        let x0 = (from.floor() as i32).max(clip.x0);
+        if clip.y0 >= clip.y1 || clip.x0 >= clip.x1 {
+            return;
+        }
+        // What is behind its end, to be seen through it more and more.
+        let columns = x0.min(clip.x1) as usize..clip.x1 as usize;
+        let across = within.width;
+        let row = |y: i32| y as usize * across + columns.start..y as usize * across + columns.end;
+        let before: Vec<u32> = (clip.y0..clip.y1).flat_map(|y| within.pixels[row(y)].to_vec()).collect();
+        // Room for all of it, so that it is cut by the clip and not by an ellipsis.
+        self.text.draw_text_in_rect(&mut within, name, RectF::new(room.x, room.y, wide + 8.0, room.height), FontFace::Regular, size, ink);
+        if columns.is_empty() {
+            return;
+        }
+        for (y, was) in (clip.y0..clip.y1).zip(before.chunks_exact(columns.len())) {
+            for ((x, now), &was) in columns.clone().zip(&mut within.pixels[row(y)]).zip(was) {
+                *now = mix_argb(*now, was, (x as f32 + 0.5 - from) / (room.right() - from).max(1.0));
+            }
+        }
     }
 
     /// What only this toolbar has: the page's menu.
@@ -347,7 +370,7 @@ impl Scene {
         let menu = layout.page_menu;
         let motion = view.buttons.motion(Hit::PageMenu);
         super::glass::well(canvas, menu, motion.hover, motion.press, palette.dark, s);
-        let ink = super::glass::ink(palette.dark, super::glass::Weight::Full, true, front);
+        let ink = with_alpha(super::glass::ink(palette.dark, super::glass::Weight::Full, true, front), QUIET);
         for n in [-1.0, 0.0, 1.0] {
             canvas.fill_circle(menu.center_x(), menu.center_y() + 5.0 * n * s, 1.55 * s, ink);
         }
@@ -391,7 +414,7 @@ mod tests {
                 for all in [false, true] {
                     let l = of(width, scale, tabs, all);
                     assert!(l.tabs.iter().all(|t| t.bottom() <= l.address.y), "over the toolbar");
-                    assert!(l.new_tab.right() <= l.lights.group_rect.x, "{width} {tabs}");
+                    assert!(l.new_tab.right() <= l.overview.x && l.overview.right() <= l.lights.group_rect.x, "{width} {tabs}");
                     let mut row: Vec<RectF> = vec![l.start.button, l.back, l.forward, l.reload];
                     row.extend(l.home);
                     row.push(l.address);

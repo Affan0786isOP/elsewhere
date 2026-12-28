@@ -418,7 +418,7 @@ impl SonariApp {
         let Some(here) = self.own_app_window() else {
             return;
         };
-        let maximized = window.is_maximized() && self.full_screen.is_none();
+        let maximized = window.is_maximized() && !window.is_full_screen();
         if let Some(r) = window.placed_rect().filter(|r| r.width >= super::APP_MIN.0 && r.height >= super::APP_MIN.1) {
             self.shared.common.apps.edit(&here.app.id, |app| {
                 app.place = Some((r.x, r.y, r.width, r.height));
@@ -571,6 +571,7 @@ impl SonariApp {
             | Command::FindNext
             | Command::FindPrevious
             | Command::Print
+            | Command::FullScreen
             | Command::SaveAs
             | Command::PageImage
             | Command::PagePdf

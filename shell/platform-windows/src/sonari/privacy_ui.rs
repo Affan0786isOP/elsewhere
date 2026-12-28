@@ -292,7 +292,9 @@ impl SonariApp {
         self.close_favorites_menu();
         self.close_site_panel();
         self.close_translate_card();
-        self.close_popup();
+        if !self.web.has_panel() {
+            self.close_popup();
+        }
         self.close_privacy();
     }
 

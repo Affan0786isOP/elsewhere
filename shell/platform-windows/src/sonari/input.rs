@@ -113,7 +113,7 @@ impl SonariApp {
         }
         match self.surface() {
             Surface::Start => {
-                let hit = self.surfaces.start.as_ref().and_then(|(_, geom)| geom.hit(x, y));
+                let hit = self.surfaces.start.as_ref().and_then(|(_, geom)| geom.hit(x, y)).filter(|&hit| self.is_seen(hit));
                 (hit, None)
             }
             Surface::Private => (self.over_unlock(x, y).then_some(PageHit::Unlock), None),
@@ -262,6 +262,7 @@ impl SonariApp {
             self.buttons.set_hovered(lit);
             self.mark_chrome();
         }
+        self.corner_hover(x, y);
         let (page, pref) = self.page_hit_at(x, y);
         if page != self.page_hover || pref != self.pref_hover {
             self.page_hover = page;
@@ -285,6 +286,7 @@ impl SonariApp {
     /// The pointer is on something over the window: nothing under it stays lit.
     pub(super) fn leave_controls(&mut self) {
         self.bar_left();
+        self.corner_hover(-1.0, -1.0);
         if self.hovered.take().is_some() {
             self.buttons.set_hovered(None);
             self.mark_chrome();
@@ -1370,7 +1372,7 @@ impl AppWindowHandler for SonariApp {
         if let Some(answer) = self.caption_message(window, msg, wparam, lparam) {
             return Some(answer);
         }
-        if self.lock_message(window, msg, wparam) {
+        if self.lock_message(window, msg, wparam) || self.whole_message(window, msg, wparam) {
             return Some(0);
         }
         if msg == super::together::TAB_HELD {
@@ -1487,6 +1489,7 @@ impl AppWindowHandler for SonariApp {
         // One on the window's own controls is `press`'s to answer.
         if matches!(msg, 0x0201 | 0x0204 | 0x0207)
             && self.layout.page.contains(self.page_pointer.0, self.page_pointer.1)
+            && !self.web.has_panel()
             && self.web.overlay().is_some_and(|popup| !popup.contains(self.page_pointer.0 as i32, self.page_pointer.1 as i32))
         {
             self.close_popup();
@@ -1674,6 +1677,7 @@ impl AppWindowHandler for SonariApp {
                 self.lens_at(None);
                 self.close_card();
                 self.bar_left();
+                self.corner_hover(-1.0, -1.0);
                 self.arrange_leave();
                 self.over_list = false;
                 self.favorites_menu_hover(-1.0, -1.0);

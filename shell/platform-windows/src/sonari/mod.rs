@@ -155,6 +155,7 @@ mod tab_card;
 mod tab_compact;
 mod tab_top;
 mod colours;
+mod corner;
 mod tab_groups;
 mod tab_weight;
 mod taskbar_tasks;
@@ -179,6 +180,7 @@ mod web_apps;
 mod welcome;
 mod welcome_ui;
 mod whole_page;
+mod whole_window;
 mod widgets;
 mod win_buttons;
 mod work;
@@ -551,6 +553,8 @@ enum Command {
     ToggleFavoritesBar,
     /// The Favorites page (Chrome's Ctrl+Shift+O).
     ShowFavorites,
+    /// The window over all of the display, or back.
+    FullScreen,
     ToggleStatusBar,
     Overview,
     WebInspector,
@@ -671,6 +675,7 @@ fn usual_command(key: u16, mods: WinModifiers) -> Option<Command> {
         VK_B if ctrl && shift => Command::ToggleFavoritesBar,
         VK_O if ctrl && shift => Command::ShowFavorites,
         VK_OEM_2 if ctrl => Command::ToggleStatusBar,
+        vk::F11 if !mods.ctrl && !mods.alt && !shift => Command::FullScreen,
         VK_OEM_5 if ctrl && shift => Command::Overview,
         // As the browsers of Windows have them: Safari's are Command and Option's, and Ctrl with Alt
         // types letters on many keyboards.
@@ -1026,6 +1031,7 @@ struct SonariApp {
     hovered: Option<Hit>,
     pressed: Option<Hit>,
     page_hover: Option<PageHit>,
+    corner: corner::Corner,
     page_pressed: Option<PageHit>,
     pref_hover: Option<PrefHit>,
     chrome_state: WindowChromeState,
@@ -1033,6 +1039,8 @@ struct SonariApp {
     progress: Progress,
     /// The tab whose page fills the display (a video in full screen), the window with it.
     full_screen: Option<u64>,
+    /// The window fills the display, by F11.
+    whole: whole_window::Whole,
     last_tick: Option<Instant>,
     glide: glide::Glide,
     icons: HashMap<u64, IconBitmap>,
@@ -1519,7 +1527,7 @@ impl SonariApp {
             active: self.tabs.active_index(),
             favorites: bar.then_some(self.favorite_widths.as_slice()),
             sidebar: settings.sidebar && !app,
-            full_screen: self.full_screen.is_some() || self.is_bare(),
+            full_screen: self.full_screen.is_some() || self.whole.hides_bar() || self.is_bare(),
             close_right: settings.close_at_end,
             downloads: !self.library.downloads.is_empty(),
             extensions: self.ext_buttons.count(),
@@ -1629,7 +1637,7 @@ impl SonariApp {
         if front != Some(id) {
             self.full_screen = None;
             self.web.exit_full_screen(id);
-            window.set_full_screen(false);
+            window.set_full_screen(self.whole.is_on());
             self.relayout();
         }
     }
@@ -3873,6 +3881,7 @@ impl SonariApp {
                 self.prefs.settings.favorites_bar = !self.prefs.settings.favorites_bar;
                 self.settings_changed(window);
             }
+            Command::FullScreen => self.toggle_full_screen(window),
             Command::ToggleStatusBar => {
                 self.prefs.settings.status_bar = !self.prefs.settings.status_bar;
                 self.settings_changed(window);
@@ -4345,15 +4354,13 @@ impl SonariApp {
                         self.web.fills_display(next);
                         // The window fills the display too, and the menu bar and the Dock there
                         // step aside; going out, it is put back as it was.
-                        window.set_full_screen(next.is_some());
+                        window.set_full_screen(next.is_some() || self.whole.is_on());
                         self.relayout();
                     }
                 }
                 Note::Key { vk: key, mods } => {
-                    if leaves_full_screen(key, mods) {
-                        if let Some(id) = self.full_screen {
-                            self.web.exit_full_screen(id);
-                        }
+                    if let Some(id) = self.full_screen.filter(|_| leaves_full_screen(key, mods)) {
+                        self.web.exit_full_screen(id);
                     } else if self.reader_key(key, mods) {
                         // Back from the Reader to the page.
                     } else if let Some(command) = command_for(key, mods) {
@@ -4598,6 +4605,7 @@ impl SonariApp {
             || self.prefs_turning()
             || self.prefs_nav.moving()
             || self.fade.moving()
+            || self.corner.moving()
             || self.drop_lens.value != self.drop_lens.target
             || self.drop_lens.velocity != 0.0
             || self.card.is_some_and(|c| !c.open)
@@ -4687,6 +4695,7 @@ impl SonariApp {
         if self.reload_spun.is_some() || self.spinning() {
             self.mark_chrome();
         }
+        self.step_corner(dt);
         if self.fade.moving() {
             let reduced = self.reduced_motion();
             self.fade.step(dt, reduced);
@@ -5158,6 +5167,7 @@ impl SonariApp {
             (known || self.page_to_add().is_some()).then_some(known)
         });
         let star_pop = self.star_pop();
+        let corner = self.corner_shown();
         let overview_tabs: Vec<Entry> = self
             .tabs
             .all()
@@ -5235,6 +5245,7 @@ impl SonariApp {
                             credit: credit.as_deref(),
                             glassy: self.start_backdrop.as_ref().is_some_and(|b| b.1.glassy),
                             inks: Some(&self.start_inks),
+                            corner,
                         },
                         credit: credit_w,
                     };
@@ -5953,12 +5964,14 @@ fn open_window(
         hovered: None,
         pressed: None,
         page_hover: None,
+        corner: corner::Corner::default(),
         page_pressed: None,
         pref_hover: None,
         chrome_state: WindowChromeState::new(capabilities(own)),
         chrome_anim: ChromeAnimation::from_state(&WindowChromeState::new(capabilities(own))),
         progress: Progress::default(),
         full_screen: None,
+        whole: Default::default(),
         last_tick: None,
         glide: glide::Glide::default(),
         icons: HashMap::new(),
@@ -6303,6 +6316,7 @@ fn rebuild_window(shared: &Rc<together::Shared>, window: MakoAppWindow, app: &mu
     app.list = None;
     // None of them in full screen.
     app.full_screen = None;
+    app.whole = Default::default();
     let rect = window.placed_rect().unwrap_or_else(|| window.window_rect());
     app.take_off();
     drop(window);
@@ -6560,6 +6574,7 @@ mod tests {
             (VK_B, CTRL_SHIFT, Command::ToggleFavoritesBar),
             (VK_O, CTRL_SHIFT, Command::ShowFavorites),
             (VK_OEM_2, CTRL, Command::ToggleStatusBar),
+            (vk::F11, NONE, Command::FullScreen),
             (VK_OEM_5, CTRL_SHIFT, Command::Overview),
             (VK_I, CTRL_SHIFT, Command::WebInspector),
             (VK_F12, NONE, Command::WebInspector),

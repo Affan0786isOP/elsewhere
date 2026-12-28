@@ -45,6 +45,25 @@
     const beacon = navigator.sendBeacon.bind(navigator);
     navigator.sendBeacon = (url, data) => (isLog(url) ? true : beacon(url, data));
   }
+  // The store tells every browser that is not Google's own to switch to it: the line over an item
+  // and the card from Google's bar. Extensions are added here just as well, so neither shows.
+  // The card's box goes with it: by itself it would lie over the Add button, unseen.
+  const quiet = () => {
+    const style = document.createElement("style");
+    style.textContent = 'div:has(> iframe[name="callout"]) { display: none !important; }';
+    (document.head || document.documentElement).append(style);
+    const hide = () => {
+      const link = document.querySelector('[jslog^="276336;"]');
+      let line = link;
+      // As far out as the line itself goes, and never what the item is in.
+      while (line && line.parentElement && line.parentElement.offsetHeight < 160 && !line.parentElement.querySelector("h1, main")) line = line.parentElement;
+      if (line && line !== document.body) line.style.setProperty("display", "none", "important");
+    };
+    new MutationObserver(hide).observe(document.documentElement, { childList: true, subtree: true });
+    hide();
+  };
+  if (document.documentElement) quiet();
+  else document.addEventListener("DOMContentLoaded", quiet, { once: true });
   let next = 0;
   const waiting = new Map();
   // What the store hands over goes as plain data: a value that cannot be copied (the store's
@@ -91,6 +110,7 @@
       waiting.delete(m.reply);
       if (resolve) resolve(m);
     }
+    if (m.event === "installed") asked = null;
     if (m.event) {
       for (const f of listeners[m.event] || []) {
         try {
@@ -107,6 +127,15 @@
   let asked = null;
   let begun = null;
   let watch = null;
+  // When a button of the store's was last pressed: it reads its install call as a page of it
+  // loads too, and that adds nothing.
+  let pressed = 0;
+  addEventListener("click", (e) => {
+    if (e.isTrusted && e.target instanceof Element && e.target.closest("button")) {
+      pressed = Date.now();
+      begun = null;
+    }
+  }, true);
   const webstorePrivate = {
     beginInstallWithManifest3: (details, callback) => {
       begun = details && details.id;
@@ -116,7 +145,7 @@
     completeInstall: (id, callback) => call("complete", { ext: id }, callback, () => undefined),
     getExtensionStatus: (id, manifest, callback) =>
       ask("status", { ext: id }).then((m) => {
-        asked = m.result === "installable" ? { id, at: Date.now() } : asked;
+        asked = m.result === "installable" ? { id } : null;
         return answer(typeof manifest === "function" ? manifest : callback, m.result, m.error);
       }),
     getFullChromeVersion: (callback) => call("version", {}, callback, (m) => ({ version_number: m.result })),
@@ -153,7 +182,7 @@
   // item the store had just asked about, and tells the store when it is in.
   chrome.webstorePrivate = new Proxy(webstorePrivate, {
     get: (target, key) => {
-      if (key === "beginInstallWithManifest3" && asked && Date.now() - asked.at < 4000 && begun !== asked.id) {
+      if (key === "beginInstallWithManifest3" && asked && Date.now() - pressed < 3000 && begun !== asked.id) {
         const item = asked.id;
         clearTimeout(watch);
         watch = setTimeout(() => {

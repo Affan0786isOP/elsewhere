@@ -16,6 +16,8 @@ pub struct Manifest {
     /// The page its toolbar button opens.
     pub popup: Option<String>,
     pub options: Option<String>,
+    /// The page of its side panel, when it says one here.
+    pub panel: Option<String>,
     /// The largest icon's file.
     pub icon: Option<String>,
     /// What its toolbar button is called, and that button's own icon, when they are others.
@@ -89,12 +91,25 @@ pub fn parse_manifest(json: &str, messages: Option<&str>) -> Option<Manifest> {
         hosts,
         popup: page(action.and_then(|a| a.get("default_popup"))),
         options,
+        panel: page(root.pointer("/side_panel/default_path")),
         icon,
         title,
         button_icon,
         worker: root.pointer("/background/service_worker").is_some(),
         proxies,
     })
+}
+
+impl Manifest {
+    /// Where its side panel's page may be, best first: some say which only as they run, and there
+    /// are few names for it. None for one that has no side panel.
+    pub fn panels(&self) -> Vec<&str> {
+        if !self.permissions.iter().any(|p| p == "sidePanel") && self.panel.is_none() {
+            return Vec::new();
+        }
+        const NAMES: [&str; 6] = ["sidepanel.html", "side_panel.html", "side-panel.html", "sidebar.html", "sidepanel/index.html", "panel.html"];
+        self.panel.as_deref().into_iter().chain(NAMES).collect()
+    }
 }
 
 /// The default language folder of a manifest, under `_locales`.
@@ -369,6 +384,14 @@ mod tests {
             let json = format!(r#"{{"manifest_version":3,"name":"Vpn","{key}":["storage","proxy"]}}"#);
             assert!(parse_manifest(&json, None).unwrap().proxies, "{key}");
         }
+    }
+
+    #[test]
+    fn a_side_panel_is_the_one_it_says_or_one_by_its_usual_name() {
+        let read = |more: &str| parse_manifest(&format!(r#"{{"manifest_version":3,"name":"X","version":"1"{more}}}"#), None).unwrap();
+        assert!(read("").panels().is_empty());
+        assert_eq!(read(r#","permissions":["sidePanel"]"#).panels()[0], "sidepanel.html");
+        assert_eq!(read(r#","side_panel":{"default_path":"/side/own.html"}"#).panels()[0], "side/own.html");
     }
 
     #[test]

@@ -3,7 +3,8 @@
 A personal web browser for Windows 11, written in Rust. It draws its own window, tabs, menus and glass; pages run on WebView2, the Chromium engine that comes with Windows and is kept up to date by it.
 
 - A Start Page whose sky follows the time of day, with widgets
-- Extensions from the Chrome Web Store
+- Tabs and controls where Comet and Chrome have them, in glass
+- Extensions from the Chrome Web Store, with their side panels
 - Bookmarks shared with Comet and Chrome on the same PC, and their history: [docs/SYNC.md](docs/SYNC.md)
 - Saved passwords, encrypted by the Windows account
 - Updates itself from this repository's releases: [docs/RELEASES.md](docs/RELEASES.md)

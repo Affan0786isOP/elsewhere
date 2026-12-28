@@ -41,6 +41,8 @@ pub(in crate::sonari) struct PageLook<'a> {
     /// Whether the words on each widget are light, by what is behind it; as the theme where it is
     /// not said.
     pub inks: Option<&'a HashMap<WidgetId, Under>>,
+    /// Settings and Customize, while they are there.
+    pub corner: Option<crate::sonari::corner::Shown>,
 }
 
 /// The name over the search field, among what `PageLook::inks` has: no widget's number gets there.
@@ -1145,35 +1147,59 @@ impl Scene {
         self.say(canvas, ink, &weather.range, RectF::new(inside.x, foot - 17.0 * s, inside.width, 17.0 * s), Along::Left, FontFace::Regular, Typography::FOOTNOTE, ink.soft());
     }
 
-    /// What stays by the page's edges: Settings and Customize, the picture's credit and the dots
-    /// of the pages.
-    fn draw_edges(&mut self, canvas: &mut Canvas<'_>, geom: &StartGeom, data: &StartData, hovered: Option<PageHit>, look: &PageLook<'_>) {
-        let (s, palette) = (look.scale, look.palette);
-        let dark = palette.dark;
-        let face = if dark { super::super::night::dusk(0xB8_26262A) } else { 0xC8_FFFFFF };
+    /// Settings and Customize: the toolbar's glass over the picture, as much of it as `corner` says.
+    fn draw_corner(&mut self, canvas: &mut Canvas<'_>, geom: &StartGeom, hovered: Option<PageHit>, look: &PageLook<'_>, corner: crate::sonari::corner::Shown) {
+        let s = look.scale;
+        let spread = 12.0 * s;
+        let all = geom.corner();
+        let round = ClipRect::from_rect_f(RectF::new(all.x - spread, all.y - spread, all.width + spread * 2.0, all.height + spread * 2.0));
+        let clip = round.intersect(canvas.clip).intersect(ClipRect::from_size(canvas.width, canvas.height));
+        if clip.x0 >= clip.x1 || clip.y0 >= clip.y1 {
+            return;
+        }
+        let rows = |y: i32, width: usize| y as usize * width + clip.x0 as usize..y as usize * width + clip.x1 as usize;
+        // The page as it is without them, to be seen through them as they come.
+        let before: Vec<u32> = if corner.much < 1.0 { (clip.y0..clip.y1).flat_map(|y| canvas.pixels[rows(y, canvas.width)].to_vec()).collect() } else { Vec::new() };
+        // Read on what is behind, as the name over the search field is.
+        let bare = WidgetLook { material: Some(Material::Bare), ..WidgetLook::default() };
+        let under = look.inks.and_then(|inks| inks.get(&WORD)).copied();
+        let palette = ink_of(bare, look.palette, look.glassy, under, s).palette;
+        let ink = with_alpha(palette.primary, 0.82);
         for (hit, rect, glyph, label) in [
             (PageHit::StartSettings, geom.settings, cup::GEAR_ALT, None),
             (PageHit::StartCustomize, geom.customize, cup::SLIDER_HORIZONTAL_3, Some(look.strings.start_customize)),
         ] {
-            if rect.width <= 0.0 {
-                continue;
-            }
-            let r = (rect.height * 0.5).round();
-            canvas.drop_shadow(rect, r, 10.0 * s, 2.0 * s, 0x22_000000);
-            canvas.fill_rounded_rect(rect, r, face);
+            let r = rect.height * 0.5;
+            crate::sonari::glass::draw(canvas, rect, r, corner.glass, palette.dark, s);
             if hovered == Some(hit) {
                 canvas.fill_rounded_rect(rect, r, with_alpha(palette.primary, 0.08));
             }
-            canvas.stroke_rounded_rect_specular(rect, r, palette.panel_rim, palette.panel_rim_low);
             let mask = self.glyphs.mask(glyph, (14.0 * s).round() as u32);
             match label {
                 Some(label) => {
-                    canvas.blit_centered_mask(mask, rect.x + 18.0 * s, rect.center_y(), palette.primary);
+                    canvas.blit_centered_mask(mask, rect.x + 18.0 * s, rect.center_y(), ink);
                     let text = RectF::new(rect.x + 32.0 * s, rect.y, rect.width - 40.0 * s, rect.height);
-                    self.text.draw_text_in_rect(canvas, label, text, FontFace::Regular, (Typography::FOOTNOTE * s).round(), palette.primary);
+                    self.text.draw_text_in_rect(canvas, label, text, FontFace::Regular, (Typography::FOOTNOTE * s).round(), ink);
                 }
-                None => canvas.blit_centered_mask(mask, rect.center_x(), rect.center_y(), palette.primary),
+                None => canvas.blit_centered_mask(mask, rect.center_x(), rect.center_y(), ink),
             }
+        }
+        let wide = (clip.x1 - clip.x0) as usize;
+        for (y, was) in (clip.y0..clip.y1).zip(before.chunks_exact(wide)) {
+            let there = rows(y, canvas.width);
+            for (now, &was) in canvas.pixels[there].iter_mut().zip(was) {
+                *now = mix_argb(was, *now, corner.much);
+            }
+        }
+    }
+
+    /// What stays by the page's edges: Settings and Customize while they are out, the picture's credit and the dots
+    /// of the pages.
+    fn draw_edges(&mut self, canvas: &mut Canvas<'_>, geom: &StartGeom, data: &StartData, hovered: Option<PageHit>, look: &PageLook<'_>) {
+        let (s, palette) = (look.scale, look.palette);
+        let dark = palette.dark;
+        if let Some(corner) = look.corner.filter(|_| geom.customize.width > 0.0) {
+            self.draw_corner(canvas, geom, hovered, look, corner);
         }
         if let (Some(rect), Some(credit)) = (geom.credit, look.credit) {
             // Over the picture: a soft shadow under the words so they read on any sky.

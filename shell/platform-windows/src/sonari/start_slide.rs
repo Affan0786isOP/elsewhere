@@ -240,6 +240,7 @@ mod tests {
                     credit: Some(&credit),
                     glassy: false,
                     inks: None,
+                    corner: None,
                 };
                 act(&mut Painter { scene: &mut scene, picture: Some(&picture), look, credit: 420.0 * s });
             };

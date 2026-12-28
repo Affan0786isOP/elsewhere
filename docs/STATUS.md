@@ -7,19 +7,26 @@ Keep this file true: it is what a fresh start knows of the state of things.
 - Starts, shows the Start Page with the owner's sky and icon, opens pages, closes cleanly.
 - Sync: answers what the extension asks, keeps the bookmark, refuses who lacks the secret (`look.ps1`); the extension itself in a real Chromium against the same merge code (`tools/sync-test`).
 - A password is offered to be saved after signing in, and is filled in the next time (`try-ui.ps1`).
+- The Chrome Web Store's own button adds the Claude extension, and its button opens its side panel as far as signing in (`store-*`).
+- F11 gives the page the whole display and back (`whole-*`).
 - uBlock Origin Lite is added from the Chrome Web Store with **Add** in the address field, and is there after a restart.
 - Updates: each release job sees the release before update itself with a token.
 - Measured on the slow machine of Actions, which has no graphics card: a window after 0.9 s (1.6 s the first time ever), 0.0 to 0.4% of a processor at rest, about 110 MB for Elsewhere itself and 550 MB with the engine and 6 tabs. Compare with the `MEASURED` lines of a run before and after a change.
 
+## Being worked on (28 December 2026)
+
+- After it, each on a branch of its own: a toolbar whose buttons can be hidden and arranged, and a new settings screen.
+
 ## Never tried
 
+- Whether the Claude extension does all it does in Chrome: it wants sign-in, tab groups and a native program.
 - On the owner's own PC, with real Comet and Chrome in use, a graphics card, or several screens.
 - Scrolling, videos and animations: a machine without a graphics card says nothing about how smooth they are.
 - Comet's folder for the import (`%LOCALAPPDATA%\Perplexity\Comet\User Data`) comes from public guides, not from a look at a PC.
 
 ## Known limits
 
-- WebView2 does not give extensions everything Chrome does. Most work; ones that need `chrome.identity`, side panels or native programs may not.
+- WebView2 does not give extensions everything Chrome does. Most work; ones that need `chrome.identity`, `chrome.tabGroups` or native programs may not. A side panel is opened by Elsewhere itself, as a popup that stays at the page's end; the extension's own `chrome.sidePanel` calls are the engine's to answer.
 - Extensions cannot read or write the other browsers' passwords; they come once, by a CSV file.
 - Elsewhere's history does not go to Comet and Chrome.
 - Films with strong copy protection (some 4K streams) depend on WebView2.
@@ -29,9 +36,11 @@ Keep this file true: it is what a fresh start knows of the state of things.
 
 - **It looks like Comet and Chrome** (since 1.3.0): tabs on top and every control where they have it, but of glass; Windows' buttons, teal, a centred search field on the Start Page. The top is part of what is under it: the page's colour and what scrolled out of it, or the sky's own picture on the Start Page (`Backdrop::above`, `scene::Sky`). `SonariSettings::wear_comet` put it once on settings from before; Safari's look is still there (Settings: Tabs, Colours, Window buttons).
 - **Favorites are in the toolbar's button, not on the Start Page.** One without a name shows its icon alone, as in Comet's bar.
+- **Quiet, as Comet is** (since 1.3.2): faint signs, no lines between tabs, a × under the pointer only, a site's own icon in place of the lock. Settings and Customize on the Start Page come when its top right edge is touched (`corner.rs`). The page's menu is one menu, with no More Options.
+- **No assistant.** One was tried in 1.3.0 and taken out at once.
 - **WebView2, not a Chromium of our own.** Building Chromium takes hours and 100 GB, and its security fixes every week. Windows does that for us.
 - **Based on Sonari**, instead of from nothing: it had the tabs, settings, blocking and AutoFill already.
-- **Updates from GitHub with a token**, not Vercel: one service less, and private.
+- **Updates from GitHub**, not Vercel: one service less. The repository is public for good (28 December 2026): GitHub builds a public one for nothing, and would not start a private one's jobs. The token stays in the program for what the owner plans later.
 - **Sync on the PC only**: Comet has no public sync, and Google's is closed to others.
 - **No way around the encryption of the other browsers' passwords**: it is there against password thieves, and programs that do it are treated as such by antivirus programs.
 

@@ -104,7 +104,7 @@ impl SonariApp {
         let loose = || tabs.iter().filter(|t| !t.pinned);
         ReopenWindow {
             rect: window.placed_rect().map(|r| (r.x, r.y, r.width, r.height)).or(self.prefs.window_rect),
-            maximized: window.is_maximized() && self.full_screen.is_none(),
+            maximized: window.is_maximized() && !window.is_full_screen(),
             tabs: loose().map(|t| t.url.clone()).collect(),
             stacks: loose().map(|t| t.stack).collect(),
             // The one in front is looked at until now, but that is no news to write down.
