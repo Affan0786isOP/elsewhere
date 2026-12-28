@@ -674,6 +674,11 @@ impl StartGeom {
         }
     }
 
+    /// Where Settings and Customize are; nowhere while the page is arranged.
+    pub(in crate::sonari) fn corner(&self) -> RectF {
+        RectF::new(self.settings.x, self.settings.y, self.customize.right() - self.settings.x, self.settings.height)
+    }
+
     /// Where the parts that stay by the page's edges are (the two buttons with their shadow, the
     /// credit, `wide` pixels of it, and the dots).
     pub(super) fn edges(&self, wide: f32, s: f32) -> impl Iterator<Item = RectF> + use<> {

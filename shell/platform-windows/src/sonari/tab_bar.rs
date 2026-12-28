@@ -902,8 +902,6 @@ impl Scene {
         let dx = rect.x - layout.tabs.get(index).map_or(rect.x, |r| r.x);
         let held = view.drag.is_some_and(|(n, _)| n == index);
         let cross = view.bar.crosses.get(&tab.id).copied().unwrap_or(0.0);
-        // On top, the tab in front has it always.
-        let cross = if layout.on_top() && index == layout.front { 1.0 } else { cross };
         if cross > 0.004
             && !held
             && let Some(close) = layout.bar_close(index)

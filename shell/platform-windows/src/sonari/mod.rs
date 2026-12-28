@@ -155,6 +155,7 @@ mod tab_card;
 mod tab_compact;
 mod tab_top;
 mod colours;
+mod corner;
 mod tab_groups;
 mod tab_weight;
 mod taskbar_tasks;
@@ -1026,6 +1027,7 @@ struct SonariApp {
     hovered: Option<Hit>,
     pressed: Option<Hit>,
     page_hover: Option<PageHit>,
+    corner: corner::Corner,
     page_pressed: Option<PageHit>,
     pref_hover: Option<PrefHit>,
     chrome_state: WindowChromeState,
@@ -4598,6 +4600,7 @@ impl SonariApp {
             || self.prefs_turning()
             || self.prefs_nav.moving()
             || self.fade.moving()
+            || self.corner.moving()
             || self.drop_lens.value != self.drop_lens.target
             || self.drop_lens.velocity != 0.0
             || self.card.is_some_and(|c| !c.open)
@@ -4687,6 +4690,7 @@ impl SonariApp {
         if self.reload_spun.is_some() || self.spinning() {
             self.mark_chrome();
         }
+        self.step_corner(dt);
         if self.fade.moving() {
             let reduced = self.reduced_motion();
             self.fade.step(dt, reduced);
@@ -5158,6 +5162,7 @@ impl SonariApp {
             (known || self.page_to_add().is_some()).then_some(known)
         });
         let star_pop = self.star_pop();
+        let corner = self.corner_shown();
         let overview_tabs: Vec<Entry> = self
             .tabs
             .all()
@@ -5235,6 +5240,7 @@ impl SonariApp {
                             credit: credit.as_deref(),
                             glassy: self.start_backdrop.as_ref().is_some_and(|b| b.1.glassy),
                             inks: Some(&self.start_inks),
+                            corner,
                         },
                         credit: credit_w,
                     };
@@ -5953,6 +5959,7 @@ fn open_window(
         hovered: None,
         pressed: None,
         page_hover: None,
+        corner: corner::Corner::default(),
         page_pressed: None,
         pref_hover: None,
         chrome_state: WindowChromeState::new(capabilities(own)),

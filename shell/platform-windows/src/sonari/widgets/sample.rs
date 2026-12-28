@@ -216,7 +216,7 @@ mod tests {
             let drawn = IconBitmap::new(w as u32, h as u32, behind.clone());
             let rects: Vec<_> = geom.panels.iter().map(|p| (p.rect, None)).collect();
             let inks = geom.panels.iter().map(|p| p.id).zip(crate::sonari::widgets::draw::unders(&drawn, &rects, dark, if dark { DARK_EDGE } else { LIGHT_EDGE })).collect();
-            let look = PageLook { strings: sonari_strings_in(lang), palette: &palette, scale: s, icons: &icons, pictures: &pictures, cover, credit: None, glassy: true, inks: Some(&inks) };
+            let look = PageLook { strings: sonari_strings_in(lang), palette: &palette, scale: s, icons: &icons, pictures: &pictures, cover, credit: None, glassy: true, inks: Some(&inks), corner: None };
             scene.draw_start(&mut Canvas::new(&mut behind, w, h), area, &geom, &data, None, &look, StartLayer::Middle);
             let rgb: Vec<u8> = behind.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
             std::fs::write(dir.join(format!("{name}.png")), crate::test_png::encode_png(w as u32, h as u32, &rgb)).unwrap();
@@ -242,7 +242,7 @@ mod tests {
                     let area = RectF::new(0.0, 0.0, pw as f32, ph as f32);
                     let geom = start_geometry(area, s, &data, 0.0);
                     let palette = Palette::from_appearance(&Appearance::default(), n % 2 == 0);
-                    let look = PageLook { strings: sonari_strings_in(Language::PtBr), palette: &palette, scale: s, icons: &icons, pictures: &pictures, cover: None, credit: None, glassy: false, inks: None };
+                    let look = PageLook { strings: sonari_strings_in(Language::PtBr), palette: &palette, scale: s, icons: &icons, pictures: &pictures, cover: None, credit: None, glassy: false, inks: None, corner: None };
                     let mut pixels = vec![0u32; pw * ph];
                     scene.draw_start(&mut Canvas::new(&mut pixels, pw, ph), area, &geom, &data, None, &look, StartLayer::Middle);
                 }
@@ -265,7 +265,7 @@ mod tests {
                 let (w, h) = ((1880.0 * s) as usize, (tall * s) as usize);
                 let area = RectF::new(0.0, 0.0, w as f32, h as f32);
                 let geom = start_geometry(area, s, &data, 0.0);
-                let look = PageLook { strings: sonari_strings_in(lang), palette: &palette, scale: s, icons: &icons, pictures: &pictures, cover: None, credit: None, glassy: false, inks: None };
+                let look = PageLook { strings: sonari_strings_in(lang), palette: &palette, scale: s, icons: &icons, pictures: &pictures, cover: None, credit: None, glassy: false, inks: None, corner: None };
                 scene.text.watch_cut();
                 scene.draw_start(&mut Canvas::new(&mut vec![0u32; w * h], w, h), area, &geom, &data, None, &look, StartLayer::Middle);
                 cut.extend(scene.text.take_cut().into_iter().map(|words| format!("{lang:?} at {s}: {words}")));

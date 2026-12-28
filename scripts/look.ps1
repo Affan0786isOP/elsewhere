@@ -136,6 +136,13 @@ $all | ConvertTo-Json -Depth 50 | Set-Content $kept -Encoding utf8NoBOM
 Start-Elsewhere
 Start-Sleep 8
 Save-Screen "dark-1-start"
+# The pointer touches the page's top edge near its corner: Settings and Customize come.
+$r = New-Object Look.Win+RECT
+$app.Refresh()
+$null = [Look.Win]::GetWindowRect($app.MainWindowHandle, [ref]$r)
+foreach ($down in 122, 120, 119) { $null = [Look.Win]::SetCursorPos($r.Right - 100, $r.Top + $down); Start-Sleep -Milliseconds 200 }
+Start-Sleep 1
+Save-Screen "dark-1b-corner"
 Press-FromEnd 100 62
 Start-Sleep 3
 Save-Screen "dark-2-favorites"

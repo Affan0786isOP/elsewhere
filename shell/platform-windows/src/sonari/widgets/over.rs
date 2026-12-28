@@ -235,6 +235,7 @@ impl SonariApp {
                 credit: None,
                 glassy: true,
                 inks: None,
+                corner: None,
             };
             let whole = self.scene.picture_of(&item, data, &look, true);
             let room = preview(rect, s);

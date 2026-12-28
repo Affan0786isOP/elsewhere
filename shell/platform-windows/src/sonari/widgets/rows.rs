@@ -737,7 +737,7 @@ mod tests {
                 switch: None,
                 previews: 0,
             };
-            let look = PageLook { strings: told.t, palette: &palette, scale: 1.0, icons: &icons, pictures: &pictures, cover: None, credit: None, glassy: false, inks: None };
+            let look = PageLook { strings: told.t, palette: &palette, scale: 1.0, icons: &icons, pictures: &pictures, cover: None, credit: None, glassy: false, inks: None, corner: None };
             let mut px = vec![0u32; WIDTH as usize * 2600];
             scene.text.watch_cut();
             scene.draw_panel(&mut Canvas::new(&mut px, WIDTH as usize, 2600), &view, &look, &palette, &Previews::default(), shell_core::GlassProfile::default());

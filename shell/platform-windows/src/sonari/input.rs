@@ -113,7 +113,7 @@ impl SonariApp {
         }
         match self.surface() {
             Surface::Start => {
-                let hit = self.surfaces.start.as_ref().and_then(|(_, geom)| geom.hit(x, y));
+                let hit = self.surfaces.start.as_ref().and_then(|(_, geom)| geom.hit(x, y)).filter(|&hit| self.is_seen(hit));
                 (hit, None)
             }
             Surface::Private => (self.over_unlock(x, y).then_some(PageHit::Unlock), None),
@@ -262,6 +262,7 @@ impl SonariApp {
             self.buttons.set_hovered(lit);
             self.mark_chrome();
         }
+        self.corner_hover(x, y);
         let (page, pref) = self.page_hit_at(x, y);
         if page != self.page_hover || pref != self.pref_hover {
             self.page_hover = page;
@@ -285,6 +286,7 @@ impl SonariApp {
     /// The pointer is on something over the window: nothing under it stays lit.
     pub(super) fn leave_controls(&mut self) {
         self.bar_left();
+        self.corner_hover(-1.0, -1.0);
         if self.hovered.take().is_some() {
             self.buttons.set_hovered(None);
             self.mark_chrome();
@@ -1674,6 +1676,7 @@ impl AppWindowHandler for SonariApp {
                 self.lens_at(None);
                 self.close_card();
                 self.bar_left();
+                self.corner_hover(-1.0, -1.0);
                 self.arrange_leave();
                 self.over_list = false;
                 self.favorites_menu_hover(-1.0, -1.0);

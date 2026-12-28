@@ -407,6 +407,7 @@ impl SonariApp {
                     credit: credit.as_deref(),
                     glassy: self.start_backdrop.as_ref().is_some_and(|b| b.1.glassy),
                     inks: Some(&self.start_inks),
+                    corner: None,
                 },
                 credit: 0.0,
             };
@@ -552,6 +553,7 @@ impl SonariApp {
                 credit: None,
                 glassy: self.start_backdrop.as_ref().is_some_and(|b| b.1.glassy),
                 inks: Some(&self.start_inks),
+                corner: None,
             },
             credit: 0.0,
         };
