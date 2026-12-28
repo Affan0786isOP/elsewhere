@@ -11,8 +11,14 @@ Keep this file true: it is what a fresh start knows of the state of things.
 - Updates: each release job sees the release before update itself with a token.
 - Measured on the slow machine of Actions, which has no graphics card: a window after 0.9 s (1.6 s the first time ever), 0.0 to 0.4% of a processor at rest, about 110 MB for Elsewhere itself and 550 MB with the engine and 6 tabs. Compare with the `MEASURED` lines of a run before and after a change.
 
+## Being worked on (28 December 2026)
+
+- 1.3.2: the above, the Chrome Web Store's own button (what it asked was lost on the way to AutoFill), side panels of extensions. The scripts press that button on Claude's page: look at the `store-*` screenshots.
+- After it, each on a branch of its own: a toolbar whose buttons can be hidden and arranged, and a new settings screen.
+
 ## Never tried
 
+- Whether the Claude extension does all it does in Chrome: it wants sign-in, tab groups and a native program.
 - On the owner's own PC, with real Comet and Chrome in use, a graphics card, or several screens.
 - Scrolling, videos and animations: a machine without a graphics card says nothing about how smooth they are.
 - Comet's folder for the import (`%LOCALAPPDATA%\Perplexity\Comet\User Data`) comes from public guides, not from a look at a PC.
@@ -29,6 +35,8 @@ Keep this file true: it is what a fresh start knows of the state of things.
 
 - **It looks like Comet and Chrome** (since 1.3.0): tabs on top and every control where they have it, but of glass; Windows' buttons, teal, a centred search field on the Start Page. The top is part of what is under it: the page's colour and what scrolled out of it, or the sky's own picture on the Start Page (`Backdrop::above`, `scene::Sky`). `SonariSettings::wear_comet` put it once on settings from before; Safari's look is still there (Settings: Tabs, Colours, Window buttons).
 - **Favorites are in the toolbar's button, not on the Start Page.** One without a name shows its icon alone, as in Comet's bar.
+- **Quiet, as Comet is** (since 1.3.2): faint signs, no lines between tabs, a × under the pointer only, a site's own icon in place of the lock. Settings and Customize on the Start Page come when its top right edge is touched (`corner.rs`). The page's menu is one menu, with no More Options.
+- **No assistant.** One was tried in 1.3.0 and taken out at once.
 - **WebView2, not a Chromium of our own.** Building Chromium takes hours and 100 GB, and its security fixes every week. Windows does that for us.
 - **Based on Sonari**, instead of from nothing: it had the tabs, settings, blocking and AutoFill already.
 - **Updates from GitHub with a token**, not Vercel: one service less, and private.
