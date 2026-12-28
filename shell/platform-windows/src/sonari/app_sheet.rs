@@ -434,7 +434,8 @@ impl SonariApp {
             return;
         };
         let made = app_icon::made(&picture, false, app_icon::SIDE);
-        if self.is_settings() {
+        let asked = self.front_sheet().is_some_and(|at| matches!(self.sheets[at].ask.kind, AskKind::App(_)));
+        if self.shows_settings() && !asked {
             return self.app_icon_picked(&made);
         }
         if let Some(at) = self.front_sheet()

@@ -155,7 +155,7 @@ impl SonariApp {
 
     /// The Settings say how it goes.
     pub(super) fn follow_sync(&mut self) {
-        if !self.is_settings() {
+        if !self.shows_settings() {
             return;
         }
         let says = self.shared.sync.says(self.strings(), self.library.utc_offset, self.lang.uses_24h());

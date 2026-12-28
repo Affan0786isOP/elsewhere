@@ -111,7 +111,7 @@ mod prefs_page_tests;
 mod prefs_place;
 mod prefs_places;
 mod prefs_press;
-mod prefs_sites;
+mod prefs_toolbar;
 mod prefs_translate;
 mod prefs_window;
 mod prefs_work;
@@ -162,6 +162,7 @@ mod taskbar_tasks;
 mod tells;
 mod together;
 mod toolbar_marks;
+mod toolbar_menu;
 #[cfg(test)]
 mod toolbar_tests;
 mod tooltip;
@@ -238,6 +239,7 @@ use mako_ui::cupertino as cup;
 use shell_core::i18n::{counted, fill};
 use shell_core::sonari::is_dark_color;
 use shell_core::sonari::profiles::FIRST;
+use shell_core::sonari::toolbar::Item;
 use self::prefs::{Pane, PrefHit};
 use self::prefs_form::PrefsGeom;
 use self::profile_work::own_file;
@@ -480,9 +482,6 @@ fn opening_rect(
     )
 }
 
-/// The least of the settings' window, whose size is its own to choose.
-const PREFS_MIN: (i32, i32) = (320, 160);
-
 fn window_config(rect: ScreenRect, dark: bool, glass: bool, title: &str, settings: bool, least: (i32, i32)) -> AppWindowConfig {
     AppWindowConfig {
         class_name: "ElsewhereWindow".to_string(),
@@ -498,9 +497,9 @@ fn window_config(rect: ScreenRect, dark: bool, glass: bool, title: &str, setting
     }
 }
 
-/// What the window can be asked for: the settings' is only closed.
+/// What the window can be asked for: the settings' is only closed, and sized by its edges.
 fn capabilities(settings: bool) -> WindowCapabilities {
-    if settings { WindowCapabilities::DIALOG } else { WindowCapabilities::STANDARD }
+    if settings { WindowCapabilities { resizable: true, ..WindowCapabilities::DIALOG } } else { WindowCapabilities::STANDARD }
 }
 
 /// What a key does in Sonari, wherever the keyboard is.
@@ -1069,7 +1068,6 @@ struct SonariApp {
     /// This window is the settings', and what it has for that.
     prefs_window: Option<prefs_window::PrefsWindow>,
     prefs_scroll: f32,
-    prefs_side_scroll: f32,
     /// Where the settings are, and what is being done in their lists.
     prefs_nav: prefs_work::PrefsNav,
     /// The setting being written, and its field.
@@ -1394,9 +1392,8 @@ impl SonariApp {
         match self.tabs.get(id).and_then(|t| own_page(&t.url)) {
             Some(OwnPage::NewTab) if self.private => Surface::Private,
             Some(OwnPage::NewTab) => Surface::Start,
-            // A tab kept from when the settings had one: a Start Page as soon as it is shown.
             Some(OwnPage::Settings(_)) if self.private => Surface::Private,
-            Some(OwnPage::Settings(_)) => Surface::Start,
+            Some(OwnPage::Settings(_)) => Surface::Settings,
             Some(OwnPage::Downloads) => Surface::Downloads,
             Some(OwnPage::History) => Surface::History,
             Some(OwnPage::Favorites(_)) => Surface::Favorites,
@@ -1529,15 +1526,25 @@ impl SonariApp {
             sidebar: settings.sidebar && !app,
             full_screen: self.full_screen.is_some() || self.whole.hides_bar() || self.is_bare(),
             close_right: settings.close_at_end,
-            downloads: !self.library.downloads.is_empty(),
+            downloads: self.has_downloads_button(),
             extensions: self.ext_buttons.count(),
             home: settings.show_home_button,
             favorites_button: settings.favorites_button,
             privacy_button: settings.privacy_button,
+            items: settings.toolbar.order().into_iter().filter(|&item| item == Item::Downloads || settings.shows(item)).collect(),
+            looks: settings.toolbar.looks,
             buttons: settings.window_buttons,
             slide,
             drops: if settings.tab_layout == TabLayout::Drops { &self.drop_list } else { &[] },
         }
+    }
+
+    /// Whether the Downloads button shows: there are files, or while one comes when it is hidden
+    /// from the toolbar of the tabs on top.
+    fn has_downloads_button(&self) -> bool {
+        let files = &self.library.downloads;
+        let hidden = self.settings().tab_layout == TabLayout::Top && !self.is_app() && !self.settings().shows(Item::Downloads);
+        !files.is_empty() && (!hidden || self.downloads_open || files.any_active())
     }
 
     /// Whether the sidebar has the tabs in Vertical: it is open, and so are the lines of the set in
@@ -2099,6 +2106,7 @@ impl SonariApp {
             .collect();
         self.sync_pages();
         self.prefs.settings_spot = self.shared.settings_spot.get();
+        self.prefs.settings_size = self.shared.settings_size.get();
         if let Some(json) = self.prefs.to_json_pretty() {
             write_atomically(&self.prefs_path, &json);
         }
@@ -2371,6 +2379,7 @@ impl SonariApp {
         self.close_favorites_menu();
         self.close_privacy();
         self.drop_nothing();
+        self.settings_left(window);
         self.sync_pane_from_url();
         if self.surface() == Surface::Downloads {
             self.look_for_downloads();
@@ -3977,6 +3986,7 @@ impl SonariApp {
             }
             Action::Media(id, spot, act) => self.web.media_act(id, &spot, act),
             Action::App(act) => self.app_act(window, act),
+            Action::Bar(act) => self.bar_act(window, act),
             Action::CopyLink(id) => self.copy_link(id),
             Action::CloseTab(id) => self.close_tab(window, id),
             Action::CloseOthers(id) => {
@@ -4602,7 +4612,6 @@ impl SonariApp {
             || self.web.tells_later()
             || self.bar.moving()
             || self.ext_buttons.moving()
-            || self.prefs_turning()
             || self.prefs_nav.moving()
             || self.fade.moving()
             || self.corner.moving()
@@ -5183,7 +5192,6 @@ impl SonariApp {
         let translate_mark = self.translate_mark();
         let adder_shown = self.adder_shown();
         let reading = self.reader_back();
-        let prefs_was = self.prefs_was();
         let credit_size = (Typography::CAPTION * s).round();
         let credit_w = credit.as_deref().map_or(0.0, |credit| {
             self.scene.text.measure_width(credit, FontFace::Regular, credit_size) + 8.0 * s
@@ -5372,8 +5380,6 @@ impl SonariApp {
                         page,
                         &prefs_form::PrefsView {
                             pane: self.prefs_nav.place.pane(),
-                            was: prefs_was.0,
-                            blank: prefs_was.1,
                             active: self.active,
                             icons: &self.ext_icons,
                             app_icon: self.shared.updates.program().and_then(|exe| self.file_icons.get(&exe.to_string_lossy())),
@@ -5396,8 +5402,10 @@ impl SonariApp {
                         &palette,
                         s,
                     );
-                    let lights = Lights { state: self.chrome_state, anim: self.chrome_anim.snapshot() };
-                    self.scene.draw_lights(&mut canvas, &self.layout.lights, &lights, &palette);
+                    if self.prefs_window.is_some() {
+                        let lights = Lights { state: self.chrome_state, anim: self.chrome_anim.snapshot() };
+                        self.scene.draw_lights(&mut canvas, &self.layout.lights, &lights, &palette);
+                    }
                 }
                 _ => {}
             }
@@ -5632,6 +5640,11 @@ impl SonariApp {
             self.relayout();
             self.mark_chrome();
         }
+        // What hangs from the Downloads button came or went, and with it a hidden button.
+        if self.layout.has_chrome() && self.layout.downloads.is_some() != self.has_downloads_button() {
+            self.relayout();
+            self.mark_chrome();
+        }
         // The overview came or went, or what fills the display: a page of two has the window, or its half.
         if self.layout.cut.is_some() != self.pair_shown().is_some() {
             self.relayout();
@@ -5832,7 +5845,7 @@ fn open_window(
         .map(|monitor| monitor.metrics.work_area)
         .collect();
     let place = place.or_else(|| Some(opening_rect(Some(again.as_ref()?.window.rect?), &work_areas, pointer_monitor_metrics(), MIN_SIZE)));
-    let least = if settings.is_some() { PREFS_MIN } else if site.is_some() { APP_MIN } else { MIN_SIZE };
+    let least = if settings.is_some() { prefs_window::PREFS_MIN } else if site.is_some() { APP_MIN } else { MIN_SIZE };
     let place = place.or_else(|| Some(opening_rect(Some(site.as_ref()?.0.place?), &work_areas, pointer_monitor_metrics(), APP_MIN)));
     let rect = place.unwrap_or_else(|| {
         let rect = opening_rect(prefs.window_rect.filter(|_| site.is_none()), &work_areas, pointer_monitor_metrics(), MIN_SIZE);
@@ -5870,7 +5883,9 @@ fn open_window(
     // The tab that was in front, of a window that opens again.
     let had_front = again.is_some();
     let mut again = *again.unwrap_or_default();
-    prefs_window::without_settings(&mut again.window, pinned.len());
+    if !prefs.settings.settings_in_tab {
+        prefs_window::without_settings(&mut again.window, pinned.len());
+    }
     let front = had_front.then_some(again.window.front);
     prefs.session_group = again.window.group;
     let number = shared.next_tabs();
@@ -5950,6 +5965,8 @@ fn open_window(
             home: false,
             favorites_button: false,
             privacy_button: false,
+            items: Vec::new(),
+            looks: Default::default(),
             buttons: Default::default(),
             drops: &[],
         }, start_buttons::Beside::Arrow),
@@ -5989,10 +6006,9 @@ fn open_window(
         copied_widgets: Vec::new(),
         picking: None,
         writing: None,
-        prefs_window: settings.as_ref().map(prefs_window::PrefsWindow::new),
+        prefs_window: settings.is_some().then(prefs_window::PrefsWindow::default),
         web_app: site.as_ref().map(|(app, asked)| web_apps::Here::new(&window, app.clone(), asked, popup.is_some())),
         prefs_scroll: 0.0,
-        prefs_side_scroll: 0.0,
         prefs_nav: prefs_work::PrefsNav::default(),
         pref_field: None,
         drag: None,
@@ -6274,9 +6290,9 @@ impl SonariApp {
             self.library.downloads.prune(kept, now_secs(), true);
             self.library_dirty = true;
         }
+        // The keys that call the apps work again, also when some were being chosen.
+        self.stop_calls();
         if self.is_settings() {
-            // The keys that call the apps work again, also when some were being chosen.
-            self.stop_calls();
             self.persist(window);
             self.shared.settings_place.replace(self.prefs_nav.place.clone());
             self.web.close_all();
@@ -6320,7 +6336,7 @@ fn rebuild_window(shared: &Rc<together::Shared>, window: MakoAppWindow, app: &mu
     let rect = window.placed_rect().unwrap_or_else(|| window.window_rect());
     app.take_off();
     drop(window);
-    let least = if app.is_settings() { PREFS_MIN } else if app.is_app() { APP_MIN } else { MIN_SIZE };
+    let least = if app.is_settings() { prefs_window::PREFS_MIN } else if app.is_app() { APP_MIN } else { MIN_SIZE };
     let mut window = MakoAppWindow::create(&window_config(rect, app.host_dark, false, window_title(app.lang, app.private), app.is_settings(), least))?;
     app.put_on(&window);
     if !app.is_settings() {

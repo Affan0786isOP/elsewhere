@@ -740,7 +740,7 @@ impl SonariApp {
     /// The controls at the toolbar's start that can have the keyboard, in their order.
     fn start_controls(&self) -> Vec<Hit> {
         let start = &self.layout.start;
-        let mut all = vec![(Hit::Sidebar, (!self.overview).then_some(start.icon)), (Hit::TabGroups, start.arrow.filter(|_| start.open <= 0.0)), (Hit::AddGroup, start.add)];
+        let mut all = vec![(Hit::Sidebar, (!self.overview && start.icon.width > 0.0).then_some(start.icon)), (Hit::TabGroups, start.arrow.filter(|_| start.open <= 0.0)), (Hit::AddGroup, start.add)];
         all.retain(|c| c.1.is_some());
         all.sort_by(|a, b| a.1.map_or(0.0, |r| r.right()).total_cmp(&b.1.map_or(0.0, |r| r.right())));
         all.into_iter().map(|c| c.0).collect()
@@ -1097,6 +1097,8 @@ mod tests {
                         home: false,
                         favorites_button: false,
                         privacy_button: false,
+                        items: shell_core::sonari::toolbar::Item::ALL.into(),
+                        looks: Default::default(),
                         buttons: Default::default(),
                         drops: &[],
                     };

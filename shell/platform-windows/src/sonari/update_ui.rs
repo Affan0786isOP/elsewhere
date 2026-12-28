@@ -23,7 +23,7 @@ impl SonariApp {
         self.update_seen = round;
         let asked = self.about.needs_token();
         let before = std::mem::replace(&mut self.about.update, look.stage);
-        if self.is_settings() && asked != self.about.needs_token() {
+        if self.shows_settings() && asked != self.about.needs_token() {
             // The rows of the token come or go.
             self.relayout();
             self.damage.mark(Damage::Full);

@@ -21,10 +21,10 @@ Each file starts with `//!` lines that say what it is for; `head -5 *.rs` is a g
 | --- | --- |
 | Program and windows | `together.rs` (all windows of one program, what one asks of the others: `Order`), `mod.rs` (`SonariApp`, the state of one window, its frame loop and commands), `desk.rs` (a second start hands its address to the first) |
 | Pages | `web.rs` and `web_*.rs` (WebView2), `*.js` (what is put into pages), `page_rules.rs` |
-| Toolbar and tabs | `scene.rs` (drawing), `layout.rs`, `input.rs`, `tab_*.rs` (`tab_top.rs` is the usual look: tabs on top and a glass toolbar with Chrome's controls; the others are choices in Settings), `colours.rs` (Comet's colours), `drops_view.rs`, `group_*.rs`, `halves.rs` (two pages side by side) |
+| Toolbar and tabs | `scene.rs` (drawing), `layout.rs`, `input.rs`, `tab_*.rs` (`tab_top.rs` is the usual look: tabs on top and a glass toolbar with Chrome's controls, each of which can be hidden, `Pieces` saying which show and fit; the others are choices in Settings), `colours.rs` (Comet's colours), `drops_view.rs`, `group_*.rs`, `halves.rs` (two pages side by side) |
 | Start Page | `pages.rs`, `corner.rs` (Settings and Customize, which come when the pointer touches the corner), `start_*.rs`, `sky/` (the four pictures), `widgets/` |
+| Settings | `prefs.rs` (the sections and what each has), `prefs_lists.rs` (the pages and lists inside them), `prefs_place.rs` (where everything goes), `prefs_form.rs` (how it looks), `prefs_list.rs` (a list), `prefs_press.rs` (what a click does), `prefs_work.rs` (going from page to page, the keyboard), `prefs_window.rs` (their window, or their tab when `settings_in_tab`), `prefs_toolbar.rs` (the group "Toolbar"; `toolbar_menu.rs` is the same by a right click on the toolbar), `pane_marks.rs` (the sections' icons) |
 | Full screen | `whole_window.rs`: F11, the page alone on the display, the toolbar when the pointer touches the top. A page that fills the display by itself (a film) is `full_screen` in `mod.rs` |
-| Settings | `prefs.rs` (what each section has), `prefs_form.rs` (how it looks), `prefs_press.rs` (what a click does), `prefs_window.rs` |
 | Sync with other browsers | `sync_work.rs`, `companion/` (the extension) → [SYNC.md](SYNC.md) |
 | Import | `import.rs` (the other browsers' files), `import_icons.rs`, `welcome*.rs` |
 | Passwords and forms | `autofill.rs`, `autofill.js`; the choosing and matching in `shell-core/src/sonari/autofill.rs` |
@@ -36,7 +36,7 @@ Each file starts with `//!` lines that say what it is for; `head -5 *.rs` is a g
 
 ## The logic: `shell/shell-core/src/sonari`
 
-`settings.rs` (every setting, and the sky that follows the time), `library.rs`/`favorites.rs`/`history.rs`, `site_names.rs` (what a site is called), `open_tabs.rs`, `groups.rs`, `omnibox.rs` + `suggest.rs` (the address field), `start/` (the widgets), `sync.rs` + `sync_door.rs`, `update.rs`, `autofill.rs`, `profiles.rs`.
+`settings.rs` (every setting, and the sky that follows the time), `library.rs`/`favorites.rs`/`history.rs`, `site_names.rs` (what a site is called), `open_tabs.rs`, `groups.rs`, `omnibox.rs` + `suggest.rs` (the address field), `start/` (the widgets), `sync.rs` + `sync_door.rs`, `update.rs`, `autofill.rs`, `profiles.rs`, `toolbar.rs` (the toolbar's buttons: which show, their order; its looks).
 
 ## What it keeps on the PC
 

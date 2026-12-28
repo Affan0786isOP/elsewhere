@@ -309,7 +309,7 @@ impl SonariApp {
 
     /// App `app` is as this says from now on.
     pub(super) fn app_changed(&mut self, window: &mut MakoAppWindow, app: &WebApp) {
-        if self.is_settings() {
+        if self.shows_settings() {
             self.apps_in_prefs_changed();
             self.paint(window);
             return;
@@ -344,7 +344,7 @@ impl SonariApp {
 
     /// App `app` is no more: its windows close.
     pub(super) fn app_is_gone(&mut self, window: &mut MakoAppWindow, app: &WebApp) {
-        if self.is_settings() {
+        if self.shows_settings() {
             self.apps_in_prefs_changed();
             self.paint(window);
         } else if self.web_app.as_ref().is_some_and(|here| here.app.id == app.id) {

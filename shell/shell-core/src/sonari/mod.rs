@@ -31,6 +31,7 @@ pub mod start;
 pub mod suggest;
 pub mod sync;
 pub mod sync_door;
+pub mod toolbar;
 pub mod trackers;
 pub mod translate;
 pub mod update;
@@ -742,6 +743,8 @@ pub struct SonariPreferences {
     pub other_pins: std::collections::BTreeMap<String, Vec<String>>,
     /// Where the top left corner of the Settings window last was, in physical pixels.
     pub settings_spot: Option<(i32, i32)>,
+    /// And how big it was, in DIPs.
+    pub settings_size: Option<(i32, i32)>,
 }
 
 impl SonariPreferences {

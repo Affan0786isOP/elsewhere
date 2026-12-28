@@ -1,7 +1,6 @@
 //! What each list and each page inside a section of Sonari's settings has: the websites, one of
 //! them, those with a choice of their own of one kind, what AutoFill keeps, the search engines and
-//! the extensions. How a list looks and answers is in `prefs_list.rs`, and the panel of the websites
-//! in `prefs_sites.rs`.
+//! the extensions. How a list looks and answers is in `prefs_list.rs`.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -67,80 +66,29 @@ pub(super) struct Facts<'a> {
     pub whose: String,
 }
 
-/// How a place is laid out.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum Style {
-    /// Cards one under another, with a heading: what is a list, or has more than a form can hold.
-    #[default]
-    Cards,
-    /// Safari's: the names on the left of an axis and what they set on its right, all of it seen.
-    Form,
-    /// Three marks, a few words in the middle and a button.
-    Intro,
-    /// One card that says what there is elsewhere, and the button that goes there.
-    Notice,
-    /// A few large words on a panel, the button for what they tell and the other ways to it.
-    Explore,
-    /// A list in a box of its own on a panel, with what can be done under it.
-    Boxed,
-}
-
-/// What stands before a name beside the page.
+/// What stands before the name of a row, and before a page's title.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) enum SideMark {
+pub(super) enum RowMark {
     Topic(Topic),
     Sites,
-    Add,
+    /// A site's own icon, by the key it is kept under.
+    Site(String),
+    /// An extension's or an app's, by its id, faded when it is off.
     Extension(String, bool),
     /// Its symbol, its colour and whether it is the first one, which has none until it is given one.
     Profile(Symbol, Tint, bool),
-}
-
-/// One of the pages listed beside the one shown.
-#[derive(Clone, Debug, PartialEq)]
-pub(super) struct SideItem {
-    pub place: Place,
-    pub mark: SideMark,
-    pub label: String,
-    /// What is said over it, when it is the first of its kind.
-    pub head: String,
-    /// The box before it, which turns it on.
-    pub check: Option<bool>,
-}
-
-/// The pages of a section that has several, beside the one shown.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(super) struct Side {
-    pub items: Vec<SideItem>,
-    pub chosen: Option<usize>,
-    /// The buttons under them that add one and take the chosen one away; the second waits for one
-    /// that can go.
-    pub adds: bool,
-    pub removes: bool,
 }
 
 /// A place of the settings as shown.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Page {
     pub title: String,
-    pub mark: Option<Mark>,
-    pub style: Style,
-    pub side: Option<Side>,
+    pub mark: Option<RowMark>,
     /// What it is about, under its title.
     pub about: String,
     pub groups: Vec<Group>,
     /// Always the last thing on it.
     pub list: Option<List>,
-    /// What the question mark in the corner tells; nothing where there is none.
-    pub help: String,
-    /// The buttons of a form that open pages are one under another, and small.
-    pub columns: bool,
-    /// The pop-ups of a form are all as wide as one another.
-    pub even: bool,
-    /// How much lower than the others' its first row is, in DIPs: as Safari has it in each.
-    pub top: f32,
-    /// What is said over the pages listed and the one shown.
-    pub over: String,
     /// The halves it is in, each a place of its own, and the one shown.
     pub halves: Vec<(String, Place)>,
     pub half: usize,
@@ -312,7 +260,7 @@ fn with_own(set: &SonariSettings, topic: Topic) -> usize {
 /// The row of a kind of setting, which opens the sites with a choice of their own of it.
 pub(super) fn of_topic(row: Row, topic: Topic, set: &SonariSettings, t: &SonariStrings) -> Row {
     let count = with_own(set, topic);
-    leads(row, Place::Topic(topic), if count == 0 { String::new() } else { sites_named(t, count) })
+    leads(row, Place::Topic(topic), if count == 0 { String::new() } else { sites_named(t, count) }).marked(RowMark::Topic(topic))
 }
 
 fn site_names(t: &SonariStrings) -> Names {
@@ -359,7 +307,6 @@ fn every_site(facts: &Facts<'_>) -> List {
     }
     List {
         parts: [t.list_open_now, t.configured_websites].map(str::to_string).into(),
-        boxed: true,
         orders: vec![Order::Name, Order::Own, Order::Uses, Order::Recent],
         shows,
         add: Some(t.list_add_site),
@@ -404,28 +351,11 @@ fn sites_with(topic: Topic, facts: &Facts<'_>) -> List {
     let names = Names { empty, empty_detail, ..site_names(t) };
     List {
         parts: [t.list_open_now, t.configured_websites].map(str::to_string).into(),
-        boxed: true,
         orders: vec![Order::Name, Order::Uses, Order::Recent],
         // These come of what is done in the pages.
         add: (!matches!(topic, Topic::Apps | Topic::Hidden)).then_some(t.list_add_site),
         ..List::new(names, entries)
     }
-}
-
-/// The kinds of settings of the websites beside each of their pages: Safari's first, in its order,
-/// then those only Sonari has.
-fn websites_side(place: &Place, t: &SonariStrings, several: bool) -> Side {
-    // With one profile there is none to choose.
-    let there: Vec<Topic> = Topic::ALL.into_iter().filter(|topic| several || *topic != Topic::Profile).collect();
-    let own = there.iter().position(|topic| *topic == Topic::Apps).unwrap_or(there.len());
-    let topic = |topic: &Topic| SideItem { place: Place::Topic(*topic), mark: SideMark::Topic(*topic), label: topic_label(t, *topic).to_string(), head: String::new(), check: None };
-    let mut items: Vec<SideItem> = there.iter().map(topic).collect();
-    items.insert(own, SideItem { place: Place::Sites, mark: SideMark::Sites, label: t.sites_all.to_string(), head: t.sites_more.to_string(), check: None });
-    if let Some(first) = items.first_mut() {
-        first.head = t.pane_general.to_string();
-    }
-    let on = if matches!(place, Place::Site(_)) { &Place::Sites } else { place };
-    Side { chosen: items.iter().position(|item| item.place == *on), items, ..Side::default() }
 }
 
 /// What is said over the sites with a choice of their own of `topic`.
@@ -450,32 +380,13 @@ fn topic_words(t: &SonariStrings, topic: Topic) -> String {
 fn topic_page(topic: Topic, facts: &Facts<'_>) -> Page {
     let (t, set) = (facts.t, facts.set);
     let first = group("", prefs::default_row(topic, set, t).into_iter().collect());
-    let help = match topic {
-        Topic::Darken => format!("{}\n\n{}", t.topic_darken_note, t.help_websites),
-        Topic::Profile => t.topic_profile_note.to_string(),
-        _ => String::new(),
+    let note = match topic {
+        Topic::Darken => t.topic_darken_note,
+        Topic::Profile => t.topic_profile_note,
+        _ => "",
     };
-    Page { title: topic_label(t, topic).to_string(), style: Style::Boxed, about: topic_words(t, topic), groups: vec![first], list: Some(sites_with(topic, facts)), help, ..Page::default() }
-}
-
-/// What the question mark of a section tells.
-fn help_of(t: &SonariStrings, pane: Pane) -> String {
-    let said = match pane {
-        Pane::General => t.help_general,
-        Pane::Appearance => t.help_appearance,
-        Pane::Tabs => t.help_tabs,
-        Pane::AutoFill => return format!("{}\n\n{}", t.help_autofill, t.forms_note),
-        Pane::Search => t.help_search,
-        Pane::Security => t.help_security,
-        Pane::Privacy => t.help_privacy,
-        Pane::Websites => t.help_websites,
-        Pane::Extensions => t.help_extensions,
-        Pane::Apps => t.help_apps,
-        Pane::Advanced => t.help_advanced,
-        // These say on the page itself what they are.
-        Pane::Passwords | Pane::Profiles | Pane::About => "",
-    };
-    said.to_string()
+    let first = Group { note: note.to_string(), ..first };
+    Page { title: topic_label(t, topic).to_string(), mark: Some(RowMark::Topic(topic)), about: topic_words(t, topic), groups: vec![first], list: Some(sites_with(topic, facts)), ..Page::default() }
 }
 
 /// Every setting one site can have, to change there.
@@ -535,7 +446,7 @@ fn site_page(site: &str, facts: &Facts<'_>) -> Page {
         last.push(button(Key::SiteRestore, t.site_restore, t.site_restore_now));
     }
     groups.push(group("", last));
-    Page { title: site.to_string(), mark: Some(Mark::Site(site.to_string())), groups, ..Page::default() }
+    Page { title: site.to_string(), mark: Some(RowMark::Site(site.to_string())), groups, ..Page::default() }
 }
 
 pub(super) fn login_id(login: &Login) -> String {
@@ -579,7 +490,8 @@ fn kept_page(kept: Kept, facts: &Facts<'_>) -> Page {
     let mut first = group("", Vec::new());
     let (names, entries, orders) = match kept {
         Kept::Passwords => {
-            first = prefs::groups(Pane::Passwords, facts.set, t, facts.about).into_iter().next().unwrap_or_default();
+            first.rows = prefs::passwords(facts.set, t, facts.about).into();
+            first.note = t.forms_note.to_string();
             let entry = |login: &Login| Entry {
                 detail: if login.username.is_empty() { t.password_no_user.to_string() } else { login.username.clone() },
                 goes: true,
@@ -675,28 +587,6 @@ pub(super) fn profile_name<'a>(profile: &'a Profile, t: &'a SonariStrings) -> &'
     if profile.name.is_empty() { t.profile_first } else { &profile.name }
 }
 
-/// The profiles beside the page of `id`: of its `extensions`, those of each.
-fn profiles_side(id: &str, extensions: bool, facts: &Facts<'_>) -> Side {
-    let all = &facts.set.profiles;
-    let item = |profile: &Profile| {
-        let (id, first) = (profile.id.clone(), profile.id == profiles::FIRST);
-        let name = profile_name(profile, facts.t);
-        SideItem {
-            place: if extensions { Place::ProfileExtensions(id) } else { Place::Profile(id) },
-            mark: SideMark::Profile(profile.symbol, profile.tint, first),
-            label: if first { fill(facts.t.profile_default, &[&name]) } else { name.to_string() },
-            head: String::new(),
-            check: None,
-        }
-    };
-    Side {
-        items: all.all().map(item).collect(),
-        chosen: all.all().position(|profile| profile.id == id),
-        adds: all.others.len() < profiles::MOST,
-        removes: id != profiles::FIRST,
-    }
-}
-
 /// Which Favorites `profile` shows, in the order they are chosen from: its own and the first one's
 /// (of the first, only these), then the first one's `folders`. And which it has now.
 fn favorites_of(profile: &Profile, first: &str, folders: &[(u64, String)], t: &SonariStrings) -> (Vec<String>, usize) {
@@ -733,13 +623,10 @@ fn profile_page(id: &str, extensions: bool, facts: &Facts<'_>) -> Page {
     let first = profile_name(&set.profiles.first, t);
     let mut page = Page {
         title: profile_name(profile, t).to_string(),
-        style: if extensions { Style::Cards } else { Style::Form },
-        over: t.profile_note.to_string(),
+        mark: Some(RowMark::Profile(profile.symbol, profile.tint, id == profiles::FIRST)),
+        about: t.profile_note.to_string(),
         halves: vec![(t.pane_general.to_string(), Place::Profile(id.to_string())), (t.pane_extensions.to_string(), Place::ProfileExtensions(id.to_string()))],
         half: usize::from(extensions),
-        help: fill(t.help_profiles, &[&first, &t.topic_profile, &t.pane_websites]),
-        even: true,
-        top: 9.0,
         ..Page::default()
     };
     if extensions {
@@ -764,10 +651,15 @@ fn profile_page(id: &str, extensions: bool, facts: &Facts<'_>) -> Page {
         ),
         group("", vec![opens(Key::ProfileWindows, t.new_windows_open_with, profile.new_windows), opens(Key::ProfileTabs, t.new_tabs_open_with, profile.new_tabs)]),
     ];
+    // The first one stays.
+    if id != profiles::FIRST {
+        page.groups.push(group("", vec![button(Key::ProfileRemove, t.profile_delete, t.menu_remove)]));
+    }
     page
 }
 
-/// The extensions of the profile whose page is shown, each with the box that turns it on.
+/// The extensions there are, of the profile whose page is shown or this window's, each with the
+/// switch that turns it on.
 fn own_extensions(facts: &Facts<'_>) -> List {
     let t = facts.t;
     let entry = |ext: &prefs::ExtensionRow| Entry {
@@ -783,22 +675,6 @@ fn own_extensions(facts: &Facts<'_>) -> List {
 
 fn extension_names(t: &SonariStrings) -> Names {
     Names { one: t.list_extensions_one, many: t.list_extensions, search: t.list_search_extensions, empty: t.ext_none, empty_detail: "", glyph: cup::SQUARE_GRID_2X2 }
-}
-
-/// The way to more extensions and those there are, beside each of their pages.
-fn extensions_side(place: &Place, facts: &Facts<'_>) -> Side {
-    let t = facts.t;
-    let add = SideItem { place: Place::Pane(Pane::Extensions), mark: SideMark::Add, label: t.ext_add_side.to_string(), head: String::new(), check: None };
-    let own = facts.about.extensions.iter().enumerate().map(|(n, ext)| SideItem {
-        place: Place::Extension(ext.id.clone()),
-        mark: SideMark::Extension(ext.id.clone(), ext.enabled),
-        label: ext.title.clone(),
-        head: if n == 0 { t.ext_installed.to_string() } else { String::new() },
-        check: Some(ext.enabled),
-    });
-    let items: Vec<SideItem> = std::iter::once(add).chain(own).collect();
-    let chosen = if *place == Place::Offers { Some(0) } else { items.iter().position(|item| item.place == *place) };
-    Side { items, chosen, ..Side::default() }
 }
 
 fn offers(facts: &Facts<'_>) -> Page {
@@ -843,57 +719,23 @@ fn extension_page(id: &str, facts: &Facts<'_>) -> Page {
     let about = ext.description.clone();
     let can = group(t.ext_can, ext.can.iter().map(|line| info(line, "")).collect());
     let last = group("", vec![button(Key::ExtRemove(n), t.ext_remove_row, t.ext_remove)]);
-    Page { title: ext.title.clone(), mark: Some(Mark::Extension(ext.id.clone(), ext.enabled)), about, groups: vec![first, can, last], ..Page::default() }
+    Page { title: ext.title.clone(), mark: Some(RowMark::Extension(ext.id.clone(), ext.enabled)), about, groups: vec![first, can, last], ..Page::default() }
 }
 
 /// A section.
 fn section(pane: Pane, facts: &Facts<'_>) -> Page {
-    let (t, set) = (facts.t, facts.set);
-    let style = match pane {
-        Pane::About | Pane::Websites => Style::Cards,
-        Pane::Extensions => Style::Explore,
-        Pane::Passwords | Pane::Apps => Style::Notice,
-        Pane::Profiles => Style::Intro,
-        _ => Style::Form,
-    };
-    let mut page = Page {
-        title: pane.label(t).to_string(),
-        style,
-        groups: prefs::groups(pane, set, t, facts.about),
-        columns: pane == Pane::AutoFill,
-        even: matches!(pane, Pane::General | Pane::Appearance),
-        top: match pane {
-            Pane::Tabs => 6.0,
-            Pane::AutoFill => -4.0,
-            _ => 0.0,
-        },
-        ..Page::default()
-    };
+    let t = facts.t;
+    let mut page = Page { title: pane.label(t).to_string(), groups: prefs::groups(pane, facts.set, t, facts.about), ..Page::default() };
     match pane {
         Pane::Extensions => {
-            page.title = t.ext_add_side.to_string();
-            page.about = t.ext_intro.to_string();
-            let waiting = facts.about.elsewhere.iter().filter(|offer| !offer.added).count();
-            if let Some(add) = page.groups.first_mut() {
-                add.title.clear();
-                // Each is a button that says what it is.
-                for row in &mut add.rows {
-                    let name = std::mem::take(&mut row.label);
-                    row.control = Control::Button(if row.key == Key::ExtStore { t.ext_explore.to_string() } else { fill(t.opens_label, &[&name]) });
-                }
-                if !facts.about.elsewhere.is_empty() {
-                    let name = if waiting == 0 { t.ext_from_browsers.to_string() } else { fill(t.count_label, &[&t.ext_from_browsers, &waiting]) };
-                    add.rows.push(leads(info("", ""), Place::Offers, fill(t.opens_label, &[&name])));
-                }
-            }
+            // What the list is, over it.
+            page.groups.push(group(t.ext_installed, Vec::new()));
+            // It is the end of the section: a few need no search.
+            page.list = Some(List { whole: false, ..own_extensions(facts) });
         }
-        Pane::Passwords => {
-            page.title = t.passwords_card_title.to_string();
-            page.about = t.passwords_card.to_string();
-            page.groups = vec![group("", vec![button(Key::PasswordsOpen, "", t.passwords_open)])];
-        }
-        Pane::Profiles => page.about = t.profiles_intro.to_string(),
-        Pane::Apps => (page.title, page.about) = (t.apps_none.to_string(), t.apps_none_text.to_string()),
+        Pane::Profiles if !facts.set.profiles.several() => page.about = t.profiles_intro.to_string(),
+        Pane::Profiles => page.about = t.profile_note.to_string(),
+        Pane::Apps if facts.about.apps.is_empty() => page.about = t.apps_none_text.to_string(),
         _ => {}
     }
     page
@@ -905,7 +747,7 @@ pub(super) fn page(place: &Place, facts: &Facts<'_>) -> Page {
         Place::Pane(pane) => section(*pane, facts),
         Place::Sites => {
             let t = facts.t;
-            Page { title: t.sites_all.to_string(), style: Style::Boxed, about: fill(t.form_label, &[&t.configured_websites]), list: Some(every_site(facts)), ..Page::default() }
+            Page { title: t.sites_all.to_string(), mark: Some(RowMark::Sites), about: t.sites_none_detail.to_string(), list: Some(every_site(facts)), ..Page::default() }
         }
         Place::Topic(topic) => topic_page(*topic, facts),
         Place::Site(site) => site_page(site, facts),
@@ -927,19 +769,7 @@ pub(super) fn page(place: &Place, facts: &Facts<'_>) -> Page {
         (true, true) => facts.whose.clone(),
         (true, false) => format!("{} {}", facts.whose, page.about),
     };
-    let side = match place {
-        Place::Profile(id) | Place::ProfileExtensions(id) if !page.halves.is_empty() => Some(profiles_side(id, page.half == 1, facts)),
-        _ => match place.pane() {
-            Pane::Websites => Some(websites_side(place, facts.t, facts.set.profiles.several())),
-            Pane::Extensions => Some(extensions_side(place, facts)),
-            Pane::Apps => super::app_prefs::side(place, facts),
-            _ => None,
-        },
-    };
-    // What is inside a section says on the page itself what it is of.
-    let told = !page.help.is_empty() || !matches!(place, Place::Pane(_) | Place::Sites | Place::Topic(_) | Place::Site(_) | Place::Extension(_) | Place::Offers | Place::App(_));
-    let help = if told { page.help.clone() } else { help_of(facts.t, place.pane()) };
-    Page { side, about, help, ..page }
+    Page { about, ..page }
 }
 
 /// What the search of the settings finds of `query`: the rows of every section, and what is inside
@@ -947,12 +777,6 @@ pub(super) fn page(place: &Place, facts: &Facts<'_>) -> Page {
 pub(super) fn found(query: &str, facts: &Facts<'_>) -> Page {
     let t = facts.t;
     let mut page = Page { title: t.settings_search.to_string(), groups: prefs::search(query, facts.set, t, facts.about), ..Page::default() };
-    // What a form's button says is not for the end of a row.
-    for (_, said) in page.groups.iter_mut().flat_map(|g| &mut g.rows).filter_map(|row| row.page.as_mut()) {
-        if said.ends_with('…') {
-            said.clear();
-        }
-    }
     let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
     if words.is_empty() {
         return page;
@@ -965,7 +789,14 @@ pub(super) fn found(query: &str, facts: &Facts<'_>) -> Page {
             })
             .collect();
         let count = hits.len();
-        let mut rows: Vec<Row> = hits.into_iter().take(MOST_FOUND).map(|(place, label, said)| leads(info(&label, ""), place, said)).collect();
+        let mut rows: Vec<Row> = hits.into_iter().take(MOST_FOUND).map(|(place, label, said)| {
+            let mark = match &place {
+                Place::Site(site) => Some(RowMark::Site(site.clone())),
+                Place::Extension(id) | Place::App(id) => Some(RowMark::Extension(id.clone(), true)),
+                _ => None,
+            };
+            Row { mark, ..leads(info(&label, ""), place, said) }
+        }).collect();
         if let Some(all) = all.filter(|_| count > MOST_FOUND) {
             rows.push(leads(info(&fill(t.list_show_all, &[&count]), ""), all, String::new()));
         }
@@ -1120,7 +951,6 @@ pub(super) mod tests {
         let page = page(&Place::Topic(camera), &sample.facts(t()));
         let list = page.list.unwrap();
         assert!(list.find("zoomed.example").is_none(), "only those with a choice of it");
-        assert!(list.boxed && page.style == Style::Boxed);
         for site in ["a.example", "b.example"] {
             assert_eq!(list.parts[line(&list, site).part], t().configured_websites);
         }
@@ -1134,17 +964,18 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn every_page_of_the_websites_is_beside_the_others() {
+    fn every_kind_of_setting_of_the_websites_is_a_row_that_opens_it() {
         let mut sample = Sample::with_sites(3);
-        let without = page(&Place::Sites, &sample.facts(t())).side.unwrap();
-        assert!(without.items.len() == Topic::ALL.len() && !without.items.iter().any(|item| item.place == Place::Topic(Topic::Profile)), "with one profile there is none to choose");
+        let rows = |sample: &Sample| -> Vec<Row> { page(&Place::Pane(Pane::Websites), &sample.facts(t())).groups.into_iter().flat_map(|g| g.rows).collect() };
+        let opened = |rows: &[Row], topic: Topic| rows.iter().filter(|row| row.page.as_ref().is_some_and(|(place, _)| *place == Place::Topic(topic))).count();
+        assert_eq!(opened(&rows(&sample), Topic::Profile), 0, "with one profile there is none to choose");
         sample.set.profiles.add("Escola", Symbol::Study, Tint::Green, false).unwrap();
-        for place in Topic::ALL.map(Place::Topic).into_iter().chain([Place::Sites, Place::Site("mapa.example".into())]) {
-            let side = page(&place, &sample.facts(t())).side.unwrap();
-            assert_eq!(side.items.len(), Topic::ALL.len() + 1);
-            assert_eq!(side.items.iter().filter(|item| !item.head.is_empty()).count(), 2);
-            let on = &side.items[side.chosen.unwrap()].place;
-            assert!(*on == place || (*on == Place::Sites && matches!(place, Place::Site(_))));
+        let mut all = rows(&sample);
+        assert_eq!(all[0].page, Some((Place::Sites, String::new())), "all of them first");
+        // Two are where the trackers are kept out.
+        all.extend(page(&Place::Pane(Pane::Privacy), &sample.facts(t())).groups.into_iter().flat_map(|g| g.rows));
+        for topic in Topic::ALL {
+            assert_eq!(opened(&all, topic), 1, "{topic:?}");
         }
     }
 
@@ -1161,44 +992,37 @@ pub(super) mod tests {
         }
     }
 
-    /// Where Safari has its question mark, and on the section it has not.
     #[test]
-    fn the_question_mark_is_on_the_sections_that_say_little_of_themselves() {
+    fn a_kind_of_setting_that_asks_for_a_word_more_has_it_under_its_row() {
         let sample = Sample::with_sites(3);
-        for pane in Pane::ALL {
-            let has = !page(&Place::of(pane), &sample.facts(t())).help.is_empty();
-            assert_eq!(has, !matches!(pane, Pane::Passwords | Pane::Profiles | Pane::About), "{pane:?}");
+        for (topic, note) in [(Topic::Darken, t().topic_darken_note), (Topic::Profile, t().topic_profile_note), (Topic::Zoom, "")] {
+            assert_eq!(page(&Place::Topic(topic), &sample.facts(t())).groups[0].note, note);
         }
-        assert!(page(&Place::Kept(Kept::Entries), &sample.facts(t())).help.is_empty());
-        assert!(page(&Place::Topic(Topic::Darken), &sample.facts(t())).help.contains(t().topic_darken_note));
     }
 
     #[test]
     fn a_profile_can_be_told_apart_and_only_the_first_stays() {
         let mut sample = Sample::default();
-        let start = page(&Place::Pane(Pane::Profiles), &sample.facts(t()));
-        assert!(start.style == Style::Intro && start.side.is_none() && start.row(Key::ProfileStart, t()).is_some());
+        let list = |sample: &Sample| page(&Place::Pane(Pane::Profiles), &sample.facts(t()));
+        assert!(list(&sample).row(Key::ProfileStart, t()).is_some() && list(&sample).row(Key::ProfileAdd, t()).is_none());
         let id = sample.set.profiles.add("Escola", Symbol::Study, Tint::Green, false).unwrap();
+        let shown = list(&sample);
+        assert!(shown.row(Key::ProfileStart, t()).is_none() && shown.row(Key::ProfileAdd, t()).is_some_and(|row| !row.off));
+        let rows = &shown.groups[0].rows;
+        assert_eq!(rows[0].label, fill(t().profile_default, &[&t().profile_first]));
+        assert_eq!((rows[1].label.as_str(), shown.leads(1)), ("Escola", Some(&Place::Profile(id.clone()))));
         let first = page(&Place::Profile(profiles::FIRST.into()), &sample.facts(t()));
-        assert_eq!(first.title, t().profile_first);
-        let side = first.side.unwrap();
-        assert!(!side.removes && side.adds);
-        assert_eq!(side.items[0].label, fill(t().profile_default, &[&t().profile_first]));
+        assert!(first.title == t().profile_first && first.row(Key::ProfileRemove, t()).is_none());
         let own = page(&Place::Profile(id.clone()), &sample.facts(t()));
         assert_eq!((own.title.as_str(), own.half), ("Escola", 0));
         let keys: Vec<Key> = own.groups.iter().flat_map(|g| &g.rows).map(|row| row.key).collect();
-        assert_eq!(keys, [Key::ProfileName, Key::ProfileSymbol, Key::ProfileTint, Key::ProfileFavorites, Key::ProfileWindows, Key::ProfileTabs], "as Safari has them");
-        assert!(own.help.contains(t().profile_first) && !own.help.contains(['{', '}']));
-        let side = own.side.unwrap();
-        assert!(side.adds && side.removes && side.chosen == Some(1));
-        // With as many as there can be none is added, and one can still go.
+        assert_eq!(keys, [Key::ProfileName, Key::ProfileSymbol, Key::ProfileTint, Key::ProfileFavorites, Key::ProfileWindows, Key::ProfileTabs, Key::ProfileRemove]);
+        // With as many as there can be none is added.
         while sample.set.profiles.add("Mais um", Symbol::Star, Tint::Red, false).is_some() {}
-        let side = page(&Place::Profile(id.clone()), &sample.facts(t())).side.unwrap();
-        assert!(!side.adds && side.removes && side.items.len() == profiles::MOST + 1);
+        assert!(list(&sample).row(Key::ProfileAdd, t()).unwrap().off);
         // The address of one that is gone.
         sample.set.profiles = Profiles::default();
-        let gone = page(&Place::Profile(id), &sample.facts(t()));
-        assert!(gone.style == Style::Intro && gone.side.is_none());
+        assert!(page(&Place::Profile(id), &sample.facts(t())).row(Key::ProfileStart, t()).is_some());
     }
 
     #[test]
@@ -1208,8 +1032,6 @@ pub(super) mod tests {
         sample.about.extensions = vec![prefs::ExtensionRow { id: "a".repeat(32), title: "Tradutor".into(), enabled: true, ..Default::default() }];
         let half = page(&Place::ProfileExtensions(id.clone()), &sample.facts(t()));
         assert_eq!((half.half, &half.halves[0].1, &half.halves[1].1), (1, &Place::Profile(id.clone()), &Place::ProfileExtensions(id.clone())));
-        let side = half.side.unwrap();
-        assert_eq!((side.chosen, &side.items[0].place), (Some(1), &Place::ProfileExtensions(profiles::FIRST.into())), "from one to another, on the same half");
         let list = half.list.unwrap();
         assert_eq!((&list.entries[0].control, &list.entries[0].opens), (&Some(Control::Toggle(true)), &Opens::Place(Place::Extension("a".repeat(32)))));
         // Before the engine says which there are, it does not say there are none.
@@ -1271,7 +1093,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn engines_have_a_list_and_extensions_are_beside_their_pages() {
+    fn engines_and_extensions_have_a_list() {
         let mut sample = Sample::default();
         sample.set.custom_engines = (0..3).map(|n| CustomEngine { name: format!("E{n}"), address: format!("https://e{n}.example/?q=%s") }).collect();
         sample.set.custom_engine = Some(1);
@@ -1282,11 +1104,10 @@ pub(super) mod tests {
         assert_eq!(list.lines().count(), 3);
         assert_eq!(list.entries[1].control, Some(Control::Info(t().engine_in_use.into())));
         let add = page(&Place::Pane(Pane::Extensions), &sample.facts(t()));
-        assert!(add.style == Style::Explore && add.groups[0].rows[0].key == Key::ExtStore, "the way to more of them is first");
+        assert!(add.groups[0].rows[0].key == Key::ExtStore, "the way to more of them is first");
         assert!(add.groups[0].rows.iter().any(|row| matches!(row.page, Some((Place::Offers, _)))));
-        let side = add.side.unwrap();
-        assert_eq!((side.chosen, side.items.len(), side.items[1].check), (Some(0), 2, Some(true)));
-        assert_eq!(page(&Place::Offers, &sample.facts(t())).side.unwrap().chosen, Some(0));
+        let own = add.list.unwrap();
+        assert_eq!((own.entries.len(), &own.entries[0].control), (1, &Some(Control::Toggle(true))));
     }
 
     #[test]

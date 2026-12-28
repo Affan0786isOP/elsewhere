@@ -4,7 +4,7 @@ Bookmarks are kept the same in Elsewhere and in every other Chromium browser on 
 
 ## Turning it on
 
-1. Elsewhere → Settings → General → **Sync with Comet and Chrome**.
+1. Elsewhere → Settings → Profiles and sync → **Sync with Comet and Chrome**.
 2. **Show Folder** opens `%LOCALAPPDATA%\Elsewhere\elsewhere-sync`.
 3. In Comet and in Chrome: open `chrome://extensions`, turn on **Developer mode**, **Load unpacked**, pick that folder. Once in each.
 
@@ -19,7 +19,7 @@ The extension's button says how it goes and can open the page in front in Elsewh
 | Passwords | by file, see below | no |
 | Open tabs | one at a time with the button | no |
 
-**Passwords.** Comet and Chrome encrypt them so that no other program and no extension can read them, and Elsewhere does not try to get around that. Export them in the other browser (its password manager → Settings → Export, a CSV file), then in Elsewhere: Settings → Passwords → **Choose File…**. Delete the CSV after. From then on Elsewhere saves and fills passwords by itself.
+**Passwords.** Comet and Chrome encrypt them so that no other program and no extension can read them, and Elsewhere does not try to get around that. Export them in the other browser (its password manager → Settings → Export, a CSV file), then in Elsewhere: Settings → Passwords and autofill → **Choose File…**. Delete the CSV after. From then on Elsewhere saves and fills passwords by itself.
 
 Signing in to Google in a page works; Google's own Chrome Sync is not open to other browsers.
 

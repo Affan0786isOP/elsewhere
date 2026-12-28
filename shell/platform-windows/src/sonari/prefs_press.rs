@@ -11,12 +11,10 @@ use super::extensions_ui::Pick;
 use super::import::File;
 use super::input::{make_default_browser, open_external_url};
 use super::menus::{Action, Builder};
-use super::dialog::{Ask, AskKind};
-use super::prefs::{self, AppKey, Control, Key, Pane, PrefHit};
+use super::prefs::{self, AppKey, Control, Key, PrefHit};
 use super::prefs_lists;
 use super::profile_picks::Of;
 use super::prefs_place::GLYPH_ROOM;
-use super::prefs_places::{Kept, Place};
 use super::together::Errand;
 use super::{Damage, SonariApp, Surface};
 use crate::app_window::MakoAppWindow;
@@ -37,14 +35,14 @@ pub(super) fn over(rect: mako_ui::geom::RectF, chosen: usize, marked: bool, s: f
 }
 
 impl SonariApp {
-    /// The button went down at `(x, y)`: a pop-up there opens at once, as on the Mac.
+    /// The button went down at `(x, y)`: a pop-up there opens at once.
     pub(super) fn choice_press(&mut self, x: f32, y: f32) -> bool {
         if self.surface() != Surface::Settings || self.front_sheet().is_some() {
             return false;
         }
         let page = self.prefs_page();
         let hit = self.prefs_geom(&page).hit_on(&page, self.prefs_nav.state.choosing, x, y);
-        match hit.filter(|hit| self.prefs_answer(hit)) {
+        match hit {
             Some(PrefHit::Control(key)) => self.open_choice(key),
             _ => false,
         }
@@ -99,6 +97,9 @@ impl SonariApp {
         }
         if self.choose_pref(key, n) {
             self.settings_changed(window);
+            if key == Key::SettingsIn {
+                self.move_settings(window);
+            }
         }
     }
 
@@ -114,9 +115,6 @@ impl SonariApp {
     }
 
     pub(super) fn activate_pref(&mut self, window: &mut MakoAppWindow, hit: PrefHit) {
-        if !self.prefs_answer(&hit) {
-            return;
-        }
         match hit {
             PrefHit::Pane(pane) => {
                 self.prefs_search = TextField::new("", 200);
@@ -134,29 +132,7 @@ impl SonariApp {
                     self.prefs_nav.rest_on(PrefHit::Half(n));
                 }
             }
-            PrefHit::Side(n) => {
-                let page = self.prefs_page();
-                if let Some(item) = page.side.as_ref().and_then(|side| side.items.get(n)) {
-                    self.go_to(item.place.clone());
-                    self.prefs_nav.rest_on(PrefHit::Side(n));
-                }
-            }
-            PrefHit::SideCheck(n) => {
-                let page = self.prefs_page();
-                let item = page.side.as_ref().and_then(|side| side.items.get(n));
-                if let Some((Place::Extension(id), Some(on))) = item.map(|item| (&item.place, item.check))
-                    && let Some(at) = self.about.extensions.iter().position(|ext| ext.id == *id)
-                {
-                    self.set_extension_enabled(at, !on);
-                    self.prefs_changed();
-                }
-            }
-            PrefHit::SideAdd if self.pane() == Pane::Apps => self.send(Errand::NewApp),
-            PrefHit::SideRemove if self.pane() == Pane::Apps => self.press_app(window, AppKey::Remove),
-            PrefHit::SideAdd => self.add_profile(window),
-            PrefHit::SideRemove => self.ask_delete_profile(window),
             PrefHit::Control(key) => self.use_pref(window, key),
-            PrefHit::Help => self.show_help(window),
         }
     }
 
@@ -233,25 +209,12 @@ impl SonariApp {
                     self.settings_changed(window);
                 }
             }
-            Key::MorePrivacy => self.set_pane(Pane::Advanced),
             Key::App(which) => self.press_app(window, which),
-            Key::PasswordsOpen => self.go_to(Place::Kept(Kept::Passwords)),
-            Key::ProfileStart => self.add_profile(window),
+            Key::ProfileStart | Key::ProfileAdd => self.add_profile(window),
+            Key::ProfileRemove => self.ask_delete_profile(window),
             Key::TranslateAgain(n) => self.translate_again(window, n),
             _ => {}
         }
-    }
-
-    /// What the question mark in the corner tells of the section shown.
-    fn show_help(&mut self, window: &mut MakoAppWindow) {
-        let page = self.prefs_page();
-        let Some(tab) = self.tabs.active_id().filter(|_| !page.help.is_empty()) else {
-            return;
-        };
-        let origin = self.pane().label(self.strings()).to_string();
-        self.sheets.retain(|sheet| sheet.ask.kind != AskKind::Help);
-        self.ask(window, Ask { request: 0, tab, url: String::new(), origin, kind: AskKind::Help, message: page.help.clone() });
-        self.damage.mark(Damage::Full);
     }
 
     /// Opens `menu` under the button `key`.

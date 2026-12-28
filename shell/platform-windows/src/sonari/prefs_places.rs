@@ -82,49 +82,43 @@ const QUICK: &str = "websites";
 const DATA: &str = "data";
 const TRANSLATION: &str = "translation";
 const KEYS: &str = "shortcuts";
+/// The list of passwords, when they had a section of their own.
 const PASSWORDS: &str = "list";
 /// The profile that was always there, whose id is no word.
 const FIRST_PROFILE: &str = "first";
 const OWN_EXTENSIONS: &str = "extensions";
 
 impl Place {
-    /// Where a section starts: one that is all lists starts in one of them.
-    pub(super) fn of(pane: Pane) -> Self {
-        match pane {
-            Pane::Websites => Self::Topic(Topic::Reader),
-            other => Self::Pane(other),
-        }
-    }
-
-    /// The section it is part of, lit in the row on top.
+    /// The section it is part of, lit in the column.
     pub(super) fn pane(&self) -> Pane {
         match self {
             Self::Pane(pane) => *pane,
+            // They are found where the trackers and the notices are kept out.
+            Self::Topic(Topic::Trackers | Topic::Notices) => Pane::Privacy,
             Self::Sites | Self::Site(_) | Self::Topic(_) => Pane::Websites,
-            Self::Kept(Kept::Passwords) => Pane::Passwords,
             Self::Kept(_) => Pane::AutoFill,
             Self::Engines | Self::Quick => Pane::Search,
             Self::Data => Pane::Privacy,
             Self::Offers | Self::Extension(_) => Pane::Extensions,
             Self::Profile(_) | Self::ProfileExtensions(_) => Pane::Profiles,
             Self::App(_) => Pane::Apps,
-            Self::Translation => Pane::Appearance,
+            Self::Translation => Pane::Languages,
             Self::Keys => Pane::General,
         }
     }
 
-    /// Where the way up goes; none from a section, nor from what is listed beside its page.
+    /// Where the way up goes; none from a section.
     pub(super) fn up(&self) -> Option<Self> {
         match self {
+            Self::Pane(_) => None,
             Self::Site(_) => Some(Self::Sites),
-            Self::Kept(_) | Self::Engines | Self::Quick | Self::Data | Self::Offers | Self::Translation | Self::Keys => Some(Self::of(self.pane())),
-            _ => None,
+            _ => Some(Self::Pane(self.pane())),
         }
     }
 
     /// How far inside its section it is.
     fn depth(&self) -> u8 {
-        u8::from(self.up().is_some())
+        self.up().map_or(0, |up| 1 + up.depth())
     }
 
     pub(super) fn address(&self) -> String {
@@ -134,7 +128,6 @@ impl Place {
             Self::Sites => format!("{SETTINGS_URL}/{pane}/{ALL_SITES}"),
             Self::Topic(topic) => format!("{SETTINGS_URL}/{}/{}", Pane::Websites.slug(), topic.slug()),
             Self::Site(site) => format!("{SETTINGS_URL}/{pane}/{ONE_SITE}/{site}"),
-            Self::Kept(Kept::Passwords) => format!("{SETTINGS_URL}/{pane}/{PASSWORDS}"),
             Self::Kept(kept) => format!("{SETTINGS_URL}/{pane}/{}", kept.slug()),
             Self::Engines => format!("{SETTINGS_URL}/{pane}/{ENGINES}"),
             Self::Quick => format!("{SETTINGS_URL}/{pane}/{QUICK}"),
@@ -162,12 +155,12 @@ impl Place {
             (Pane::Websites, ONE_SITE) => typed_site(after.trim_start_matches('/')).map(Self::Site),
             (Pane::Websites, CHROME_SITE) => after.split_once("site=").and_then(|(_, url)| site_key(url.split('&').next()?)).map(Self::Site),
             (Pane::Websites, slug) => Topic::from_slug(slug).map(Self::Topic),
+            (Pane::AutoFill, PASSWORDS) => Some(Self::Kept(Kept::Passwords)),
             (Pane::AutoFill, slug) => Kept::ALL.into_iter().find(|kept| kept.slug() == slug).map(Self::Kept),
-            (Pane::Passwords, PASSWORDS) => Some(Self::Kept(Kept::Passwords)),
             (Pane::Search, ENGINES) => Some(Self::Engines),
             (Pane::Search, QUICK) => Some(Self::Quick),
             (Pane::Privacy, DATA) => Some(Self::Data),
-            (Pane::Appearance, TRANSLATION) => Some(Self::Translation),
+            (Pane::Languages | Pane::Appearance, TRANSLATION) => Some(Self::Translation),
             (Pane::General, KEYS) => Some(Self::Keys),
             (Pane::Profiles, id) if id == FIRST_PROFILE || profiles::is_id(id) => {
                 let id = if id == FIRST_PROFILE { profiles::FIRST } else { id }.to_string();
@@ -178,7 +171,7 @@ impl Place {
             (Pane::Extensions, id) if id.len() == 32 && id.bytes().all(|b| b.is_ascii_lowercase()) => Some(Self::Extension(id.to_string())),
             _ => None,
         };
-        Some(inside.unwrap_or(Self::of(pane)))
+        Some(inside.unwrap_or(Self::Pane(pane)))
     }
 }
 
@@ -251,7 +244,11 @@ impl Steps {
     /// Whether Back goes out of `place`: to what it was opened from, be it the list of all sites,
     /// that of one permission or the section.
     pub(super) fn is_out_of(&self, place: &Place) -> bool {
-        self.back.last().is_some_and(|step| step.place.pane() == place.pane() && step.place.depth() < place.depth())
+        self.back.last().is_some_and(|step| match (&step.place, place) {
+            // An extension of another profile, from the list of that one's.
+            (Place::ProfileExtensions(_), Place::Extension(_)) => true,
+            (from, place) => from.pane() == place.pane() && from.depth() < place.depth(),
+        })
     }
 }
 
@@ -261,7 +258,7 @@ mod tests {
     use shell_core::sonari::{OwnPage, internal_address, own_page};
 
     fn every_place() -> Vec<Place> {
-        let mut places: Vec<Place> = Pane::ALL.into_iter().map(Place::of).collect();
+        let mut places: Vec<Place> = Pane::ALL.into_iter().map(Place::Pane).collect();
         places.extend([Place::Sites, Place::Engines, Place::Quick, Place::Data, Place::App("a1".into()), Place::App("a12".into())]);
         places.extend([profiles::FIRST, "p1", "p23"].into_iter().flat_map(|id| [Place::Profile(id.into()), Place::ProfileExtensions(id.into())]));
         places.extend(Topic::ALL.map(Place::Topic));
@@ -293,15 +290,18 @@ mod tests {
         for (address, place) in [
             ("chrome://settings/content/all", Place::Sites),
             ("chrome://settings/content/popups", Place::Topic(Topic::PopUps)),
-            ("chrome://settings/content/siteDetails?site=https%3A%2F%2Fexample.com", Place::of(Pane::Websites)),
+            ("chrome://settings/content/siteDetails?site=https%3A%2F%2Fexample.com", Place::Pane(Pane::Websites)),
             ("chrome://settings/content/siteDetails?site=https://www.example.com/", Place::Site("example.com".into())),
-            ("chrome://settings/passwords", Place::Pane(Pane::Passwords)),
+            ("chrome://settings/passwords", Place::Pane(Pane::AutoFill)),
             ("chrome://settings/autofill/passwords", Place::Kept(Kept::Passwords)),
-            ("chrome://settings/content/nothing-like-it", Place::of(Pane::Websites)),
-            ("chrome://settings/content/site/", Place::of(Pane::Websites)),
-            // Where they were before the settings were as Safari's.
-            ("chrome://settings/languages", Place::Pane(Pane::Appearance)),
-            ("chrome://settings/downloads", Place::Pane(Pane::General)),
+            ("chrome://settings/content/nothing-like-it", Place::Pane(Pane::Websites)),
+            ("chrome://settings/content/site/", Place::Pane(Pane::Websites)),
+            ("chrome://settings/languages", Place::Pane(Pane::Languages)),
+            ("chrome://settings/downloads", Place::Pane(Pane::Downloads)),
+            // Where they were before.
+            ("chrome://settings/passwords/list", Place::Kept(Kept::Passwords)),
+            ("chrome://settings/appearance/translation", Place::Translation),
+            ("chrome://settings/security", Place::Pane(Pane::Privacy)),
             ("chrome://settings/updates", Place::Pane(Pane::About)),
             ("chrome://settings/profiles/../x", Place::Pane(Pane::Profiles)),
             ("chrome://settings/privacy", Place::Pane(Pane::Privacy)),
@@ -320,6 +320,7 @@ mod tests {
         for place in every_place() {
             let mut now = place.clone();
             let mut steps = 0;
+            assert_eq!(place.up().is_none(), matches!(place, Place::Pane(_)), "{place:?}");
             while let Some(up) = now.up() {
                 assert_ne!(up, now);
                 now = up;
@@ -340,13 +341,13 @@ mod tests {
         let mut steps = Steps::default();
         steps.on_tab(Some(1));
         assert!(!steps.can(1, false) && !steps.can(1, true));
-        steps.leave(step(Place::of(Pane::Websites), 120.0));
+        steps.leave(step(Place::Pane(Pane::Websites), 120.0));
         steps.leave(step(Place::Sites, 900.0));
         assert!(steps.can(1, false) && !steps.can(1, true) && !steps.can(2, false));
         let all = steps.step(step(site.clone(), 0.0), false, |_| true).unwrap();
         assert_eq!(all, step(Place::Sites, 900.0));
         assert!(steps.is_out_of(&site));
-        assert!(!steps.is_out_of(&Place::Sites) && !steps.is_out_of(&Place::Offers));
+        assert!(steps.is_out_of(&Place::Sites) && !steps.is_out_of(&Place::Offers) && !steps.is_out_of(&Place::Pane(Pane::Websites)));
         assert_eq!(steps.step(all, true, |_| true), Some(step(site.clone(), 0.0)));
         // A new choice drops what was ahead.
         let all = steps.step(step(site, 0.0), false, |_| true).unwrap();

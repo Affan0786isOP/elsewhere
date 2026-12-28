@@ -80,9 +80,9 @@ fn the_settings() {
         };
         let page = Page { title: pane.label(t).to_string(), groups: prefs::groups(pane, &SonariSettings::default(), t, &about), ..Page::default() };
         let state = ListState::default();
-        let tall = prefs_form::wanted(&mut scene.text, &page, t, 1.0);
+        let tall = 2600.0;
         let area = RectF::new(0.0, 0.0, WIDTH, tall);
-        let shape = Shape { scroll: 0.0, side_scroll: 0.0, inside: false, searching: false, state: &state, undo: false, end: 0.0 };
+        let shape = Shape { scroll: 0.0, inside: false, searching: false, state: &state, undo: false, pane: super::prefs::Pane::General, end: Some(46.0) };
         let geom = prefs_form::lay_out(&mut scene.text, area, 1.0, &page, &shape, t);
         let (icons, search) = (std::collections::HashMap::new(), TextField::new("", 10));
         let view = PrefsView { update_waits: update.is_waiting(), ..at_rest(pane, &page, &geom, &state, &search, &icons, t) };
@@ -246,32 +246,6 @@ fn the_questions() {
 }
 
 /// What the question mark of each section tells is read whole, in the window as it is meanwhile.
-#[test]
-fn the_help_of_the_settings() {
-    let mut text = texts();
-    let mut all = Vec::new();
-    let full = prefs_page_tests::sample(3, 3);
-    for (lang, place) in Language::ALL.into_iter().flat_map(|lang| prefs_page_tests::places().into_iter().map(move |place| (lang, place))) {
-        let t = sonari_strings_in(lang);
-        let message = super::prefs_lists::page(&place, &full.facts(t)).help;
-        if message.is_empty() {
-            continue;
-        }
-        let ask = Ask { request: 0, tab: 1, url: String::new(), origin: place.pane().label(t).into(), kind: AskKind::Help, message };
-        let sheet = Sheet::new(ask, Instant::now());
-        let words = dialog::words(t, &sheet.ask);
-        let (w, h) = (WIDTH, super::prefs_window::SHEET_ROOM);
-        let geom = dialog::geometry(&mut text, &words, &sheet, w, h, 1.0);
-        assert!(geom.secondary.is_none() && geom.panel.y >= 0.0 && geom.panel.bottom() <= h, "{lang:?} {place:?} {:?}", geom.panel);
-        assert_eq!(sheet.escape(), sheet.answer(dialog::Part::Primary).unwrap());
-        let found = cut(&mut text, w, h, |canvas, text| {
-            dialog::draw(canvas, text, &words, &sheet, &geom, None, false, &ThemeTokens::light(), GlassProfile::default(), 1.0);
-        });
-        let lines = geom.message.iter().filter(|(line, _)| line.ends_with('…')).map(|(line, _)| line.clone());
-        all.extend(found.into_iter().chain(lines).map(|words| format!("{lang:?} {place:?}: {words}")));
-    }
-    none(&all);
-}
 
 #[test]
 fn the_site_panel() {

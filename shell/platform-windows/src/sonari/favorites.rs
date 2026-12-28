@@ -587,7 +587,8 @@ impl SonariApp {
         let Some(menu) = star_menu(self.strings(), &self.library, id, added) else {
             return;
         };
-        let at = self.scene.star_chip.unwrap_or(self.layout.reload);
+        let usual = if self.layout.on_top() { self.layout.page_menu } else { self.layout.reload };
+        let at = self.scene.star_chip.unwrap_or(usual);
         self.menu_below(at, menu);
     }
 

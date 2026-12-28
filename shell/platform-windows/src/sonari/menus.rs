@@ -19,6 +19,7 @@ use shell_core::i18n::fill;
 use shell_core::sonari::Tab;
 use shell_core::sonari::reader::{READER_ZOOM, ReaderFont, ReaderTheme};
 use shell_core::sonari::settings::{CaptureKeys, ZOOM_STEPS};
+use shell_core::sonari::toolbar::Item;
 use shell_core::sonari::downloads::{Download, DownloadState};
 use shell_core::sonari::settings::{Permission, PermissionKind, UserAgent};
 use shell_core::sonari::web_apps::WebApp;
@@ -32,6 +33,8 @@ pub(super) enum Action {
     Groups(GroupAction),
     /// Something about an extension.
     Extension(super::extension_buttons::ExtAction),
+    /// Something about the toolbar.
+    Bar(super::toolbar_menu::BarAct),
     NewTab,
     NewWindow,
     NewPrivateWindow,
@@ -333,6 +336,22 @@ pub(super) struct PageNow {
     pub capture: CaptureKeys,
     /// It is being read out loud.
     pub listens: bool,
+    /// What is not on the toolbar and is reached from here.
+    pub gone: Gone,
+}
+
+/// Which of the toolbar's buttons are hidden, or have no room.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Gone([bool; Item::ALL.len()]);
+
+impl Gone {
+    pub(super) fn of(gone: impl Fn(Item) -> bool) -> Self {
+        Self(Item::ALL.map(gone))
+    }
+
+    const fn has(self, item: Item) -> bool {
+        self.0[item as usize]
+    }
 }
 
 /// The menu of the button at the end of the toolbar, or at the start of the Smart Search field: what
@@ -343,14 +362,15 @@ pub(super) fn page_menu(t: &'static SonariStrings, now: &PageNow, film: Option<&
     if now.update {
         b.item(t.update_menu, WebIcon::Reload, None, Action::RestartToUpdate).separator();
     }
+    ways(&mut b, t, now);
     match now.page {
         Page::Own => {
             b.submenu(t.menu_look, WebIcon::SideBar, |b| looks(b, t, now));
-            places(&mut b, t);
+            places(&mut b, t, now);
             clear_history_line(&mut b, t, now);
             b.separator();
             develop(&mut b, t, now);
-            settings_lines(&mut b, t);
+            settings_lines(&mut b, t, now);
             return b;
         }
         Page::Open => read_lines(&mut b, t, now),
@@ -368,12 +388,12 @@ pub(super) fn page_menu(t: &'static SonariStrings, now: &PageNow, film: Option<&
     .submenu(t.menu_look, WebIcon::SideBar, |b| {
         looks(b, t, now);
         b.separator();
-        places(b, t);
+        places(b, t, now);
     });
     clear_history_line(&mut b, t, now);
     develop(&mut b, t, now);
     b.separator();
-    settings_lines(&mut b, t);
+    settings_lines(&mut b, t, now);
     b
 }
 
@@ -395,6 +415,34 @@ fn page_lines(b: &mut Builder, t: &'static SonariStrings, now: &PageNow, film: O
     let (star, words) = if now.favorite { (WebIcon::StarFull, t.menu_remove_favorite) } else { (WebIcon::Star, t.menu_add_favorite) };
     b.item(words, star, keys(t, Command::AddFavorite).as_deref(), Action::ToggleFavorite)
         .item_with(t.menu_add_reading_list, WebIcon::Glasses, keys(t, Command::AddReadingList).as_deref(), Action::AddToReadingList, false, !now.kept);
+    share(b, t, now);
+}
+
+/// The buttons that go somewhere, when the toolbar has them not.
+fn ways(b: &mut Builder, t: &SonariStrings, now: &PageNow) {
+    let all = [
+        (Item::Back, t.ctx_back, WebIcon::Back, Command::Back),
+        (Item::Forward, t.ctx_forward, WebIcon::Forward, Command::Forward),
+        (Item::Reload, t.menu_reload, WebIcon::Reload, Command::Reload),
+        (Item::Home, t.homepage, WebIcon::Globe, Command::Home),
+    ];
+    for (item, words, icon, command) in all {
+        if now.gone.has(item) {
+            b.item(words, icon, keys(t, command).as_deref(), Action::Run(command));
+        }
+    }
+    b.separator();
+}
+
+/// What the Share button has that is not here already, when the toolbar has it not.
+fn share(b: &mut Builder, t: &SonariStrings, now: &PageNow) {
+    if now.gone.has(Item::Share) {
+        b.submenu(t.bar_share, WebIcon::Share, |b| link_lines(b, t));
+    }
+}
+
+fn link_lines(b: &mut Builder, t: &SonariStrings) {
+    b.item(t.menu_copy_link, WebIcon::Link, None, Action::CopyLink(0)).item(t.menu_email_link, WebIcon::Mail, None, Action::EmailLink);
 }
 
 /// What there is to do to one that is being read.
@@ -492,13 +540,19 @@ fn looks(b: &mut Builder, t: &SonariStrings, now: &PageNow) {
 }
 
 /// Sonari's own places.
-fn places(b: &mut Builder, t: &SonariStrings) {
+fn places(b: &mut Builder, t: &SonariStrings, now: &PageNow) {
+    if now.gone.has(Item::Tabs) {
+        b.item(t.menu_show_all_tabs, WebIcon::Overview, keys(t, Command::Overview).as_deref(), Action::Run(Command::Overview));
+    }
     b.item(t.fav_show_all, WebIcon::Book, keys(t, Command::ShowFavorites).as_deref(), Action::ShowFavorites)
         .item(t.menu_show_downloads, WebIcon::Down, keys(t, Command::ShowDownloads).as_deref(), Action::Run(Command::ShowDownloads))
         .item(t.privacy_report_menu, WebIcon::Report, None, Action::PrivacyReport);
 }
 
-fn settings_lines(b: &mut Builder, t: &SonariStrings) {
+fn settings_lines(b: &mut Builder, t: &SonariStrings, now: &PageNow) {
+    if now.gone.has(Item::Extensions) {
+        b.item(t.pane_extensions, WebIcon::Puzzle, None, Action::Extension(super::extension_buttons::ExtAction::Rest));
+    }
     b.item(t.menu_extensions, WebIcon::Puzzle, None, Action::Extension(super::extension_buttons::ExtAction::All))
         .item(t.menu_settings, WebIcon::Gear, keys(t, Command::Settings).as_deref(), Action::Settings);
 }
@@ -929,9 +983,8 @@ pub(super) fn share_menu(t: &SonariStrings, favorite: bool, in_reading_list: boo
     let fav = if favorite { t.menu_remove_favorite } else { t.menu_add_favorite };
     b.item(fav, if favorite { WebIcon::Trash } else { WebIcon::BookAdd }, keys(t, Command::AddFavorite).as_deref(), Action::ToggleFavorite)
         .item_with(t.menu_add_reading_list, WebIcon::Glasses, keys(t, Command::AddReadingList).as_deref(), Action::AddToReadingList, false, !in_reading_list)
-        .separator()
-        .item(t.menu_copy_link, WebIcon::Link, None, Action::CopyLink(0))
-        .item(t.menu_email_link, WebIcon::Mail, None, Action::EmailLink);
+        .separator();
+    link_lines(&mut b, t);
     b
 }
 
@@ -1182,6 +1235,25 @@ mod tests {
                     assert_eq!(b.actions.iter().filter(|(_, a)| *a == action).count(), 1, "{page:?} {action:?}");
                 }
             }
+        }
+    }
+
+    /// What the toolbar has not is in the menu, once, and in the menu itself or where its like is.
+    #[test]
+    fn what_is_hidden_from_the_toolbar_is_in_the_pages_menu() {
+        let t = sonari_strings_in(Language::EnUs);
+        for page in [Page::Plain, Page::Can, Page::Own] {
+            let b = page_menu(t, &PageNow { gone: Gone::of(|_| true), ..page_now(page) }, None, &Some(Vec::new()));
+            tidy(&b);
+            let mut wanted = vec![Command::Back, Command::Forward, Command::Reload, Command::Home, Command::Overview, Command::ShowDownloads].into_iter().map(Action::Run).collect::<Vec<_>>();
+            wanted.extend([Action::ToggleSidebar, Action::PrivacyReport, Action::ShowFavorites, Action::Extension(super::super::extension_buttons::ExtAction::Rest)]);
+            if page != Page::Own {
+                wanted.extend([Action::CopyLink(0), Action::EmailLink]);
+            }
+            for action in wanted {
+                assert_eq!(b.actions.iter().filter(|(_, a)| *a == action).count(), 1, "{page:?} {action:?}");
+            }
+            assert_eq!(names(&b.entries, None)[..4], [t.ctx_back, t.ctx_forward, t.menu_reload, t.homepage]);
         }
     }
 

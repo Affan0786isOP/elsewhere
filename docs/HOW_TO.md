@@ -10,15 +10,19 @@ Add the key to the list in `shell/shell-core/src/i18n/mod.rs` and its words to a
 
 1. `shell/shell-core/src/sonari/settings.rs`: a field in `SonariSettings` with a comment, and its value in `Default`.
 2. The texts, as above.
-3. `platform-windows/src/sonari/prefs.rs`: a `Key`; the row in `groups()` under its `Pane` (`toggle(Key::X, t.x, set.x)`, `choice(...)`, `button(...)`, with `.noted(text)` for the small print); for a switch, a line in `set_toggle`; for a choice, in the function that sets choices. Add the key to the list in the test near the end.
+3. `platform-windows/src/sonari/prefs.rs`: a `Key`; the row in `groups()` under its `Pane` (`toggle(Key::X, t.x, set.x)`, `choice(...)`, `button(...)`, with `.noted(text)` for the line under its name, which the search of the settings also looks in); for a switch, a line in `set_toggle`; for a choice, in the function that sets choices. Add the key to the list in the test near the end.
 4. A button's action goes in `press_button` in `prefs_press.rs`.
 5. Read it anywhere with `self.settings().x`. Windows get changed settings by themselves (`Order::Follow`).
 
 `browser_sync` is a good one to copy: search for it.
 
+## A button in the toolbar
+
+`Item` in `shell-core/src/sonari/toolbar.rs` (its name in the file, its place, whether the presets have it); the compiler then asks for its place (`Pieces` and `place_pieces` in `tab_top.rs`) and its name (`prefs_toolbar.rs`). It is drawn in `draw_chrome` (`scene.rs`). What it does must be in the page's menu too when it is hidden (`Gone` in `menus.rs`).
+
 ## A command with keys
 
-`enum Command` in `platform-windows/src/sonari/mod.rs`, its keys in `usual_command`, what it does where the commands are carried out in the same file, its name in `shortcuts.rs` (that puts it in Settings → Keys, where the keys can be changed). A menu entry goes in `menus.rs`.
+`enum Command` in `platform-windows/src/sonari/mod.rs`, its keys in `usual_command`, what it does where the commands are carried out in the same file, its name in `shortcuts.rs` (that puts it in Settings → General → Keyboard shortcuts, where the keys can be changed). A menu entry goes in `menus.rs`.
 
 ## A widget for the Start Page
 

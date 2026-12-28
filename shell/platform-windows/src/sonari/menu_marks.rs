@@ -57,8 +57,6 @@ pub(super) enum Shape {
     Cog(Point, f32, f32, f32),
     /// An oval's outline: its middle, and its radius across and down.
     Oval(Point, f32, f32),
-    /// The outline round several thick lines together: each with its ends and its radius.
-    Round(Vec<(Point, Point, f32)>),
 }
 
 pub(super) struct Stroke {
@@ -102,10 +100,6 @@ impl Stroke {
                 let far = (x / across).hypot(y / down);
                 let steep = (x / (across * across)).hypot(y / (down * down)).max(1e-3);
                 along((far * (far - 1.0) / steep).abs())
-            }
-            Shape::Round(lines) => {
-                let out = lines.iter().map(|(a, b, radius)| segment_distance(p, *a, *b) - radius).fold(f32::MAX, f32::min);
-                along(out.abs())
             }
         }
     }
