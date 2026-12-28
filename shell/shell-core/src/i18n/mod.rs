@@ -1407,6 +1407,8 @@ catalog! {
         sec_appearance,
         sec_performance,
         sec_downloads,
+        pdf_open,
+        pdf_engine,
         sec_languages,
         sec_accessibility,
         sec_system,

@@ -1315,6 +1315,8 @@ pub const SONARI: SonariStrings = SonariStrings {
     sec_appearance: "Apariencia",
     sec_performance: "Rendimiento",
     sec_downloads: "Descargas",
+    pdf_open: "Open PDFs with",
+    pdf_engine: "The engine's viewer",
     sec_languages: "Idiomas",
     sec_accessibility: "Accesibilidad",
     sec_system: "Sistema",
