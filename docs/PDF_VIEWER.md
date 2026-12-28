@@ -19,7 +19,7 @@ Until 1.4 a PDF opens in the engine's own viewer. This is the plan for ours, and
 | Packing | `pdf/pack.mjs` | makes `pdf/ui.zip` from `ui/` and pdf.js: `pdf.min.mjs`, `pdf.worker.min.mjs`, `pdf_viewer.mjs`, what is used of `pdf_viewer.css`, `cmaps`, `standard_fonts`, `wasm`, `iccs`. Same bytes each time. As `inspector/pack.mjs` |
 | The host | `pdf/mod.rs` and small hooks in `web.rs` | takes PDFs over, serves the files, hands over settings and texts, remembers the place |
 | Decisions | `shell/shell-core/src/sonari/pdf.rs` | whether an answer is ours to show, the document's name, what is remembered; with tests |
-| Texts | `shell/shell-core/src/i18n/pdf/<lang>.json` | flat `{"key": "text"}`, `{n}` for numbers; the same keys in six languages, checked by a test |
+| Texts | `shell/shell-core/src/i18n/pdf/en.json` | flat `{"key": "text"}`, `{0}`-style marks for numbers; English only, none empty, checked by a test |
 | Its tests | `tools/pdf-test/` | made PDFs, and Playwright over the page with a small server in the host's place |
 
 ## Contract
@@ -55,6 +55,16 @@ Page to host, `window.chrome.webview.postMessage(object)`, each with `"sonari":"
 
 Host to page, `PostWebMessageAsJson`: `{"sonari":"pdf","do":…}` with `find`, `print`, `save`, `zoom` (`by`: 1, -1 or 0), `theme` (`theme`, `accent`).
 
+## What the host adds to this
+
+- A response is the tab's own when its address is where the main frame last set off for (`NavigationStarting`), and `Sec-Fetch-Dest` does not say a frame. It is decided with no further question to the engine.
+- While the Web Inspector uses `Fetch` on a tab, the host stands back (one DevTools session, one `Fetch`): PDFs loaded then go to the engine's viewer.
+- With JavaScript off in the settings, PDFs are the engine's.
+- `/ui/` answers only in a tab that shows, or is about to show, the viewer; elsewhere 404.
+- The page is answered with `Cache-Control: no-store`, and the server's `Set-Cookie` and `Strict-Transport-Security`.
+- `find`, `print`, `save` and `zoom` come from the app's keys and menus; Ctrl+G stays with the page.
+- A dirty tab is not put to sleep. Closing it asks nothing yet.
+
 ## What it looks like
 
 Quiet glass, as the rest of Elsewhere: teal, rounded, few things in sight. The page is what one looks at.
@@ -74,7 +84,7 @@ Quiet glass, as the rest of Elsewhere: teal, rounded, few things in sight. The p
 2. **The host**, at the same time, against this contract.
 3. **Made PDFs** for the tests, at the same time.
 4. **Mark up and arrange**, on top of 1.
-5. **Texts** in the other five languages, once the keys are settled.
+5. ~~Texts in the other languages~~: Elsewhere is English only now.
 6. Joined, reviewed, run on Windows, looked at. The owner sees it before 1.4 is released.
 
 ## Limits meant for 1.4
