@@ -134,6 +134,7 @@ impl Common {
 
     /// The translator of these windows' engine goes, with that or with the last of them.
     pub(super) fn end_translator(&self, private: bool) {
+        self.rests.borrow_mut().remove(&private);
         let translator = self.translators.borrow_mut().remove(&private);
         if let Some(translator) = translator {
             translator.engine_lost();
@@ -186,20 +187,29 @@ impl Web {
         own_world(&view.clone(), move |context| run_in(&view, context, "globalThis.sonariTranslate?.stop()", |_| {}));
     }
 
-    /// Lets the translator go once it had nothing to do for a while. Called whenever the window
-    /// wakes, and it has it wake for this.
+    /// Lets each translator go once it had nothing to do for a while. Called whenever a window
+    /// wakes, and it has it wake for each when that is due.
     pub(in super::super) fn rest_translator(&self) {
-        let Some(translator) = self.common.translators.borrow().get(&self.private).cloned() else {
-            return;
-        };
         let now = Instant::now();
-        if self.common.rests.get().is_some_and(|at| at > now) {
-            return;
-        }
-        let left = translator.rest(now);
-        self.common.rests.set(left.map(|left| now + left));
-        if let Some(left) = left {
-            self.wake_in(left + Duration::from_millis(50));
+        let due: Vec<(bool, Translator)> = {
+            let rests = self.common.rests.borrow();
+            self.common
+                .translators
+                .borrow()
+                .iter()
+                .filter(|(private, _)| !rests.get(*private).is_some_and(|at| *at > now))
+                .map(|(private, translator)| (*private, translator.clone()))
+                .collect()
+        };
+        for (private, translator) in due {
+            let left = translator.rest(now);
+            let mut rests = self.common.rests.borrow_mut();
+            if let Some(left) = left {
+                rests.insert(private, now + left);
+                self.wake_in(left + Duration::from_millis(50));
+            } else {
+                rests.remove(&private);
+            }
         }
     }
 }

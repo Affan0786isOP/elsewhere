@@ -48,6 +48,10 @@ jobs:
       - name: Open it and look
         shell: pwsh
         run: ./scripts/look.ps1 -Program target/release/elsewhere.exe -Out looks
+      - name: Measure memory
+        shell: pwsh
+        continue-on-error: true
+        run: ./scripts/ram.ps1 -Baseline target/release/elsewhere.exe -Out looks/ram -Runs 3 -Tabs 6 -SettleSeconds 15 -SampleSeconds 25
       - name: Click through passwords and extensions
         if: github.event_name == 'workflow_dispatch'
         shell: pwsh
