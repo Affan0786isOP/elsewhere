@@ -477,9 +477,10 @@ impl SonariApp {
         }
     }
 
+    /// Several pages at once load when they are first looked at, but for the one in front.
     fn open_pages(&mut self, window: &mut MakoAppWindow, pages: &[String], front: bool) {
         for (n, url) in pages.iter().enumerate() {
-            self.open_linked(window, url, front && n == 0);
+            self.open_tab_from(window, self.tabs.active_id(), url, front && n == 0, pages.len() > 1);
         }
         if front && !pages.is_empty() {
             self.focus_page(window);
