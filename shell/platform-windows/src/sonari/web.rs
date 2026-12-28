@@ -1288,10 +1288,10 @@ pub(super) struct Common {
     pub(super) apps: Rc<super::web_apps::Store>,
     /// The packs of languages on this computer.
     pub(super) packs: super::translate_packs::Packs,
-    /// What translates with them, of each engine, once it was needed; and when it is to be looked at,
-    /// for it to go.
+    /// What translates with them, of each engine, once it was needed; and when each is to be looked
+    /// at, for it to go.
     translators: Rc<RefCell<HashMap<bool, super::translator::Translator>>>,
-    rests: Rc<Cell<Option<Instant>>>,
+    rests: Rc<RefCell<HashMap<bool, Instant>>>,
 }
 
 /// A page loaded before it was asked for: nobody sees or hears it, and what it says waits.
