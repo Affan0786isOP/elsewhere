@@ -78,8 +78,8 @@ impl CallKeys {
         let edits = ctrl && !alt && (matches!(key, 0x23..=0x28 | 0x2D | 0x2E) || !shift && matches!(key, 0x41 | 0x43 | 0x56 | 0x58 | 0x5A));
         // Alt with Tab, the space bar and F4.
         let windows = alt && matches!(key, 0x09 | 0x20 | 0x73);
-        // F10 opens a menu, and F11 goes out of full screen.
-        let function = (0x70..=0x87).contains(&key) && !matches!(key, 0x79 | 0x7A);
+        // F10 opens a menu.
+        let function = (0x70..=0x87).contains(&key) && key != 0x79;
         !none && !edits && !windows && (ctrl || alt || function)
     }
 

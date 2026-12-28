@@ -103,7 +103,7 @@ impl SonariApp {
         if self.full_screen == Some(id) {
             self.full_screen = None;
             self.web.exit_full_screen(id);
-            window.set_full_screen(false);
+            window.set_full_screen(self.whole.is_on());
         }
         if self.find.as_ref().is_some_and(|bar| bar.tab == id) {
             self.web.find_stop(id);

@@ -2273,6 +2273,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     do_find_next: "Weitersuchen",
     do_find_previous: "Rückwärts weitersuchen",
     do_history: "Verlauf in der Seitenleiste einblenden",
+    do_full_screen: "Vollbild",
     do_translate: "Seite übersetzen",
     key_page_up: "Bild auf",
     key_page_down: "Bild ab",

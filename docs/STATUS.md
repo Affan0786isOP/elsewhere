@@ -13,7 +13,7 @@ Keep this file true: it is what a fresh start knows of the state of things.
 
 ## Being worked on (28 December 2026)
 
-- 1.3.2: the above, the Chrome Web Store's own button (what it asked was lost on the way to AutoFill), side panels of extensions. The scripts press that button on Claude's page: look at the `store-*` screenshots.
+- 1.3.2: the above, the Chrome Web Store's own button (what it asked was lost on the way to AutoFill), side panels of extensions, F11 for full screen (`whole-*` screenshots). The scripts press that button on Claude's page: look at the `store-*` screenshots.
 - After it, each on a branch of its own: a toolbar whose buttons can be hidden and arranged, and a new settings screen.
 
 ## Never tried

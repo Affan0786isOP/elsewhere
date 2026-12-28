@@ -154,6 +154,19 @@ Press-FromEnd 500 500
 Start-Sleep 2
 Save-Screen "dark-3-page"
 Assert-Open "on a page in the dark"
+# F11: the page has the whole display; the toolbar comes when the pointer touches the top, and goes.
+[System.Windows.Forms.SendKeys]::SendWait("{F11}")
+Start-Sleep 3
+Save-Screen "whole-1-page"
+$null = [Look.Win]::SetCursorPos(500, 0)
+Start-Sleep 2
+Save-Screen "whole-2-top"
+$null = [Look.Win]::SetCursorPos(500, 500)
+Start-Sleep 2
+Save-Screen "whole-3-again"
+[System.Windows.Forms.SendKeys]::SendWait("{F11}")
+Start-Sleep 3
+Save-Screen "whole-4-out"
 Press-FromEnd 28 62
 Start-Sleep 2
 Save-Screen "dark-4-menu"
@@ -167,7 +180,8 @@ Save-Screen "store-1-page"
 Press-FromEnd 157 266
 Start-Sleep 15
 Save-Screen "store-2-asked"
-[System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+# Enter gives an extension nothing, on purpose: its Add is clicked.
+Press-FromEnd 483 458
 Start-Sleep 12
 Save-Screen "store-3-added"
 $added = @(Get-ChildItem "$env:APPDATA\Elsewhere\ElsewhereExtensions" -Recurse -Filter manifest.json -ErrorAction SilentlyContinue)

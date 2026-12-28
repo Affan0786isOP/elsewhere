@@ -2273,6 +2273,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     do_find_next: "Trova successivo",
     do_find_previous: "Trova precedente",
     do_history: "Mostra cronologia nella barra laterale",
+    do_full_screen: "Schermo intero",
     do_translate: "Traduci pagina",
     key_page_up: "Pag su",
     key_page_down: "Pag giù",

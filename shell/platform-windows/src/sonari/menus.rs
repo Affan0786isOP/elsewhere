@@ -487,7 +487,8 @@ fn clear_history_line(b: &mut Builder, t: &SonariStrings, now: &PageNow) {
 fn looks(b: &mut Builder, t: &SonariStrings, now: &PageNow) {
     b.item(if now.sidebar { t.menu_hide_sidebar } else { t.menu_show_sidebar }, WebIcon::SideBar, keys(t, Command::ToggleSidebar).as_deref(), Action::ToggleSidebar)
         .item(if now.favorites_bar { t.menu_hide_favorites_bar } else { t.menu_show_favorites_bar }, WebIcon::TopBar, keys(t, Command::ToggleFavoritesBar).as_deref(), Action::ToggleFavoritesBar)
-        .item(if now.status_bar { t.menu_hide_status_bar } else { t.menu_show_status_bar }, WebIcon::FootBar, keys(t, Command::ToggleStatusBar).as_deref(), Action::ToggleStatusBar);
+        .item(if now.status_bar { t.menu_hide_status_bar } else { t.menu_show_status_bar }, WebIcon::FootBar, keys(t, Command::ToggleStatusBar).as_deref(), Action::ToggleStatusBar)
+        .item(t.do_full_screen, WebIcon::FullScreen, keys(t, Command::FullScreen).as_deref(), Action::Run(Command::FullScreen));
 }
 
 /// Sonari's own places.

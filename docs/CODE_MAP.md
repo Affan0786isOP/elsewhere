@@ -23,6 +23,7 @@ Each file starts with `//!` lines that say what it is for; `head -5 *.rs` is a g
 | Pages | `web.rs` and `web_*.rs` (WebView2), `*.js` (what is put into pages), `page_rules.rs` |
 | Toolbar and tabs | `scene.rs` (drawing), `layout.rs`, `input.rs`, `tab_*.rs` (`tab_top.rs` is the usual look: tabs on top and a glass toolbar with Chrome's controls; the others are choices in Settings), `colours.rs` (Comet's colours), `drops_view.rs`, `group_*.rs`, `halves.rs` (two pages side by side) |
 | Start Page | `pages.rs`, `corner.rs` (Settings and Customize, which come when the pointer touches the corner), `start_*.rs`, `sky/` (the four pictures), `widgets/` |
+| Full screen | `whole_window.rs`: F11, the page alone on the display, the toolbar when the pointer touches the top. A page that fills the display by itself (a film) is `full_screen` in `mod.rs` |
 | Settings | `prefs.rs` (what each section has), `prefs_form.rs` (how it looks), `prefs_press.rs` (what a click does), `prefs_window.rs` |
 | Sync with other browsers | `sync_work.rs`, `companion/` (the extension) → [SYNC.md](SYNC.md) |
 | Import | `import.rs` (the other browsers' files), `import_icons.rs`, `welcome*.rs` |

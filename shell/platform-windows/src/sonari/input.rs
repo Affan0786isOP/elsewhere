@@ -1372,7 +1372,7 @@ impl AppWindowHandler for SonariApp {
         if let Some(answer) = self.caption_message(window, msg, wparam, lparam) {
             return Some(answer);
         }
-        if self.lock_message(window, msg, wparam) {
+        if self.lock_message(window, msg, wparam) || self.whole_message(window, msg, wparam) {
             return Some(0);
         }
         if msg == super::together::TAB_HELD {

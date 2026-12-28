@@ -2374,6 +2374,7 @@ catalog! {
         do_find_next,
         do_find_previous,
         do_history,
+        do_full_screen,
         do_translate,
         key_page_up,
         key_page_down,

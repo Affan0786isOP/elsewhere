@@ -2279,6 +2279,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     do_find_next: "Buscar siguiente",
     do_find_previous: "Buscar anterior",
     do_history: "Mostrar historial en la barra lateral",
+    do_full_screen: "Pantalla completa",
     do_translate: "Traducir página",
     key_page_up: "Re Pág",
     key_page_down: "Av Pág",
