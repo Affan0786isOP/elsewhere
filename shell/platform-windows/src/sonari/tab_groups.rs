@@ -438,6 +438,8 @@ impl SonariApp {
         self.reader.forget_tab(id);
         self.translation.forget_tab(id);
         self.under.forget_tab(id);
+        self.tints.remove(&id);
+        self.last_front.remove(&id);
         self.icons.remove(&id);
         self.previews.remove(&id);
     }
