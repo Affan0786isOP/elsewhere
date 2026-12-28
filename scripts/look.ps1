@@ -164,7 +164,7 @@ Start-Sleep 1
 Start-Process $exe "https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn"
 Start-Sleep 14
 Save-Screen "store-1-page"
-Press-FromEnd 100 262
+Press-FromEnd 155 367
 Start-Sleep 15
 Save-Screen "store-2-asked"
 [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
