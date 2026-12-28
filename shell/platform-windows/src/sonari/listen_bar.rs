@@ -238,7 +238,7 @@ mod tests {
             let ground = if dark { 0xFF_2A2A2Eu32 } else { 0xFF_FFFFFF };
             let mut rows: Vec<u8> = Vec::new();
             let mut wide = 0;
-            for (state, lang) in states.into_iter().zip([Language::PtBr, Language::EnUs, Language::DeDe, Language::FrFr, Language::ItIt]) {
+            for (state, lang) in states.into_iter().zip([Language::EnUs]) {
                 let t = sonari_strings_in(lang);
                 let geom = geometry(&mut text, t, RectF::new(0.0, 0.0, 420.0 * s, 300.0 * s), s);
                 let (w, h) = ((420.0 * s) as usize, geom.layer.height as usize);
@@ -268,7 +268,7 @@ mod tests {
     fn its_menu_has_the_voices_of_the_language_alone() {
         let voice = |name: &str, lang: &str| Voice { id: format!("{name}-{lang}"), name: name.into(), lang: lang.into() };
         let all = [voice("Maria", "pt-BR"), voice("Zira", "en-US"), voice("Maria", "pt-PT")];
-        let b = manner_menu(sonari_strings_in(Language::PtBr), 125, &all, "Maria-pt-BR");
+        let b = manner_menu(sonari_strings_in(Language::EnUs), 125, &all, "Maria-pt-BR");
         let acts: Vec<_> = b.actions.iter().map(|(_, act)| act.clone()).collect();
         let of = |id: &str| Action::Listen(ListenAct::Voice("pt".into(), id.into()));
         assert_eq!(acts[..7], LISTEN_SPEEDS.map(|step| Action::Listen(ListenAct::Speed(step))));

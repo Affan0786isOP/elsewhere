@@ -417,7 +417,7 @@ mod tests {
             },
             now,
             now_ms,
-            Language::PtBr,
+            Language::EnUs,
         ));
         assert!(apply_calendar_command_to_file(
             &path,
@@ -428,7 +428,7 @@ mod tests {
             },
             now,
             now_ms,
-            Language::PtBr,
+            Language::EnUs,
         ));
         let final_data: CalendarData = store::peek(&path).unwrap();
         assert_eq!(final_data.alarms.len(), 1);

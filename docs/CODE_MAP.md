@@ -8,7 +8,7 @@
 | `shell/platform-windows/src/sonari` | The browser: windows, drawing, WebView2, updates |
 | `shell/platform-windows/src` | What it stands on: `app_window.rs` (a window and its message loop), `app_kit/` (clipboard, menus), `web.rs` (HTTPS requests), `default_apps.rs` (default browser) |
 | `shell/shell-core/src/sonari` | The logic, with tests that run anywhere: tabs, library, settings, sync, versions |
-| `shell/shell-core/src/i18n` | All texts, one file per language |
+| `shell/shell-core/src/i18n` | All texts, in English (`en_us.rs`), the only language |
 | `crates/mako-ui`, `mako-chrome`, `tidal-glass` | Drawing on the CPU canvas, text fields, springs, the glass |
 
 The other crates (`finder-*`, `notes-*`, `shell-bin`, `space-*`…) are Mako's other programs. They compile, are not shipped, and can be left alone.

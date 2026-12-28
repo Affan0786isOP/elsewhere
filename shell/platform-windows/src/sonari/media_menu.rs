@@ -458,7 +458,7 @@ mod tests {
 
     #[test]
     fn a_film_clicked_has_all_that_can_be_done_to_it() {
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let b = clicked(t, &about(film()));
         let acts = acts(&b);
         for act in [
@@ -481,7 +481,7 @@ mod tests {
         let rows = rows(&b);
         let ticked: Vec<&str> = rows.iter().filter(|row| row.2).map(|row| row.0.as_str()).collect();
         assert_eq!(ticked, ["1×", "Português", t.ctx_show_controls]);
-        assert!(rows.iter().any(|row| row.0 == "Legenda 2"), "subtitles with no name have their number");
+        assert!(rows.iter().any(|row| row.0 == "Subtitles 2"), "subtitles with no name have their number");
         assert!(rows.iter().any(|row| row.1 == Action::OpenLinkInTab("https://a.com/x.mp4".into())));
         assert!(rows.iter().all(|row| row.3));
     }
@@ -513,9 +513,9 @@ mod tests {
 
     #[test]
     fn a_speed_of_the_pages_own_is_among_those_offered() {
-        let rows = rows(&clicked(sonari_strings_in(Language::PtBr), &about(Media { rate: 110, tracks: Vec::new(), ..film() })));
+        let rows = rows(&clicked(sonari_strings_in(Language::EnUs), &about(Media { rate: 110, tracks: Vec::new(), ..film() })));
         let rates: Vec<(&str, bool)> = rows.iter().filter(|row| matches!(row.1, Action::Media(_, _, Act::Rate(_)))).map(|row| (row.0.as_str(), row.2)).collect();
-        assert_eq!(rates[3..6], [("1×", false), ("1,1×", true), ("1,25×", false)]);
+        assert_eq!(rates[3..6], [("1×", false), ("1.1×", true), ("1.25×", false)]);
     }
 
     #[test]
@@ -539,7 +539,7 @@ mod tests {
 
     #[test]
     fn a_tab_and_the_pages_menu_have_the_film_of_the_page() {
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let mut tabs = Tabs::new();
         let id = tabs.open("https://a.com", true);
         let tab = tabs.get(id).unwrap();
@@ -552,7 +552,7 @@ mod tests {
 
     #[test]
     fn a_covered_film_leaves_the_page_its_own_menu() {
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let menu = |covered: bool, link: Option<String>| {
             let film = Some(about(Media { covered, ..film() }));
             let target = MenuTarget { page: "https://a.com/".into(), link, film, kind: TargetKind::Page, ..Default::default() };

@@ -49,7 +49,7 @@ To ship: raise `version` in `shell/sonari-bin/Cargo.toml`, run `cargo update -p 
 
 - `shell-core` forbids `unsafe` and knows nothing of Windows. Decisions go there, with tests; `platform-windows` carries them out.
 - Every `unsafe` block has a `// SAFETY:` line.
-- No text of the UI in the code: all in `shell/shell-core/src/i18n/`, six languages, checked by a test.
+- No text of the UI in the code: all in `shell/shell-core/src/i18n/`, in English only, the owner's choice: no other languages.
 - One thread draws all windows. What takes time runs on its own thread and wakes the windows (`AppWakeHandle`). WebView2 may only be touched from the drawing thread.
 - WebView2 objects: hold on to a collection for as long as its iterator is in use. Letting go early crashed the whole browser once (`tab_weight.rs`).
 - Settings are read with `#[serde(default)]`: a new field never breaks an old file.

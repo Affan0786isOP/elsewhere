@@ -5,7 +5,7 @@
 use mako_ui::canvas::Canvas;
 use mako_ui::geom::RectF;
 use mako_ui::motion::MotionPreference;
-use shell_core::i18n::{Language, fill};
+use shell_core::i18n::{fill};
 use shell_core::sonari::settings::site_key;
 use shell_core::sonari::translate as tongues;
 use shell_ui::{GlassMenuIcon, WebIcon};
@@ -289,7 +289,7 @@ impl SonariApp {
         };
         let t = self.strings();
         let palette = self.tokens_on(self.top_layer.as_ref());
-        let (s, field, titled) = (self.scale, self.layout.address, self.lang == Language::PtBr);
+        let (s, field) = (self.scale, self.layout.address);
         let Some(card) = self.translation.card.as_mut() else {
             return false;
         };
@@ -298,7 +298,7 @@ impl SonariApp {
         let Some(button) = card.from else {
             return false;
         };
-        let geom = translate_card::geometry(&mut self.scene.text, t, titled, &say, button, field.bottom(), self.layout.width, s);
+        let geom = translate_card::geometry(&mut self.scene.text, t, &say, button, field.bottom(), self.layout.width, s);
         let (w, h) = (geom.layer.width as usize, geom.layer.height as usize);
         self.list_pixels.clear();
         self.list_pixels.resize(w * h, 0);

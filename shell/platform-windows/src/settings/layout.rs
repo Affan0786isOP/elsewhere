@@ -3,7 +3,7 @@ use shell_core::i18n::SettingsStrings;
 use shell_core::{
     AccentColor, AppExe, Appearance, BatteryDisplayMode, DockAppsScope, DockDisplays, DockEdge,
     DockEdgeLight, DockHideMode, DockPosition, DockPreferences, GlassMode, GlassParameter, GlassPreset, InterfaceTheme,
-    LAUNCHER_PLACES, Language, LanguagePreference, LauncherCard, LauncherSize, LauncherStyle, LauncherTab,
+    LAUNCHER_PLACES, Language, LauncherCard, LauncherSize, LauncherStyle, LauncherTab,
     MenuBarBackground, MenuBarEventMode, MenuBarHideMode, MenuBarShape, MenuBarStyle, MenuBarTone, SpotlightHotkey,
     TrayDisplayMode, WallpaperFit,
 };
@@ -398,7 +398,7 @@ pub(super) enum Control {
     /// Menu Bar → `Show Now Playing` compact media pill.
     MenuBarNowPlaying,
     /// General → the language all of Mako speaks.
-    Language(LanguagePreference),
+    Language(Language),
     /// General → `Start Mako at login`.
     GeneralAutostart,
     /// General → `Replace Windows taskbar`.
@@ -1676,14 +1676,7 @@ impl Layout {
             sections.push((t.language_region, RectF::new(content_x, y, card_w, 18.0)));
             y += 24.0;
             let top = y;
-            let mut choices = vec![(
-                Control::Language(LanguagePreference::Auto),
-                t.language_system,
-            )];
-            // Each by its own name, so it is found from a language one cannot read.
-            choices.extend(
-                Language::ALL.map(|lang| (Control::Language(lang.into()), lang.native_name())),
-            );
+            let choices = [(Control::Language(Language::EnUs), "English")];
             let (row, bottom) = popup_row(
                 Popup::Language,
                 t.language,
@@ -3419,27 +3412,7 @@ mod tests {
             let general = Layout::new(780, 720, 1.0, 0.0, Page::General, t);
             assert_eq!(
                 general.popup(Popup::Language).unwrap().choices,
-                [
-                    (
-                        Control::Language(LanguagePreference::Auto),
-                        t.language_system
-                    ),
-                    (Control::Language(LanguagePreference::EnUs), "English"),
-                    (Control::Language(LanguagePreference::DeDe), "Deutsch"),
-                    (
-                        Control::Language(LanguagePreference::EsEs),
-                        Language::EsEs.native_name()
-                    ),
-                    (
-                        Control::Language(LanguagePreference::FrFr),
-                        Language::FrFr.native_name()
-                    ),
-                    (Control::Language(LanguagePreference::ItIt), "Italiano"),
-                    (
-                        Control::Language(LanguagePreference::PtBr),
-                        Language::PtBr.native_name()
-                    ),
-                ]
+                [(Control::Language(Language::EnUs), "English")]
             );
             for (control, rect) in &general.controls {
                 assert_eq!(

@@ -1,9 +1,9 @@
 use std::sync::OnceLock;
 
-use shell_core::{Language, MonitorMetrics, ScreenRect, WindowId};
+use shell_core::{MonitorMetrics, ScreenRect, WindowId};
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows::Win32::Globalization::{
-    GetLocaleInfoEx, GetUserDefaultLocaleName, GetUserPreferredUILanguages, LOCALE_SSHORTTIME, MUI_LANGUAGE_NAME,
+    GetLocaleInfoEx, GetUserPreferredUILanguages, LOCALE_SSHORTTIME, MUI_LANGUAGE_NAME,
 };
 use windows::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST,
@@ -278,19 +278,6 @@ pub fn pointer_monitor(monitors: &[MonitorEntry]) -> Option<MonitorEntry> {
     // SAFETY: Read-only query into a stack local.
     unsafe { GetCursorPos(&mut at) }.ok()?;
     monitor_at(monitors, at.x, at.y)
-}
-
-/// Detects the current Windows user UI language (`pt-BR` vs `en-US`).
-pub fn system_ui_language() -> Language {
-    let mut buf = [0u16; 85];
-    // SAFETY: Valid fixed-size UTF-16 buffer for `GetUserDefaultLocaleName`.
-    let len = unsafe { GetUserDefaultLocaleName(&mut buf) };
-    if len > 1 {
-        let tag = String::from_utf16_lossy(&buf[..(len as usize - 1)]);
-        Language::from_locale_tag(&tag)
-    } else {
-        Language::EnUs
-    }
 }
 
 /// The language Windows shows itself in (`ja-JP`), whether Mako speaks it or not; empty when it does

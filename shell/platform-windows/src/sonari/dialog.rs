@@ -1013,7 +1013,7 @@ mod tests {
         use shell_ports::FontSourcePort;
         let mut text = TextEngine::from_system_fonts(&Win32FontSource.load_ui_fonts());
         let mut s = sheet(AskKind::Password(login()));
-        for (lang, scale) in [(Language::PtBr, 1.0), (Language::EnUs, 1.5), (Language::PtBr, 2.0)] {
+        for (lang, scale) in [(Language::EnUs, 1.0), (Language::EnUs, 1.5), (Language::EnUs, 2.0)] {
             let words = words(sonari_strings_in(lang), &s.ask);
             assert!(words.message.contains("ana@example.com") && !words.message.contains("segredo"));
             for (w, h) in [(1280.0, 720.0), (420.0, 260.0)] {
@@ -1051,7 +1051,7 @@ mod tests {
         let mut text = TextEngine::from_system_fonts(&Win32FontSource.load_ui_fonts());
         let mut s = sheet(AskKind::Files);
         s.ask.origin = "downloads.a-very-long-name-for-a-site.example.com".into();
-        for lang in [Language::EnUs, Language::PtBr, Language::DeDe, Language::EsEs, Language::FrFr, Language::ItIt] {
+        for lang in [Language::EnUs] {
             let words = words(sonari_strings_in(lang), &s.ask);
             for scale in [1.0, 1.5, 2.0] {
                 for (w, h) in [(1280.0, 720.0), (420.0, 230.0), (320.0, 270.0)] {
@@ -1191,7 +1191,7 @@ mod tests {
         let dir = std::env::var_os("MAKO_SETTINGS_SNAPSHOT_DIR")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(std::env::temp_dir);
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let (w, h) = (900usize, 460usize);
         let asks = [
             ("permission", AskKind::Permission(PermissionKind::Location), ""),

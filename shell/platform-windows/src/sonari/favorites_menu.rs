@@ -769,7 +769,7 @@ mod tests {
         use shell_core::sonari::library::Library;
         use shell_ports::FontSourcePort;
         let dir = std::env::var_os("MAKO_SETTINGS_SNAPSHOT_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let library = Library::from_json(
             r#"{"favorites":[
                 {"title":"GitHub","url":"https://github.com/","id":1},

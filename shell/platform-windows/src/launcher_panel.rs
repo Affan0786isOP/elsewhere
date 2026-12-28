@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use shell_core::i18n::{finder_strings, settings_strings, with_language};
+use shell_core::i18n::{finder_strings, settings_strings};
 use shell_core::{
     AppKind, ControlCenterState, DockThemeMode, IconBitmap, Language, LauncherCard,
     LauncherPreferences, LauncherStyle, LauncherTab, ScreenRect, SpotlightAction, SpotlightEntry, SpotlightItem,
@@ -2520,7 +2520,7 @@ impl GlassPanelController for LauncherPanel {
         let Some(control) = self.hit(lx, ly) else {
             return PanelAction::None;
         };
-        let f = with_language(self.lang, finder_strings);
+        let f = finder_strings();
         let u = ui_strings(self.lang);
         let path_menu = |target: &str| {
             let mut entries = vec![menu_item(LAUNCHER_CTX_OPEN, f.open, GlassMenuIcon::Open, false)];

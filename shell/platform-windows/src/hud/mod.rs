@@ -56,7 +56,7 @@ use crate::live_backdrop::WM_APP_LIVE_FRAME;
 use crate::menu_styler::MenuPalette;
 use crate::system_status::MediaWatcher;
 use crate::tracker::ComStaGuard;
-use crate::{primary_monitor_metrics, system_ui_language};
+use crate::{primary_monitor_metrics};
 
 use self::audio_watch::AudioWatcher;
 use self::key_hook::{HudKeyAction, VolumeKeyHook};
@@ -664,7 +664,6 @@ fn start_media_watcher(service_hwnd: HWND) -> MediaWatcher {
 struct HudRuntime {
     service_hwnd: HWND,
     look: AlertLook,
-    system_lang: Language,
     enabled: bool,
     media_enabled: bool,
     capture: Option<CaptureSource>,
@@ -717,7 +716,6 @@ impl HudRuntime {
         Self {
             service_hwnd,
             look,
-            system_lang: system_ui_language(),
             enabled,
             media_enabled,
             capture,
@@ -738,7 +736,7 @@ impl HudRuntime {
     }
 
     fn resolved_lang(&self) -> Language {
-        self.look.appearance.menu_bar.language.resolve(self.system_lang)
+        self.look.appearance.menu_bar.language
     }
 
     fn clear_hold_timer(&mut self) {

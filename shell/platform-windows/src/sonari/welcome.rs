@@ -57,7 +57,6 @@ pub(super) const LAYOUTS: [TabLayout; 3] = [TabLayout::Top, TabLayout::Separate,
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Step {
     #[default]
-    Language,
     Look,
     Import,
     Basics,
@@ -105,12 +104,11 @@ impl Path {
 }
 
 impl Step {
-    pub(super) const ALL: [Self; 6] = [Self::Language, Self::Look, Self::Import, Self::Basics, Self::Tongues, Self::Done];
+    pub(super) const ALL: [Self; 5] = [Self::Look, Self::Import, Self::Basics, Self::Tongues, Self::Done];
 
     fn title(self, t: &SonariStrings) -> &'static str {
         match self {
-            Self::Language => t.welcome_title,
-            Self::Look => t.welcome_look,
+            Self::Look => t.welcome_title,
             Self::Import => t.welcome_import,
             Self::Basics => t.welcome_basics,
             Self::Tongues => t.tr_welcome,
@@ -122,7 +120,6 @@ impl Step {
     fn detail(self, t: &SonariStrings) -> String {
         let said = match self {
             Self::News => return fill(t.news_version, &[&news::OF]),
-            Self::Language => t.welcome_detail,
             Self::Look => t.welcome_look_detail,
             Self::Import => t.welcome_import_detail,
             Self::Basics => t.welcome_basics_detail,
@@ -136,8 +133,7 @@ impl Step {
     /// languages the sign of the translation.
     fn symbol(self) -> char {
         match self {
-            Self::Language | Self::Tongues | Self::News => cup::GLOBE,
-            Self::Look => cup::CIRCLE_LEFTHALF_FILL,
+            Self::Look | Self::Tongues | Self::News => cup::GLOBE,
             Self::Import => cup::ARROW_DOWN_CIRCLE,
             Self::Basics => cup::SLIDER_HORIZONTAL_3,
             Self::Done => cup::CHECKMARK,
@@ -148,7 +144,6 @@ impl Step {
 /// Something that answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Part {
-    Language(usize),
     Theme(usize),
     Layout(usize),
     Import(usize),
@@ -171,7 +166,6 @@ impl Part {
     /// The set of choices it is one of, of which one is taken: the arrows go through it.
     fn group(self) -> Option<fn(usize) -> Self> {
         match self {
-            Self::Language(_) => Some(Self::Language),
             Self::Theme(_) => Some(Self::Theme),
             Self::Layout(_) => Some(Self::Layout),
             Self::Engine(_) => Some(Self::Engine),
@@ -249,8 +243,6 @@ pub(super) struct Foot {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Page {
     pub step: Step,
-    pub languages: Vec<&'static str>,
-    pub language: usize,
     pub theme: usize,
     pub layout: usize,
     pub browsers: Vec<(Browser, &'static str, Bringing)>,
@@ -369,7 +361,6 @@ impl Page {
     /// The parts of the page itself, in order.
     fn parts(&self) -> Vec<Part> {
         match self.step {
-            Step::Language => (0..self.languages.len()).map(Part::Language).collect(),
             Step::Look => {
                 let mut parts: Vec<Part> = (0..3).map(Part::Theme).collect();
                 parts.extend((0..3).map(Part::Layout));
@@ -406,7 +397,6 @@ impl Page {
     /// Whether `part` is what is chosen of its group.
     fn chosen(&self, part: Part) -> bool {
         match part {
-            Part::Language(n) => n == self.language,
             Part::Theme(n) => n == self.theme,
             Part::Layout(n) => n == self.layout,
             Part::Engine(n) => Some(n) == self.engine,
@@ -580,7 +570,6 @@ impl Geom {
         tile.or_else(|| {
             let row = self.rows.iter().find(|row| row.part == Some(part))?;
             Some(match part {
-                Part::Language(_) => row.rect,
                 _ => row.control,
             })
         })
@@ -727,19 +716,6 @@ fn content(pen: &mut Pen<'_>, geom: &mut Geom, page: &Page, t: &SonariStrings, y
         (((width - w) * 0.5).round(), w)
     };
     match page.step {
-        Step::Language => {
-            let check = pen.px(18.0);
-            let row = |(n, name): (usize, &&'static str)| RowPlan {
-                part: Some(Part::Language(n)),
-                label: name,
-                lead: 0.0,
-                height: 36.0,
-                control: (check, check),
-            };
-            let rows: Vec<RowPlan<'_>> = page.languages.iter().enumerate().map(row).collect();
-            let place = column(pen.px(360.0));
-            pen.card(geom, y, place, &rows)
-        }
         Step::Look => {
             let (x, w) = column(pen.px(500.0));
             let gap = pen.px(22.0);
@@ -1027,7 +1003,7 @@ pub(super) fn draw_page(
     let (palette, s) = (&look.palette, look.s);
     let low = geom.picture.is_none();
     if let Some(rect) = geom.picture {
-        match look.app.filter(|_| matches!(page.step, Step::Language | Step::News)) {
+        match look.app.filter(|_| matches!(page.step, Step::Look | Step::News)) {
             Some(icon) => canvas.blit_bitmap(icon, rect, 1.0),
             None if page.step == Step::Tongues => draw_sign(canvas, rect, palette.blue, s),
             None => draw_symbol(canvas, glyphs, page.step, rect, palette, s),
@@ -1103,15 +1079,7 @@ pub(super) fn draw_page(
     for (n, row) in geom.rows.iter().enumerate() {
         let (rect, control) = (up(row.rect), up(row.control));
         let over = row.part.is_some() && page.hover == row.part;
-        if let Some(part @ Part::Language(_)) = row.part {
-            let well = inflate(rect, -(4.0 * s).round());
-            let radius = ((CARD_RADIUS - 4.0) * s).round();
-            if over {
-                canvas.fill_rounded_rect(well, radius, palette.row_hover);
-            }
-            ring(canvas, part, well, radius);
-        }
-        if n < last && !matches!(row.part, Some(Part::Language(_))) {
+        if n < last {
             let hair = s.round().max(1.0);
             let x = row.label.rect.x;
             canvas.fill_rect(RectF::new(x, rect.bottom() - hair, rect.right() - x - 14.0 * s, hair), palette.separator);
@@ -1122,10 +1090,6 @@ pub(super) fn draw_page(
         }
         let mark = (rect.x + 14.0 * s + 12.0 * s, rect.center_y());
         match row.part {
-            Some(Part::Language(at)) if at == page.language => {
-                let mask = glyphs.mask(cup::CHECKMARK, (15.0 * s).round() as u32);
-                canvas.blit_centered_mask(mask, control.center_x(), control.center_y(), accent);
-            }
             Some(part @ Part::Switch(key)) => {
                 let on = page.switch(key).unwrap_or_default();
                 let motion = page.motion.filter(|m| m.control == key);
@@ -1536,8 +1500,6 @@ mod tests {
         ];
         Page {
             step,
-            languages: SonariSettings::languages().into_iter().map(|choice| super::super::language::language_name(choice, t)).collect(),
-            language: 2,
             theme: 0,
             layout: 0,
             browsers: all.into_iter().zip(own).map(|((browser, name), state)| (browser, name, state)).collect(),
@@ -1604,9 +1566,8 @@ mod tests {
             assert_eq!(page.cycle(stops.first().copied(), true), stops.last().copied());
             assert_eq!(page.cycle(None, true), Some(Part::Next));
         }
-        assert_eq!(page(Step::Language, t).stops(), [Part::Language(2), Part::Later, Part::Next]);
         let look = page(Step::Look, t).stops();
-        assert_eq!(look, [Part::Theme(0), Part::Layout(0), Part::Switch(Key::WindowButtons), Part::Switch(Key::ColorInTabBar), Part::Back, Part::Later, Part::Next]);
+        assert_eq!(look, [Part::Theme(0), Part::Layout(0), Part::Switch(Key::WindowButtons), Part::Switch(Key::ColorInTabBar), Part::Later, Part::Next]);
         // With an engine of theirs none is chosen: the first of the set is where Tab stops.
         let own = Page { engine: None, ..page(Step::Basics, t) };
         assert_eq!(own.stops()[0], Part::Engine(0));
@@ -1626,7 +1587,7 @@ mod tests {
 
     #[test]
     fn a_long_folder_name_is_cut_in_its_button() {
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let of = |name: &str| Page { download_folder: name.into(), ..page(Step::Basics, t) }.folder();
         assert_eq!(of("Baixados"), "Baixados");
         assert_eq!(of("coração ".repeat(9).trim_end()).chars().count(), 24, "the space at the cut goes");
@@ -1698,7 +1659,7 @@ mod tests {
                     }
                     let (w, h) = (panel.width as usize, panel.height as usize);
                     let mut px = vec![0u32; w * h];
-                    let look = Look { palette: ThemeTokens::dark(), glass: GlassProfile::default(), s, lang: Language::PtBr, app: None, icons: Vec::new(), plates: None };
+                    let look = Look { palette: ThemeTokens::dark(), glass: GlassProfile::default(), s, lang: Language::EnUs, app: None, icons: Vec::new(), plates: None };
                     text.watch_cut();
                     let mut glyphs = SymbolAtlas::default();
                     draw_page(&mut Canvas::new(&mut px, w, h), &mut text, &mut glyphs, &page, &geom, t, &look);
@@ -1719,7 +1680,7 @@ mod tests {
         for s in [1.0f32, 1.5] {
             let still = page(Step::Tongues, t);
             let geom = geometry(&mut text, &still, t, WIDTH * s, HEIGHT * s, s);
-            let look = Look { palette: ThemeTokens::dark(), glass: GlassProfile::default(), s, lang: Language::PtBr, app: None, icons: Vec::new(), plates: None };
+            let look = Look { palette: ThemeTokens::dark(), glass: GlassProfile::default(), s, lang: Language::EnUs, app: None, icons: Vec::new(), plates: None };
             let (w, h, all) = (geom.width as usize, geom.foot as usize, geom.unrolled());
             let mut rolled = vec![0u32; w * all.foot as usize];
             draw_page(&mut Canvas::new(&mut rolled, w, all.foot as usize), &mut text, &mut glyphs, &still, &all, t, &look);
@@ -1748,7 +1709,7 @@ mod tests {
                 let geom = geometry(&mut text, &page, t, WIDTH * s, HEIGHT * s, s);
                 assert_eq!((geom.dots.width > 0.0, geom.back.is_some(), geom.later.is_some()), (!alone, !alone, !page.asked), "{lang:?} {s}");
                 let (w, h) = (geom.width as usize, geom.height as usize);
-                let look = Look { palette: ThemeTokens::dark(), glass: GlassProfile::default(), s, lang: Language::PtBr, app: None, icons: Vec::new(), plates: None };
+                let look = Look { palette: ThemeTokens::dark(), glass: GlassProfile::default(), s, lang: Language::EnUs, app: None, icons: Vec::new(), plates: None };
                 let mut glyphs = SymbolAtlas::default();
                 for (n, part) in page.parts().into_iter().enumerate() {
                     page.scroll = geom.reveal(part, page.scroll, s);
@@ -1917,10 +1878,10 @@ mod tests {
         let (mut text, mut glyphs) = (texts(), SymbolAtlas::default());
         let plates = news::Plates::open();
         for (lang, dark, s, ats) in [
-            (Language::PtBr, true, 1.0f32, &[0.3f32, 0.7, 1.0, 1.3, news::STILL][..]),
-            (Language::PtBr, false, 1.0, &[news::STILL]),
-            (Language::DeDe, true, 2.0, &[news::STILL]),
-            (Language::FrFr, false, 1.5, &[news::STILL]),
+            (Language::EnUs, true, 1.0f32, &[0.3f32, 0.7, 1.0, 1.3, news::STILL][..]),
+            (Language::EnUs, false, 1.0, &[news::STILL]),
+            (Language::EnUs, true, 2.0, &[news::STILL]),
+            (Language::EnUs, false, 1.5, &[news::STILL]),
         ] {
             let t = sonari_strings_in(lang);
             let palette = if dark { ThemeTokens::dark() } else { ThemeTokens::light() };
@@ -1956,7 +1917,7 @@ mod tests {
         let dir = std::env::var_os("MAKO_SETTINGS_SNAPSHOT_DIR").map_or_else(std::env::temp_dir, std::path::PathBuf::from);
         let mut text = texts();
         let mut glyphs = SymbolAtlas::default();
-        for (lang, dark, s) in [(Language::PtBr, false, 1.0f32), (Language::PtBr, true, 1.0), (Language::DeDe, true, 2.0), (Language::FrFr, false, 2.0)] {
+        for (lang, dark, s) in [(Language::EnUs, false, 1.0f32), (Language::EnUs, true, 1.0), (Language::EnUs, true, 2.0), (Language::EnUs, false, 2.0)] {
             let t = sonari_strings_in(lang);
             let palette = if dark { ThemeTokens::dark() } else { ThemeTokens::light() };
             // The pages beside one another, over a colour like a blurred page's.
@@ -1966,10 +1927,10 @@ mod tests {
             for step in Step::ALL {
                 let mut page = page(step, t);
                 page.focus = Some(if step == Step::Look { Part::Layout(0) } else { Part::Next });
-                page.hover = Some(if step == Step::Language { Part::Language(4) } else { Part::Later });
+                page.hover = Some(Part::Later);
                 page.layout = Path::WHOLE.index(step) % 3;
                 let geom = geometry(&mut text, &page, t, WIDTH * s, HEIGHT * s, s);
-                let look = Look { palette, glass: GlassProfile::default(), s, lang: Language::PtBr, app: None, icons: Vec::new(), plates: None };
+                let look = Look { palette, glass: GlassProfile::default(), s, lang: Language::EnUs, app: None, icons: Vec::new(), plates: None };
                 let mut lay = |x: f32, y: f32, (lw, lh): (f32, f32), draw: &mut dyn FnMut(&mut Canvas<'_>)| {
                     let (lw, lh) = (lw as usize, lh as usize);
                     let mut layer = vec![0u32; lw * lh];

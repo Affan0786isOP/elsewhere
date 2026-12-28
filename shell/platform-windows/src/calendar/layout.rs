@@ -1587,7 +1587,7 @@ mod tests {
     #[test]
     fn the_editor_card_stays_in_the_window_and_covers_what_is_under_it() {
         let data = data();
-        let mut editor = Editor::new_event(&data, DAY.at(9, 0), Language::PtBr, true);
+        let mut editor = Editor::new_event(&data, DAY.at(9, 0), Language::EnUs, true);
         for (width, height, scale) in [(1040, 700, 1.0), (880, 560, 1.0), (1760, 1120, 2.0)] {
             let layout = layout_at(&data, width, height, scale, Some(&editor));
             let card = layout.editor.as_ref().unwrap();
@@ -1816,7 +1816,7 @@ mod tests {
     fn the_editor_points_at_the_event_among_the_hours() {
         let data = data();
         let dentist = &data.events[1];
-        let editor = Editor::for_event(&data, dentist, DAY.at(15, 0), Language::PtBr, true);
+        let editor = Editor::for_event(&data, dentist, DAY.at(15, 0), Language::EnUs, true);
         for view in [CalendarView::Week, CalendarView::Day] {
             let layout = layout_in(&data, view, 1040, 700, 1.0, Some(&editor));
             let block = layout
@@ -1838,7 +1838,7 @@ mod tests {
             }
         }
         // A new event points at where it would go.
-        let editor = Editor::new_event(&data, DAY.at(11, 0), Language::PtBr, true);
+        let editor = Editor::new_event(&data, DAY.at(11, 0), Language::EnUs, true);
         let layout = layout_in(&data, CalendarView::Day, 1040, 700, 1.0, Some(&editor));
         let timeline = layout.timeline.as_ref().unwrap();
         let anchor = layout.editor.as_ref().unwrap().anchor.unwrap();

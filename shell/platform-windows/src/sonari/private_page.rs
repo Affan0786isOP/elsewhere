@@ -282,7 +282,7 @@ mod tests {
             for s in [1.0, 1.25, 1.5, 2.0] {
                 for (w, h) in [(560.0, 290.0), (300.0, 290.0), (900.0, 600.0), (1920.0, 960.0), (420.0, 1000.0)] {
                     let page = RectF::new(37.0, 88.0, w * s, h * s);
-                    let locked = lang == Language::DeDe || w < 400.0;
+                    let locked = w < 400.0;
                     let geom = geometry(&mut text, t, page, s, locked);
                     if let Some(button) = geom.unlock {
                         assert!(button.x >= page.x && button.right() <= page.right() && button.bottom() <= page.bottom(), "{lang:?} {w}x{h} at {s}: {button:?}");
@@ -382,7 +382,7 @@ mod tests {
         let palette = super::super::tokens(&shell_core::Appearance::default(), true);
         let mut text = engine();
         let looks = [("aside", ASIDE, 0.0), ("left", (-1.0, 0.3), 0.0), ("hello", (0.0, 0.3), HAT_UP), ("locked", ASIDE, 0.0)];
-        for (lang, s, w, h) in [(Language::PtBr, 1.0, 1100, 760), (Language::DeDe, 1.5, 1100, 760), (Language::EnUs, 2.0, 1100, 760), (Language::PtBr, 1.0, 560, 290)] {
+        for (lang, s, w, h) in [(Language::EnUs, 1.0, 1100, 760), (Language::EnUs, 1.5, 1100, 760), (Language::EnUs, 2.0, 1100, 760), (Language::EnUs, 1.0, 560, 290)] {
             let (pw, ph) = ((w as f32 * s) as usize, (h as f32 * s) as usize);
             let page = RectF::new(0.0, 0.0, pw as f32, ph as f32);
             let t = sonari_strings_in(lang);

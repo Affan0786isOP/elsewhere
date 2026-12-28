@@ -13,7 +13,6 @@ use super::reader::{Listen, ReaderSettings};
 use super::translate::TranslateSettings;
 use super::web_apps::CallKeys;
 use super::{BLANK_URL, START_URL, encode_query};
-use crate::i18n::{Language, LanguagePreference};
 
 /// How a window opens when Sonari starts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -836,8 +835,6 @@ pub struct SonariSettings {
     /// How pages are read out loud.
     pub listen: Listen,
     // Languages
-    /// The language Sonari itself speaks; none is Mako's.
-    pub language: Option<LanguagePreference>,
     /// The one pages are asked in; empty is Sonari's own.
     pub page_language: String,
     // System
@@ -982,23 +979,15 @@ impl SonariSettings {
         self.welcomed && Version::parse(&self.news_told).is_none_or(|told| told < version)
     }
 
-    /// What a profile that has nothing yet starts with: the welcome screen to come and, where
-    /// Mako has no language of its own to take, the language Windows is in.
-    pub fn first_run(mako_here: bool) -> Self {
+    /// What a profile that has nothing yet starts with: the welcome screen to come.
+    pub fn first_run() -> Self {
         Self {
-            language: (!mako_here).then_some(LanguagePreference::Auto),
             welcomed: false,
             ..Self::default()
         }
     }
 
-    /// What Sonari can speak, as a list has it: Mako's language, Windows', then each of them.
-    pub fn languages() -> Vec<Option<LanguagePreference>> {
-        let own = Language::ALL.into_iter().map(|lang| Some(LanguagePreference::from(lang)));
-        [None, Some(LanguagePreference::Auto)].into_iter().chain(own).collect()
-    }
-
-    /// Every setting as it came, but the language, as a reset is not to be read in another one, the
+    /// Every setting as it came, but the
     /// Start Page's pages, which have a reset of their own, and the profiles, which are the user's
     /// and no setting.
     pub fn reset(&mut self) {
@@ -1008,12 +997,7 @@ impl SonariSettings {
         let translate = TranslateSettings { offered: self.translate.offered, ..Default::default() };
         // Nor have the news, told once.
         let news_told = std::mem::take(&mut self.news_told);
-        *self = Self { language: self.language, start_pages, profiles, translate, news_told, ..Self::default() };
-    }
-
-    /// The language Sonari speaks, where Mako speaks `mako` and Windows is in `windows`.
-    pub fn spoken(&self, mako: LanguagePreference, windows: Language) -> Language {
-        self.language.unwrap_or(mako).resolve(windows)
+        *self = Self { start_pages, profiles, translate, news_told, ..Self::default() };
     }
 
     /// The engine added by the user that is searched with, when one is.
@@ -1140,7 +1124,6 @@ impl Default for SonariSettings {
             downloads_in_parts: true,
             captures: Captures::default(),
             listen: Listen::default(),
-            language: None,
             page_language: String::new(),
             hardware_acceleration: true,
             user_agent: UserAgent::Default,
@@ -1700,21 +1683,15 @@ mod tests {
     }
 
     #[test]
-    fn a_profile_from_before_the_welcome_screen_is_not_welcomed_and_speaks_as_mako() {
-        use super::*;
+    fn a_profile_from_before_the_welcome_screen_is_not_welcomed() {
         let old: SonariSettings = serde_json::from_str("{}").unwrap();
         assert!(old.welcomed);
-        assert_eq!(old.language, None);
-        assert_eq!(old.spoken(LanguagePreference::PtBr, Language::FrFr), Language::PtBr);
-        assert_eq!(old.spoken(LanguagePreference::Auto, Language::FrFr), Language::FrFr);
 
-        let new = SonariSettings::first_run(true);
-        assert!(!new.welcomed && new.language.is_none());
-        let alone = SonariSettings::first_run(false);
-        assert_eq!(alone.spoken(LanguagePreference::EnUs, Language::ItIt), Language::ItIt, "Windows' own");
+        let new = SonariSettings::first_run();
+        assert!(!new.welcomed);
         // It is kept from one run to the next.
-        let again: SonariSettings = serde_json::from_str(&serde_json::to_string(&alone).unwrap()).unwrap();
-        assert_eq!(again, alone);
+        let again: SonariSettings = serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
+        assert_eq!(again, new);
     }
 
     #[test]
@@ -1729,26 +1706,15 @@ mod tests {
         assert!(!old.has_news(of("1.0.4")), "a reset does not bring them back");
         old.news_told = "what".into();
         assert!(old.has_news(of("1.0.4")));
-        assert!(!SonariSettings::first_run(true).has_news(of("1.0.4")), "all of it is new to them");
+        assert!(!SonariSettings::first_run().has_news(of("1.0.4")), "all of it is new to them");
     }
 
     #[test]
-    fn a_reset_leaves_the_language_and_does_not_bring_the_welcome_back() {
-        use super::*;
-        let mut set = SonariSettings { language: Some(LanguagePreference::DeDe), favorites_bar: false, ..SonariSettings::default() };
+    fn a_reset_does_not_bring_the_welcome_back() {
+        let mut set = SonariSettings { favorites_bar: false, ..SonariSettings::default() };
         set.reset();
-        assert_eq!(set, SonariSettings { language: Some(LanguagePreference::DeDe), ..SonariSettings::default() });
+        assert_eq!(set, SonariSettings::default());
         assert!(set.welcomed);
-        assert_eq!(set.spoken(LanguagePreference::EnUs, Language::FrFr), Language::DeDe);
-    }
-
-    #[test]
-    fn every_language_can_be_chosen_once() {
-        use super::*;
-        let all = SonariSettings::languages();
-        assert_eq!(all[..2], [None, Some(LanguagePreference::Auto)]);
-        let spoken: Vec<Language> = all[2..].iter().map(|choice| choice.unwrap().resolve(Language::default())).collect();
-        assert_eq!(spoken, Language::ALL);
     }
 
     #[test]

@@ -67,7 +67,7 @@ use crate::menu_styler::MenuPalette;
 use crate::system_status::{LocalClockNow, query_dnd_enabled};
 use crate::{
     default_calendar_data_path, default_dock_config_path, primary_monitor_metrics,
-    system_prefers_24h_clock, system_ui_language,
+    system_prefers_24h_clock,
 };
 
 /// The longest the service sleeps without looking: a daylight saving change sends no message.
@@ -719,7 +719,6 @@ fn look_language(look: &AlertLook) -> shell_core::Language {
     look.appearance
         .menu_bar
         .language
-        .resolve(system_ui_language())
 }
 
 fn banner_look(look: &AlertLook, dark: bool, plain: bool) -> BannerLook {
@@ -1373,7 +1372,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let gpu = HeadlessMenuGpu::new().expect("headless D3D11 device");
         let mut text = TextEngine::from_system_fonts(&Win32FontSource.load_ui_fonts());
-        let strings = calendar_strings(shell_core::Language::PtBr);
+        let strings = calendar_strings(shell_core::Language::EnUs);
         let ring = Alert {
             due: Due {
                 kind: DueKind::Alarm(1),

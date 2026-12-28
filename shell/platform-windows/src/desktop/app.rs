@@ -21,8 +21,7 @@ use desktop_ui::{
 use mako_ui::{RectF, TextEngine};
 use shell_core::{
     Appearance, DesktopPreferences, DockConfig, DockTheme, ScreenRect, SettingsPage,
-    set_active_language,
-};
+    };
 use shell_ipc::{DesktopMessage, FinderMessage};
 use shell_ports::{FilesystemPort, FontSourcePort, PortError};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, WPARAM};
@@ -49,7 +48,7 @@ use super::{quick_look, shell_open, stacking};
 use crate::dcomp::DCompContext;
 use crate::dock_capture::CaptureSource;
 use crate::dpi::{
-    displays, enable_per_monitor_v2, system_ui_language, trim_process_working_set,
+    displays, enable_per_monitor_v2, trim_process_working_set,
 };
 use crate::finder_fonts::Win32FontSource;
 use crate::app_window::windows_apps_use_dark_theme;
@@ -647,8 +646,6 @@ impl App {
                     WAITING.with_borrow_mut(|waiting| waiting.push_back(Input::Quit));
                     return;
                 }
-                let language = appearance.menu_bar.language.resolve(system_ui_language());
-                let spoke = set_active_language(language);
                 self.appearance = appearance;
                 self.look = Look::new(&appearance, self.os_dark);
                 self.ui.set_reduced_motion(
@@ -658,11 +655,6 @@ impl App {
                 let effects = self.ui.set_prefs(appearance.desktop);
                 self.follow(effects);
                 self.ask_for_infos();
-                if spoke {
-                    // Kinds, stacks and disks say their names again.
-                    self.files.look_at_files();
-                    self.files.look_at_disks();
-                }
             }
             DesktopMessage::TagsChanged => self.files.look_at_files(),
             DesktopMessage::Quit => {
@@ -1317,7 +1309,6 @@ pub fn run_desktop_app() -> Result<(), PortError> {
         .and_then(|text| DockConfig::from_json_str(&text).ok())
         .unwrap_or_default()
         .appearance();
-    set_active_language(appearance.menu_bar.language.resolve(system_ui_language()));
     if !appearance.desktop.enabled && !options.on && !options.is_test() {
         return Ok(());
     }

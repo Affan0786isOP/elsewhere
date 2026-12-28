@@ -1125,9 +1125,9 @@ mod tests {
         let library = library();
         let said = |id: u64, lang: Language| holds(sonari_strings_in(lang), library.favorites_in(id).unwrap_or_default());
         assert_eq!(said(TOP, Language::EnUs), "2 pages, 1 folder");
-        assert_eq!(said(2, Language::PtBr), "1 página, 1 pasta");
+        assert_eq!(said(2, Language::EnUs), "1 page, 1 folder");
         assert_eq!(said(4, Language::EnUs), "1 page", "no folders are not counted out");
-        assert_eq!(holds(sonari_strings_in(Language::PtBr), &[]), "Vazia");
+        assert_eq!(holds(sonari_strings_in(Language::EnUs), &[]), "Empty");
     }
 
     #[test]
@@ -1215,7 +1215,7 @@ mod tests {
 
     #[test]
     fn the_questions_ask_for_what_they_need() {
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let edit = FavoriteAsk::Edit { id: 1, name: "GitHub".into(), address: "https://github.com/".into() };
         assert_eq!(edit.fields(), ["GitHub", "https://github.com/"]);
         assert_eq!(FavoriteAsk::Rename { id: 2, name: "Dev".into() }.fields(), ["Dev"]);

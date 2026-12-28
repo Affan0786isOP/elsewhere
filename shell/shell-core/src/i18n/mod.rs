@@ -1,176 +1,62 @@
-//! Everything Mako says, in every language it speaks.
-//!
-//! Each language is one file beside this one ([`en_us`], [`pt_br`]…) holding the same catalogs;
-//! a text missing from one of them does not compile. To add a language: copy `en_us.rs`,
-//! translate it, add its [`Language`] (and [`LanguagePreference`]), and follow the compiler to
-//! the few places that form dates and numbers by language.
+//! Everything Mako says, in English, the only language it speaks: the texts are in [`en_us`].
 //!
 //! No text a user reads is written anywhere else: code takes it from [`ui_strings`],
 //! [`calendar_strings`], [`settings_strings`] or [`finder_strings`]. Texts with something to
-//! fill in hold `{0}`, `{1}`… in the order the language wants them; [`fill`] puts it there.
+//! fill in hold `{0}`, `{1}`… in the order the text wants them; [`fill`] puts it there.
 //!
 //! [`calendar_strings`]: crate::calendar::strings::calendar_strings
 
-use std::cell::Cell;
 use std::fmt::Display;
-use std::sync::atomic::{AtomicU8, Ordering};
 
 use serde::{Deserialize, Serialize};
 
-pub mod de_de;
 pub mod en_us;
-pub mod es_es;
 pub mod format;
-pub mod fr_fr;
-pub mod it_it;
-pub mod pt_br;
 
-/// A language Mako speaks.
+/// The language Mako speaks. There is only English: the type stays as what the texts, dates and
+/// numbers are asked in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", from = "serde::de::IgnoredAny")]
 pub enum Language {
-    PtBr,
     #[default]
     EnUs,
-    EsEs,
-    FrFr,
-    DeDe,
-    ItIt,
+}
+
+/// What was kept when there were six languages is read as English, not as a broken file.
+impl From<serde::de::IgnoredAny> for Language {
+    fn from(_: serde::de::IgnoredAny) -> Self {
+        Self::EnUs
+    }
 }
 
 impl Language {
-    /// In the order a list of languages shows them: English, which it starts in, then by name.
-    pub const ALL: [Self; 6] = [Self::EnUs, Self::DeDe, Self::EsEs, Self::FrFr, Self::ItIt, Self::PtBr];
-
-    /// Resolves a Windows/BCP-47 locale tag (e.g. `"pt-BR"`, `"pt"`, `"en-US"`) to a supported `Language`.
-    pub fn from_locale_tag(tag: &str) -> Self {
-        let lower = tag.trim().to_ascii_lowercase();
-        match lower.split(['-', '_']).next().unwrap_or_default() {
-            "pt" => Self::PtBr,
-            "es" => Self::EsEs,
-            "fr" => Self::FrFr,
-            "de" => Self::DeDe,
-            "it" => Self::ItIt,
-            _ => Self::EnUs,
-        }
-    }
+    pub const ALL: [Self; 1] = [Self::EnUs];
 
     pub const fn code(self) -> &'static str {
         match self {
-            Self::PtBr => "pt-BR",
             Self::EnUs => "en-US",
-            Self::EsEs => "es-ES",
-            Self::FrFr => "fr-FR",
-            Self::DeDe => "de-DE",
-            Self::ItIt => "it-IT",
-        }
-    }
-
-    /// The language's name in itself, as a list of languages shows it.
-    pub const fn native_name(self) -> &'static str {
-        match self {
-            Self::PtBr => "Portugu\u{ea}s",
-            Self::EnUs => "English",
-            Self::EsEs => "Espa\u{f1}ol",
-            Self::FrFr => "Fran\u{e7}ais",
-            Self::DeDe => "Deutsch",
-            Self::ItIt => "Italiano",
         }
     }
 
     /// Whether the clock runs to 24 hours where the language is spoken.
     pub const fn uses_24h(self) -> bool {
-        !matches!(self, Self::EnUs)
+        false
     }
 
-    /// Whether `count` things are said as one: in French none is too ("0 page").
+    /// Whether `count` things are said as one.
     pub const fn says_as_one(self, count: usize) -> bool {
-        count == 1 || (count == 0 && matches!(self, Self::FrFr))
+        count == 1
     }
 }
 
-/// User preference for UI language persisted in `dock.json`: English unless another is chosen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum LanguagePreference {
-    /// The language Windows is in.
-    Auto,
-    PtBr,
-    #[default]
-    EnUs,
-    EsEs,
-    FrFr,
-    DeDe,
-    ItIt,
-}
-
-impl LanguagePreference {
-    pub const fn resolve(self, system_lang: Language) -> Language {
-        match self {
-            Self::Auto => system_lang,
-            Self::PtBr => Language::PtBr,
-            Self::EnUs => Language::EnUs,
-            Self::EsEs => Language::EsEs,
-            Self::FrFr => Language::FrFr,
-            Self::DeDe => Language::DeDe,
-            Self::ItIt => Language::ItIt,
-        }
-    }
-}
-
-impl From<Language> for LanguagePreference {
-    fn from(lang: Language) -> Self {
-        match lang {
-            Language::PtBr => Self::PtBr,
-            Language::EnUs => Self::EnUs,
-            Language::EsEs => Self::EsEs,
-            Language::FrFr => Self::FrFr,
-            Language::DeDe => Self::DeDe,
-            Language::ItIt => Self::ItIt,
-        }
-    }
-}
-
-/// The language this process speaks, for the apps whose texts are made far from any setting
-/// (Finder's file kinds, its workers' errors). An app sets it as it starts and when the
-/// preference changes.
-static ACTIVE: AtomicU8 = AtomicU8::new(Language::EnUs as u8);
-
-thread_local! {
-    static SCOPED: Cell<Option<Language>> = const { Cell::new(None) };
-}
-
-/// Makes `lang` the language of this process. Returns whether it changed.
-pub fn set_active_language(lang: Language) -> bool {
-    ACTIVE.swap(lang as u8, Ordering::Relaxed) != lang as u8
-}
-
-/// The language this process speaks.
-pub fn active_language() -> Language {
-    SCOPED.get().unwrap_or_else(|| {
-        let active = ACTIVE.load(Ordering::Relaxed);
-        Language::ALL
-            .into_iter()
-            .find(|lang| *lang as u8 == active)
-            .unwrap_or_default()
-    })
-}
-
-/// Runs `act` with this thread speaking `lang`, whatever the process speaks.
-pub fn with_language<T>(lang: Language, act: impl FnOnce() -> T) -> T {
-    struct Restore(Option<Language>);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            SCOPED.set(self.0);
-        }
-    }
-    let _restore = Restore(SCOPED.replace(Some(lang)));
-    act()
+/// The language this program speaks.
+pub const fn active_language() -> Language {
+    Language::EnUs
 }
 
 /// `count` things in the words for one or for many, whichever this process's language wants.
 pub fn counted(count: usize, one: &str, many: &str) -> String {
-    let words = if active_language().says_as_one(count) { one } else { many };
+    let words = if Language::EnUs.says_as_one(count) { one } else { many };
     fill(words, &[&count])
 }
 
@@ -1490,10 +1376,7 @@ catalog! {
         downloads_show_done,
         downloads_in_parts,
         page_language,
-        app_language,
-        language_mako,
         language_sonari,
-        language_windows,
         spell_check,
         translate,
         live_caption,
@@ -1618,8 +1501,6 @@ catalog! {
         import_passwords_none,
         import_passwords_failed,
         welcome_title,
-        welcome_detail,
-        welcome_look,
         welcome_look_detail,
         welcome_import,
         welcome_import_detail,
@@ -3430,35 +3311,20 @@ catalog! {
 #[inline]
 pub const fn ui_strings(lang: Language) -> &'static UiStrings {
     match lang {
-        Language::PtBr => &pt_br::SHELL,
         Language::EnUs => &en_us::SHELL,
-        Language::EsEs => &es_es::SHELL,
-        Language::FrFr => &fr_fr::SHELL,
-        Language::DeDe => &de_de::SHELL,
-        Language::ItIt => &it_it::SHELL,
     }
 }
 
 pub const fn settings_strings(lang: Language) -> &'static SettingsStrings {
     match lang {
-        Language::PtBr => &pt_br::SETTINGS,
         Language::EnUs => &en_us::SETTINGS,
-        Language::EsEs => &es_es::SETTINGS,
-        Language::FrFr => &fr_fr::SETTINGS,
-        Language::DeDe => &de_de::SETTINGS,
-        Language::ItIt => &it_it::SETTINGS,
     }
 }
 
 /// Finder's texts in the language this process speaks.
 pub fn finder_strings() -> &'static FinderStrings {
     match active_language() {
-        Language::PtBr => &pt_br::FINDER,
         Language::EnUs => &en_us::FINDER,
-        Language::EsEs => &es_es::FINDER,
-        Language::FrFr => &fr_fr::FINDER,
-        Language::DeDe => &de_de::FINDER,
-        Language::ItIt => &it_it::FINDER,
     }
 }
 
@@ -3474,35 +3340,20 @@ pub fn notes_strings() -> &'static NotesStrings {
 
 pub const fn notes_strings_in(lang: Language) -> &'static NotesStrings {
     match lang {
-        Language::PtBr => &pt_br::NOTES,
         Language::EnUs => &en_us::NOTES,
-        Language::EsEs => &es_es::NOTES,
-        Language::FrFr => &fr_fr::NOTES,
-        Language::DeDe => &de_de::NOTES,
-        Language::ItIt => &it_it::NOTES,
     }
 }
 
 /// Mako Space's texts in the chosen language.
 pub const fn space_strings(lang: Language) -> &'static SpaceStrings {
     match lang {
-        Language::PtBr => &pt_br::SPACE,
         Language::EnUs => &en_us::SPACE,
-        Language::EsEs => &es_es::SPACE,
-        Language::FrFr => &fr_fr::SPACE,
-        Language::DeDe => &de_de::SPACE,
-        Language::ItIt => &it_it::SPACE,
     }
 }
 
 pub const fn desktop_strings_in(lang: Language) -> &'static DesktopStrings {
     match lang {
-        Language::PtBr => &pt_br::DESKTOP,
         Language::EnUs => &en_us::DESKTOP,
-        Language::EsEs => &es_es::DESKTOP,
-        Language::FrFr => &fr_fr::DESKTOP,
-        Language::DeDe => &de_de::DESKTOP,
-        Language::ItIt => &it_it::DESKTOP,
     }
 }
 
@@ -3513,23 +3364,13 @@ pub fn activity_strings() -> &'static ActivityStrings {
 
 pub const fn activity_strings_in(lang: Language) -> &'static ActivityStrings {
     match lang {
-        Language::PtBr => &pt_br::ACTIVITY,
         Language::EnUs => &en_us::ACTIVITY,
-        Language::EsEs => &es_es::ACTIVITY,
-        Language::FrFr => &fr_fr::ACTIVITY,
-        Language::DeDe => &de_de::ACTIVITY,
-        Language::ItIt => &it_it::ACTIVITY,
     }
 }
 
 pub const fn sonari_strings_in(lang: Language) -> &'static SonariStrings {
     match lang {
-        Language::PtBr => &pt_br::SONARI,
         Language::EnUs => &en_us::SONARI,
-        Language::EsEs => &es_es::SONARI,
-        Language::FrFr => &fr_fr::SONARI,
-        Language::DeDe => &de_de::SONARI,
-        Language::ItIt => &it_it::SONARI,
     }
 }
 
@@ -3538,54 +3379,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn resolves_locale_tags_and_preferences() {
-        assert_eq!(Language::from_locale_tag("pt-BR"), Language::PtBr);
-        assert_eq!(Language::from_locale_tag("pt_PT"), Language::PtBr);
-        assert_eq!(Language::from_locale_tag("en-US"), Language::EnUs);
-        assert_eq!(Language::from_locale_tag("es-419"), Language::EsEs);
-        assert_eq!(Language::from_locale_tag("fr-CA"), Language::FrFr);
-        assert_eq!(Language::from_locale_tag("de"), Language::DeDe);
-        assert_eq!(Language::from_locale_tag("it_CH"), Language::ItIt);
-        // Filipino is no French, and one Mako does not speak is said in English.
-        assert_eq!(Language::from_locale_tag("fil-PH"), Language::EnUs);
-        assert_eq!(Language::from_locale_tag("ja-JP"), Language::EnUs);
-        assert_eq!(
-            LanguagePreference::Auto.resolve(Language::PtBr),
-            Language::PtBr
-        );
-        assert_eq!(
-            LanguagePreference::default().resolve(Language::PtBr),
-            Language::EnUs,
-            "English unless another is chosen, whatever Windows is in"
-        );
-        for lang in Language::ALL {
-            assert_eq!(LanguagePreference::from(lang).resolve(Language::PtBr), lang);
-            assert_eq!(ui_strings(lang).lang, lang);
-            assert_eq!(crate::calendar::calendar_strings(lang).lang, lang);
-            assert_eq!(Language::from_locale_tag(lang.code()), lang);
+    fn whatever_language_was_kept_is_read_as_english() {
+        for kept in [r#""en_us""#, r#""pt_br""#, r#""auto""#, "null"] {
+            assert_eq!(serde_json::from_str::<Language>(kept).unwrap(), Language::EnUs, "{kept}");
         }
-        assert_eq!(ui_strings(Language::PtBr).menu_file, "Arquivo");
-        assert_eq!(ui_strings(Language::EnUs).menu_file, "File");
-    }
-
-    #[test]
-    fn a_language_is_spoken_by_the_thread_it_is_scoped_to() {
-        let folder = || finder_strings().folder;
-        assert_eq!(folder(), "Folder");
-        with_language(Language::PtBr, || {
-            assert_eq!(folder(), "Pasta");
-            assert_eq!(std::thread::spawn(folder).join().unwrap(), "Folder");
-        });
-        assert_eq!(folder(), "Folder");
+        assert_eq!(serde_json::to_string(&Language::EnUs).unwrap(), r#""en_us""#);
     }
 
     #[test]
     fn what_is_counted_takes_the_words_of_its_language() {
         let pages = |count| counted(count, "{0} page", "{0} pages");
         assert_eq!([pages(0), pages(1), pages(2)], ["0 pages", "1 page", "2 pages"]);
-        with_language(Language::FrFr, || {
-            assert_eq!([pages(0), pages(1), pages(2)], ["0 page", "1 page", "2 pages"]);
-        });
     }
 
     #[test]
@@ -3611,8 +3415,8 @@ mod tests {
     fn every_language_says_everything_and_asks_for_the_same() {
         let texts = |lang| {
             let mut all = settings_strings(lang).entries();
-            all.extend(with_language(lang, || finder_strings().entries()));
-            all.extend(with_language(lang, || desktop_strings().entries()));
+            all.extend(finder_strings().entries());
+            all.extend(desktop_strings().entries());
             all.extend(activity_strings_in(lang).entries());
             all.extend(notes_strings_in(lang).entries());
             all.extend(space_strings(lang).entries());

@@ -513,14 +513,14 @@ mod tests {
         let dir = std::env::var_os("MAKO_SETTINGS_SNAPSHOT_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
         let mut scene = Scene::new(&Win32FontSource.load_ui_fonts());
         for (name, lang, dark, out, s) in [
-            ("dark", Language::PtBr, true, false, 1.0f32),
-            ("light", Language::PtBr, false, false, 1.0),
-            ("out-dark", Language::PtBr, true, true, 1.0),
-            ("out-light", Language::PtBr, false, true, 1.0),
-            ("de", Language::DeDe, false, false, 1.0),
-            ("fr", Language::FrFr, true, true, 1.0),
+            ("dark", Language::EnUs, true, false, 1.0f32),
+            ("light", Language::EnUs, false, false, 1.0),
+            ("out-dark", Language::EnUs, true, true, 1.0),
+            ("out-light", Language::EnUs, false, true, 1.0),
+            ("de", Language::EnUs, false, false, 1.0),
+            ("fr", Language::EnUs, true, true, 1.0),
             ("light-150", Language::EnUs, false, false, 1.5),
-            ("dark-300", Language::PtBr, true, false, 3.0),
+            ("dark-300", Language::EnUs, true, false, 3.0),
         ] {
             let t = sonari_strings_in(lang);
             let mut made = new(t);

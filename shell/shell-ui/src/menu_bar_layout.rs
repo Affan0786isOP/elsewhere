@@ -743,7 +743,7 @@ mod tests {
         let layout = MenuBarLayout::compute(
             1920.0,
             1.0,
-            Language::PtBr,
+            Language::EnUs,
             "Visual Studio Code",
             true,
             None,
@@ -779,7 +779,7 @@ mod tests {
         let narrow = MenuBarLayout::compute(
             640.0,
             1.0,
-            Language::PtBr,
+            Language::EnUs,
             "Aplicativo Com Um Nome Absurdamente Extenso Para Testar Truncamento",
             true,
             Some("88%"),

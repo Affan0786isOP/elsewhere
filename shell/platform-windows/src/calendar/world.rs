@@ -501,7 +501,7 @@ mod tests {
 
     #[test]
     fn the_picker_searches_moves_its_highlight_and_adds_by_enter() {
-        let mut picker = CityPicker::new(Language::PtBr);
+        let mut picker = CityPicker::new(Language::EnUs);
         let all = picker.results.len();
         assert!(all > 100);
         let mut clip = NoClipboard;
@@ -509,7 +509,7 @@ mod tests {
         assert_eq!(picker.key(vk::UP, mods, &mut clip), PickerOutcome::Kept);
         assert_eq!(picker.key(vk::DOWN, mods, &mut clip), PickerOutcome::Moved);
         assert_eq!(picker.highlighted, 1);
-        for ch in "tóq".chars() {
+        for ch in "tók".chars() {
             assert_eq!(picker.char(ch), PickerOutcome::Redraw);
         }
         assert_eq!(picker.results.len(), 1);

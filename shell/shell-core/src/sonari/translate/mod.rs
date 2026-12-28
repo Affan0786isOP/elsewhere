@@ -392,10 +392,9 @@ impl Default for Reader {
 
 impl Reader {
     /// Of a Sonari that speaks `speaks`, with Windows in `windows` (`ja-JP`). It speaks English to
-    /// who has a language it does not know, so English says nothing of what they read: Windows does.
+    /// everyone, so English says nothing of what they read: Windows does.
     pub fn new(speaks: Language, windows: &str) -> Self {
-        let known = tongue(Language::from_locale_tag(windows).code());
-        let own = tongue(windows).filter(|own| speaks == Language::EnUs && known != Some(*own));
+        let own = tongue(windows).filter(|own| tongue(speaks.code()) != Some(*own));
         let theirs = own.and_then(|_| tongue_into(windows));
         Self { into: theirs.or_else(|| tongue_into(speaks.code())).unwrap_or(HUB), of_windows: theirs.is_some(), own }
     }

@@ -1,6 +1,5 @@
 //! The cities the world clock offers, each with the platform's name for its time zone, and
-//! the search that finds them by name or country in either language. The other languages
-//! show the English names.
+//! the search that finds them by name or country.
 
 use crate::Language;
 
@@ -9,46 +8,34 @@ use crate::Language;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct City {
     pub name_en: &'static str,
-    pub name_pt: &'static str,
     pub country_en: &'static str,
-    pub country_pt: &'static str,
     pub zone: &'static str,
 }
 
 impl City {
-    pub const fn name(&self, lang: Language) -> &'static str {
-        match lang {
-            Language::PtBr => self.name_pt,
-            _ => self.name_en,
-        }
+    pub const fn name(&self, _: Language) -> &'static str {
+        self.name_en
     }
 
-    pub const fn country(&self, lang: Language) -> &'static str {
-        match lang {
-            Language::PtBr => self.country_pt,
-            _ => self.country_en,
-        }
+    pub const fn country(&self, _: Language) -> &'static str {
+        self.country_en
     }
 }
 
 const fn city(
     name_en: &'static str,
-    name_pt: &'static str,
     country_en: &'static str,
-    country_pt: &'static str,
     zone: &'static str,
 ) -> City {
     City {
         name_en,
-        name_pt,
         country_en,
-        country_pt,
         zone,
     }
 }
 
-const BR: (&str, &str) = ("Brazil", "Brasil");
-const US: (&str, &str) = ("United States", "Estados Unidos");
+const BR: &str = "Brazil";
+const US: &str = "United States";
 const BRASILIA: &str = "E. South America Standard Time";
 const EASTERN: &str = "Eastern Standard Time";
 const CENTRAL: &str = "Central Standard Time";
@@ -58,564 +45,132 @@ const ROMANCE: &str = "Romance Standard Time";
 
 /// Every city on offer.
 pub const CITIES: &[City] = &[
-    city("São Paulo", "São Paulo", BR.0, BR.1, BRASILIA),
-    city("Rio de Janeiro", "Rio de Janeiro", BR.0, BR.1, BRASILIA),
-    city("Brasília", "Brasília", BR.0, BR.1, BRASILIA),
-    city("Belo Horizonte", "Belo Horizonte", BR.0, BR.1, BRASILIA),
-    city("Curitiba", "Curitiba", BR.0, BR.1, BRASILIA),
-    city("Porto Alegre", "Porto Alegre", BR.0, BR.1, BRASILIA),
-    city("Florianópolis", "Florianópolis", BR.0, BR.1, BRASILIA),
-    city("Salvador", "Salvador", BR.0, BR.1, "Bahia Standard Time"),
-    city("Recife", "Recife", BR.0, BR.1, "SA Eastern Standard Time"),
-    city(
-        "Fortaleza",
-        "Fortaleza",
-        BR.0,
-        BR.1,
-        "SA Eastern Standard Time",
-    ),
-    city("Belém", "Belém", BR.0, BR.1, "SA Eastern Standard Time"),
-    city("Manaus", "Manaus", BR.0, BR.1, "SA Western Standard Time"),
-    city(
-        "Cuiabá",
-        "Cuiabá",
-        BR.0,
-        BR.1,
-        "Central Brazilian Standard Time",
-    ),
-    city(
-        "Rio Branco",
-        "Rio Branco",
-        BR.0,
-        BR.1,
-        "SA Pacific Standard Time",
-    ),
-    city(
-        "Fernando de Noronha",
-        "Fernando de Noronha",
-        BR.0,
-        BR.1,
-        "UTC-02",
-    ),
-    city(
-        "Lisbon",
-        "Lisboa",
-        "Portugal",
-        "Portugal",
-        "GMT Standard Time",
-    ),
-    city(
-        "Porto",
-        "Porto",
-        "Portugal",
-        "Portugal",
-        "GMT Standard Time",
-    ),
-    city("New York", "Nova York", US.0, US.1, EASTERN),
-    city("Washington, D.C.", "Washington, D.C.", US.0, US.1, EASTERN),
-    city("Miami", "Miami", US.0, US.1, EASTERN),
-    city("Boston", "Boston", US.0, US.1, EASTERN),
-    city("Orlando", "Orlando", US.0, US.1, EASTERN),
-    city("Chicago", "Chicago", US.0, US.1, CENTRAL),
-    city("Houston", "Houston", US.0, US.1, CENTRAL),
-    city("Dallas", "Dallas", US.0, US.1, CENTRAL),
-    city("Denver", "Denver", US.0, US.1, "Mountain Standard Time"),
-    city(
-        "Phoenix",
-        "Phoenix",
-        US.0,
-        US.1,
-        "US Mountain Standard Time",
-    ),
-    city("Los Angeles", "Los Angeles", US.0, US.1, PACIFIC),
-    city("San Francisco", "São Francisco", US.0, US.1, PACIFIC),
-    city("Seattle", "Seattle", US.0, US.1, PACIFIC),
-    city("Las Vegas", "Las Vegas", US.0, US.1, PACIFIC),
-    city(
-        "Anchorage",
-        "Anchorage",
-        US.0,
-        US.1,
-        "Alaskan Standard Time",
-    ),
-    city("Honolulu", "Honolulu", US.0, US.1, "Hawaiian Standard Time"),
-    city("Toronto", "Toronto", "Canada", "Canadá", EASTERN),
-    city("Montreal", "Montreal", "Canada", "Canadá", EASTERN),
-    city("Vancouver", "Vancouver", "Canada", "Canadá", PACIFIC),
-    city(
-        "Halifax",
-        "Halifax",
-        "Canada",
-        "Canadá",
-        "Atlantic Standard Time",
-    ),
-    city(
-        "St. John's",
-        "St. John's",
-        "Canada",
-        "Canadá",
-        "Newfoundland Standard Time",
-    ),
-    city(
-        "Mexico City",
-        "Cidade do México",
-        "Mexico",
-        "México",
-        "Central Standard Time (Mexico)",
-    ),
-    city(
-        "Cancún",
-        "Cancún",
-        "Mexico",
-        "México",
-        "Eastern Standard Time (Mexico)",
-    ),
-    city(
-        "Tijuana",
-        "Tijuana",
-        "Mexico",
-        "México",
-        "Pacific Standard Time (Mexico)",
-    ),
-    city("Havana", "Havana", "Cuba", "Cuba", "Cuba Standard Time"),
-    city(
-        "Guatemala City",
-        "Cidade da Guatemala",
-        "Guatemala",
-        "Guatemala",
-        "Central America Standard Time",
-    ),
-    city(
-        "San José",
-        "San José",
-        "Costa Rica",
-        "Costa Rica",
-        "Central America Standard Time",
-    ),
-    city(
-        "Panama City",
-        "Cidade do Panamá",
-        "Panama",
-        "Panamá",
-        "SA Pacific Standard Time",
-    ),
-    city(
-        "San Juan",
-        "San Juan",
-        "Puerto Rico",
-        "Porto Rico",
-        "SA Western Standard Time",
-    ),
-    city(
-        "Santo Domingo",
-        "Santo Domingo",
-        "Dominican Republic",
-        "República Dominicana",
-        "SA Western Standard Time",
-    ),
-    city(
-        "Bogotá",
-        "Bogotá",
-        "Colombia",
-        "Colômbia",
-        "SA Pacific Standard Time",
-    ),
-    city("Lima", "Lima", "Peru", "Peru", "SA Pacific Standard Time"),
-    city(
-        "Quito",
-        "Quito",
-        "Ecuador",
-        "Equador",
-        "SA Pacific Standard Time",
-    ),
-    city(
-        "Caracas",
-        "Caracas",
-        "Venezuela",
-        "Venezuela",
-        "Venezuela Standard Time",
-    ),
-    city(
-        "La Paz",
-        "La Paz",
-        "Bolivia",
-        "Bolívia",
-        "SA Western Standard Time",
-    ),
-    city(
-        "Santiago",
-        "Santiago",
-        "Chile",
-        "Chile",
-        "Pacific SA Standard Time",
-    ),
-    city(
-        "Buenos Aires",
-        "Buenos Aires",
-        "Argentina",
-        "Argentina",
-        "Argentina Standard Time",
-    ),
-    city(
-        "Montevideo",
-        "Montevidéu",
-        "Uruguay",
-        "Uruguai",
-        "Montevideo Standard Time",
-    ),
-    city(
-        "Asunción",
-        "Assunção",
-        "Paraguay",
-        "Paraguai",
-        "Paraguay Standard Time",
-    ),
-    city(
-        "Nuuk",
-        "Nuuk",
-        "Greenland",
-        "Groenlândia",
-        "Greenland Standard Time",
-    ),
-    city(
-        "London",
-        "Londres",
-        "United Kingdom",
-        "Reino Unido",
-        "GMT Standard Time",
-    ),
-    city(
-        "Dublin",
-        "Dublin",
-        "Ireland",
-        "Irlanda",
-        "GMT Standard Time",
-    ),
-    city(
-        "Reykjavík",
-        "Reykjavík",
-        "Iceland",
-        "Islândia",
-        "Greenwich Standard Time",
-    ),
-    city("Paris", "Paris", "France", "França", ROMANCE),
-    city("Madrid", "Madri", "Spain", "Espanha", ROMANCE),
-    city("Barcelona", "Barcelona", "Spain", "Espanha", ROMANCE),
-    city("Brussels", "Bruxelas", "Belgium", "Bélgica", ROMANCE),
-    city("Copenhagen", "Copenhague", "Denmark", "Dinamarca", ROMANCE),
-    city(
-        "Amsterdam",
-        "Amsterdã",
-        "Netherlands",
-        "Países Baixos",
-        W_EUROPE,
-    ),
-    city("Berlin", "Berlim", "Germany", "Alemanha", W_EUROPE),
-    city("Munich", "Munique", "Germany", "Alemanha", W_EUROPE),
-    city("Rome", "Roma", "Italy", "Itália", W_EUROPE),
-    city("Milan", "Milão", "Italy", "Itália", W_EUROPE),
-    city("Vienna", "Viena", "Austria", "Áustria", W_EUROPE),
-    city("Zurich", "Zurique", "Switzerland", "Suíça", W_EUROPE),
-    city("Geneva", "Genebra", "Switzerland", "Suíça", W_EUROPE),
-    city("Stockholm", "Estocolmo", "Sweden", "Suécia", W_EUROPE),
-    city("Oslo", "Oslo", "Norway", "Noruega", W_EUROPE),
-    city(
-        "Prague",
-        "Praga",
-        "Czechia",
-        "Tchéquia",
-        "Central Europe Standard Time",
-    ),
-    city(
-        "Budapest",
-        "Budapeste",
-        "Hungary",
-        "Hungria",
-        "Central Europe Standard Time",
-    ),
-    city(
-        "Warsaw",
-        "Varsóvia",
-        "Poland",
-        "Polônia",
-        "Central European Standard Time",
-    ),
-    city("Athens", "Atenas", "Greece", "Grécia", "GTB Standard Time"),
-    city(
-        "Bucharest",
-        "Bucareste",
-        "Romania",
-        "Romênia",
-        "GTB Standard Time",
-    ),
-    city(
-        "Helsinki",
-        "Helsinque",
-        "Finland",
-        "Finlândia",
-        "FLE Standard Time",
-    ),
-    city("Kyiv", "Kiev", "Ukraine", "Ucrânia", "FLE Standard Time"),
-    city(
-        "Istanbul",
-        "Istambul",
-        "Turkey",
-        "Turquia",
-        "Turkey Standard Time",
-    ),
-    city(
-        "Moscow",
-        "Moscou",
-        "Russia",
-        "Rússia",
-        "Russian Standard Time",
-    ),
-    city("Cairo", "Cairo", "Egypt", "Egito", "Egypt Standard Time"),
-    city(
-        "Casablanca",
-        "Casablanca",
-        "Morocco",
-        "Marrocos",
-        "Morocco Standard Time",
-    ),
-    city("Accra", "Acra", "Ghana", "Gana", "Greenwich Standard Time"),
-    city(
-        "Lagos",
-        "Lagos",
-        "Nigeria",
-        "Nigéria",
-        "W. Central Africa Standard Time",
-    ),
-    city(
-        "Luanda",
-        "Luanda",
-        "Angola",
-        "Angola",
-        "W. Central Africa Standard Time",
-    ),
-    city(
-        "Nairobi",
-        "Nairóbi",
-        "Kenya",
-        "Quênia",
-        "E. Africa Standard Time",
-    ),
-    city(
-        "Johannesburg",
-        "Joanesburgo",
-        "South Africa",
-        "África do Sul",
-        "South Africa Standard Time",
-    ),
-    city(
-        "Cape Town",
-        "Cidade do Cabo",
-        "South Africa",
-        "África do Sul",
-        "South Africa Standard Time",
-    ),
-    city(
-        "Maputo",
-        "Maputo",
-        "Mozambique",
-        "Moçambique",
-        "South Africa Standard Time",
-    ),
-    city(
-        "Praia",
-        "Praia",
-        "Cape Verde",
-        "Cabo Verde",
-        "Cape Verde Standard Time",
-    ),
-    city(
-        "Jerusalem",
-        "Jerusalém",
-        "Israel",
-        "Israel",
-        "Israel Standard Time",
-    ),
-    city(
-        "Tel Aviv",
-        "Tel Aviv",
-        "Israel",
-        "Israel",
-        "Israel Standard Time",
-    ),
-    city(
-        "Dubai",
-        "Dubai",
-        "United Arab Emirates",
-        "Emirados Árabes Unidos",
-        "Arabian Standard Time",
-    ),
-    city("Doha", "Doha", "Qatar", "Catar", "Arab Standard Time"),
-    city(
-        "Riyadh",
-        "Riad",
-        "Saudi Arabia",
-        "Arábia Saudita",
-        "Arab Standard Time",
-    ),
-    city("Tehran", "Teerã", "Iran", "Irã", "Iran Standard Time"),
-    city(
-        "Karachi",
-        "Karachi",
-        "Pakistan",
-        "Paquistão",
-        "Pakistan Standard Time",
-    ),
-    city(
-        "New Delhi",
-        "Nova Délhi",
-        "India",
-        "Índia",
-        "India Standard Time",
-    ),
-    city("Mumbai", "Mumbai", "India", "Índia", "India Standard Time"),
-    city(
-        "Bangalore",
-        "Bangalore",
-        "India",
-        "Índia",
-        "India Standard Time",
-    ),
-    city(
-        "Kathmandu",
-        "Catmandu",
-        "Nepal",
-        "Nepal",
-        "Nepal Standard Time",
-    ),
-    city(
-        "Dhaka",
-        "Daca",
-        "Bangladesh",
-        "Bangladesh",
-        "Bangladesh Standard Time",
-    ),
-    city(
-        "Bangkok",
-        "Bangcoc",
-        "Thailand",
-        "Tailândia",
-        "SE Asia Standard Time",
-    ),
-    city(
-        "Jakarta",
-        "Jacarta",
-        "Indonesia",
-        "Indonésia",
-        "SE Asia Standard Time",
-    ),
-    city(
-        "Hanoi",
-        "Hanói",
-        "Vietnam",
-        "Vietnã",
-        "SE Asia Standard Time",
-    ),
-    city(
-        "Singapore",
-        "Singapura",
-        "Singapore",
-        "Singapura",
-        "Singapore Standard Time",
-    ),
-    city(
-        "Kuala Lumpur",
-        "Kuala Lumpur",
-        "Malaysia",
-        "Malásia",
-        "Singapore Standard Time",
-    ),
-    city(
-        "Manila",
-        "Manila",
-        "Philippines",
-        "Filipinas",
-        "Singapore Standard Time",
-    ),
-    city(
-        "Hong Kong",
-        "Hong Kong",
-        "China",
-        "China",
-        "China Standard Time",
-    ),
-    city("Beijing", "Pequim", "China", "China", "China Standard Time"),
-    city(
-        "Shanghai",
-        "Xangai",
-        "China",
-        "China",
-        "China Standard Time",
-    ),
-    city(
-        "Taipei",
-        "Taipé",
-        "Taiwan",
-        "Taiwan",
-        "Taipei Standard Time",
-    ),
-    city(
-        "Seoul",
-        "Seul",
-        "South Korea",
-        "Coreia do Sul",
-        "Korea Standard Time",
-    ),
-    city("Tokyo", "Tóquio", "Japan", "Japão", "Tokyo Standard Time"),
-    city("Osaka", "Osaka", "Japan", "Japão", "Tokyo Standard Time"),
-    city(
-        "Sydney",
-        "Sydney",
-        "Australia",
-        "Austrália",
-        "AUS Eastern Standard Time",
-    ),
-    city(
-        "Melbourne",
-        "Melbourne",
-        "Australia",
-        "Austrália",
-        "AUS Eastern Standard Time",
-    ),
-    city(
-        "Brisbane",
-        "Brisbane",
-        "Australia",
-        "Austrália",
-        "E. Australia Standard Time",
-    ),
-    city(
-        "Adelaide",
-        "Adelaide",
-        "Australia",
-        "Austrália",
-        "Cen. Australia Standard Time",
-    ),
-    city(
-        "Perth",
-        "Perth",
-        "Australia",
-        "Austrália",
-        "W. Australia Standard Time",
-    ),
-    city(
-        "Auckland",
-        "Auckland",
-        "New Zealand",
-        "Nova Zelândia",
-        "New Zealand Standard Time",
-    ),
-    city(
-        "UTC",
-        "UTC",
-        "Coordinated Universal Time",
-        "Tempo Universal Coordenado",
-        "UTC",
-    ),
+    city("São Paulo", BR, BRASILIA),
+    city("Rio de Janeiro", BR, BRASILIA),
+    city("Brasília", BR, BRASILIA),
+    city("Belo Horizonte", BR, BRASILIA),
+    city("Curitiba", BR, BRASILIA),
+    city("Porto Alegre", BR, BRASILIA),
+    city("Florianópolis", BR, BRASILIA),
+    city("Salvador", BR, "Bahia Standard Time"),
+    city("Recife", BR, "SA Eastern Standard Time"),
+    city("Fortaleza", BR, "SA Eastern Standard Time"),
+    city("Belém", BR, "SA Eastern Standard Time"),
+    city("Manaus", BR, "SA Western Standard Time"),
+    city("Cuiabá", BR, "Central Brazilian Standard Time"),
+    city("Rio Branco", BR, "SA Pacific Standard Time"),
+    city("Fernando de Noronha", BR, "UTC-02"),
+    city("Lisbon", "Portugal", "GMT Standard Time"),
+    city("Porto", "Portugal", "GMT Standard Time"),
+    city("New York", US, EASTERN),
+    city("Washington, D.C.", US, EASTERN),
+    city("Miami", US, EASTERN),
+    city("Boston", US, EASTERN),
+    city("Orlando", US, EASTERN),
+    city("Chicago", US, CENTRAL),
+    city("Houston", US, CENTRAL),
+    city("Dallas", US, CENTRAL),
+    city("Denver", US, "Mountain Standard Time"),
+    city("Phoenix", US, "US Mountain Standard Time"),
+    city("Los Angeles", US, PACIFIC),
+    city("San Francisco", US, PACIFIC),
+    city("Seattle", US, PACIFIC),
+    city("Las Vegas", US, PACIFIC),
+    city("Anchorage", US, "Alaskan Standard Time"),
+    city("Honolulu", US, "Hawaiian Standard Time"),
+    city("Toronto", "Canada", EASTERN),
+    city("Montreal", "Canada", EASTERN),
+    city("Vancouver", "Canada", PACIFIC),
+    city("Halifax", "Canada", "Atlantic Standard Time"),
+    city("St. John's", "Canada", "Newfoundland Standard Time"),
+    city("Mexico City", "Mexico", "Central Standard Time (Mexico)"),
+    city("Cancún", "Mexico", "Eastern Standard Time (Mexico)"),
+    city("Tijuana", "Mexico", "Pacific Standard Time (Mexico)"),
+    city("Havana", "Cuba", "Cuba Standard Time"),
+    city("Guatemala City", "Guatemala", "Central America Standard Time"),
+    city("San José", "Costa Rica", "Central America Standard Time"),
+    city("Panama City", "Panama", "SA Pacific Standard Time"),
+    city("San Juan", "Puerto Rico", "SA Western Standard Time"),
+    city("Santo Domingo", "Dominican Republic", "SA Western Standard Time"),
+    city("Bogotá", "Colombia", "SA Pacific Standard Time"),
+    city("Lima", "Peru", "SA Pacific Standard Time"),
+    city("Quito", "Ecuador", "SA Pacific Standard Time"),
+    city("Caracas", "Venezuela", "Venezuela Standard Time"),
+    city("La Paz", "Bolivia", "SA Western Standard Time"),
+    city("Santiago", "Chile", "Pacific SA Standard Time"),
+    city("Buenos Aires", "Argentina", "Argentina Standard Time"),
+    city("Montevideo", "Uruguay", "Montevideo Standard Time"),
+    city("Asunción", "Paraguay", "Paraguay Standard Time"),
+    city("Nuuk", "Greenland", "Greenland Standard Time"),
+    city("London", "United Kingdom", "GMT Standard Time"),
+    city("Dublin", "Ireland", "GMT Standard Time"),
+    city("Reykjavík", "Iceland", "Greenwich Standard Time"),
+    city("Paris", "France", ROMANCE),
+    city("Madrid", "Spain", ROMANCE),
+    city("Barcelona", "Spain", ROMANCE),
+    city("Brussels", "Belgium", ROMANCE),
+    city("Copenhagen", "Denmark", ROMANCE),
+    city("Amsterdam", "Netherlands", W_EUROPE),
+    city("Berlin", "Germany", W_EUROPE),
+    city("Munich", "Germany", W_EUROPE),
+    city("Rome", "Italy", W_EUROPE),
+    city("Milan", "Italy", W_EUROPE),
+    city("Vienna", "Austria", W_EUROPE),
+    city("Zurich", "Switzerland", W_EUROPE),
+    city("Geneva", "Switzerland", W_EUROPE),
+    city("Stockholm", "Sweden", W_EUROPE),
+    city("Oslo", "Norway", W_EUROPE),
+    city("Prague", "Czechia", "Central Europe Standard Time"),
+    city("Budapest", "Hungary", "Central Europe Standard Time"),
+    city("Warsaw", "Poland", "Central European Standard Time"),
+    city("Athens", "Greece", "GTB Standard Time"),
+    city("Bucharest", "Romania", "GTB Standard Time"),
+    city("Helsinki", "Finland", "FLE Standard Time"),
+    city("Kyiv", "Ukraine", "FLE Standard Time"),
+    city("Istanbul", "Turkey", "Turkey Standard Time"),
+    city("Moscow", "Russia", "Russian Standard Time"),
+    city("Cairo", "Egypt", "Egypt Standard Time"),
+    city("Casablanca", "Morocco", "Morocco Standard Time"),
+    city("Accra", "Ghana", "Greenwich Standard Time"),
+    city("Lagos", "Nigeria", "W. Central Africa Standard Time"),
+    city("Luanda", "Angola", "W. Central Africa Standard Time"),
+    city("Nairobi", "Kenya", "E. Africa Standard Time"),
+    city("Johannesburg", "South Africa", "South Africa Standard Time"),
+    city("Cape Town", "South Africa", "South Africa Standard Time"),
+    city("Maputo", "Mozambique", "South Africa Standard Time"),
+    city("Praia", "Cape Verde", "Cape Verde Standard Time"),
+    city("Jerusalem", "Israel", "Israel Standard Time"),
+    city("Tel Aviv", "Israel", "Israel Standard Time"),
+    city("Dubai", "United Arab Emirates", "Arabian Standard Time"),
+    city("Doha", "Qatar", "Arab Standard Time"),
+    city("Riyadh", "Saudi Arabia", "Arab Standard Time"),
+    city("Tehran", "Iran", "Iran Standard Time"),
+    city("Karachi", "Pakistan", "Pakistan Standard Time"),
+    city("New Delhi", "India", "India Standard Time"),
+    city("Mumbai", "India", "India Standard Time"),
+    city("Bangalore", "India", "India Standard Time"),
+    city("Kathmandu", "Nepal", "Nepal Standard Time"),
+    city("Dhaka", "Bangladesh", "Bangladesh Standard Time"),
+    city("Bangkok", "Thailand", "SE Asia Standard Time"),
+    city("Jakarta", "Indonesia", "SE Asia Standard Time"),
+    city("Hanoi", "Vietnam", "SE Asia Standard Time"),
+    city("Singapore", "Singapore", "Singapore Standard Time"),
+    city("Kuala Lumpur", "Malaysia", "Singapore Standard Time"),
+    city("Manila", "Philippines", "Singapore Standard Time"),
+    city("Hong Kong", "China", "China Standard Time"),
+    city("Beijing", "China", "China Standard Time"),
+    city("Shanghai", "China", "China Standard Time"),
+    city("Taipei", "Taiwan", "Taipei Standard Time"),
+    city("Seoul", "South Korea", "Korea Standard Time"),
+    city("Tokyo", "Japan", "Tokyo Standard Time"),
+    city("Osaka", "Japan", "Tokyo Standard Time"),
+    city("Sydney", "Australia", "AUS Eastern Standard Time"),
+    city("Melbourne", "Australia", "AUS Eastern Standard Time"),
+    city("Brisbane", "Australia", "E. Australia Standard Time"),
+    city("Adelaide", "Australia", "Cen. Australia Standard Time"),
+    city("Perth", "Australia", "W. Australia Standard Time"),
+    city("Auckland", "New Zealand", "New Zealand Standard Time"),
+    city("UTC", "Coordinated Universal Time", "UTC"),
 ];
 
 /// Cities known all over, by their English names, for what is shown before any was chosen.
@@ -673,13 +228,8 @@ pub fn search_cities(query: &str, lang: Language) -> Vec<&'static City> {
             let score = if query.is_empty() {
                 Some(0)
             } else {
-                let other = fold(match lang {
-                    Language::PtBr => city.name_en,
-                    _ => city.name_pt,
-                });
                 [
                     rank(&shown, &query),
-                    rank(&other, &query).map(|score| score + 1),
                     rank(&fold(city.country(lang)), &query).map(|score| score + 2),
                 ]
                 .into_iter()
@@ -700,7 +250,7 @@ mod tests {
     #[test]
     fn every_city_has_names_a_zone_and_one_entry() {
         for (index, city) in CITIES.iter().enumerate() {
-            assert!(!city.name_en.is_empty() && !city.name_pt.is_empty());
+            assert!(!city.name_en.is_empty());
             assert!(!city.zone.is_empty(), "{}", city.name_en);
             assert!(
                 CITIES[..index]
@@ -710,7 +260,6 @@ mod tests {
                 city.name_en
             );
         }
-        assert_eq!(find_city("Tokyo").unwrap().name_pt, "Tóquio");
         assert!(find_city("Atlantis").is_none());
         assert!(SAMPLE_CITIES.iter().chain([&SAMPLE_WEATHER_CITY]).all(|name| find_city(name).is_some()));
     }
@@ -723,23 +272,19 @@ mod tests {
                 .map(|city| city.name(lang))
                 .collect()
         };
-        assert_eq!(names("toquio", Language::PtBr), ["Tóquio"]);
-        assert_eq!(names("TOKYO", Language::PtBr), ["Tóquio"]);
-        assert_eq!(
-            names("sao", Language::PtBr)[..2],
-            ["São Francisco", "São Paulo"]
-        );
+        assert_eq!(names("TOKYO", Language::EnUs), ["Tokyo"]);
+        assert_eq!(names("sao", Language::EnUs), ["São Paulo"]);
         // A word inside the name: "Paulo" finds São Paulo.
-        assert!(names("paulo", Language::PtBr).contains(&"São Paulo"));
+        assert!(names("paulo", Language::EnUs).contains(&"São Paulo"));
         // By country, after the names.
-        let japan = names("japão", Language::PtBr);
-        assert_eq!(japan, ["Osaka", "Tóquio"]);
+        let japan = names("japan", Language::EnUs);
+        assert_eq!(japan, ["Osaka", "Tokyo"]);
         let new = names("new", Language::EnUs);
         assert_eq!(new[..2], ["New Delhi", "New York"]);
         assert!(names("zzz", Language::EnUs).is_empty());
         // No query lists everything, alphabetically.
-        let all = names("", Language::PtBr);
+        let all = names("", Language::EnUs);
         assert_eq!(all.len(), CITIES.len());
-        assert_eq!(all[0], "Acra");
+        assert_eq!(all[0], "Accra");
     }
 }

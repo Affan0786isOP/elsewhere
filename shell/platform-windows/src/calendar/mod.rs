@@ -66,7 +66,7 @@ use crate::finder_fonts::Win32FontSource;
 use crate::finder_ipc::CalendarIpcServer;
 use crate::settings::{default_dock_config_path, dock_config_path};
 use crate::system_status::LocalClockNow;
-use crate::{all_monitors_metrics, system_prefers_24h_clock, system_ui_language};
+use crate::{all_monitors_metrics, system_prefers_24h_clock};
 
 use self::alarms::{AlarmEditor, AlarmField, AlarmHit};
 use self::editor::{
@@ -348,7 +348,7 @@ pub fn run_calendar_app() -> Result<(), PortError> {
             (CalendarData::default(), None)
         }
     };
-    let lang = appearance.menu_bar.language.resolve(system_ui_language());
+    let lang = appearance.menu_bar.language;
     let h24 = appearance
         .menu_bar
         .clock_24h
@@ -360,7 +360,6 @@ pub fn run_calendar_app() -> Result<(), PortError> {
         .zip(DEFAULT_CALENDAR_COLORS)
         .collect();
     data.ensure_calendars(&defaults);
-    data.translate_default_calendars(lang);
     let new_file = data.calendars.len() != calendars;
 
     let work_areas: Vec<ScreenRect> = all_monitors_metrics()
@@ -2246,7 +2245,6 @@ impl CalendarApp {
     fn localize(&mut self, lang: Language, h24: bool) {
         if self.lang != lang || self.state.h24 != h24 {
             self.lang = lang;
-            self.data.translate_default_calendars(lang);
             self.strings = calendar_strings(lang);
             self.ui = ui_strings(lang);
             self.state.h24 = h24;
@@ -2263,7 +2261,7 @@ impl CalendarApp {
             self.damage = Damage::Full;
         }
         self.localize(
-            appearance.menu_bar.language.resolve(system_ui_language()),
+            appearance.menu_bar.language,
             appearance
                 .menu_bar
                 .clock_24h
@@ -5660,7 +5658,7 @@ mod tests {
             None,
             Appearance::default(),
             false,
-            (Language::PtBr, true),
+            (Language::EnUs, true),
             (1040, 700, 1.0),
             fixed_clock,
             &Win32FontSource.load_ui_fonts(),
@@ -7474,7 +7472,7 @@ mod tests {
         assert!(app.picker.is_some());
         app.update_watch(false);
         assert!(app.minute_ticks, "the picker shows the cities' time");
-        type_text(&mut app, "tóq");
+        type_text(&mut app, "tók");
         app.key(vk::ENTER, NO_MODS);
         assert!(app.picker.is_none());
         assert_eq!(app.data.world_clocks.len(), 1);
@@ -7688,7 +7686,7 @@ mod tests {
         };
         let only_lang = std::env::var("MAKO_CALENDAR_SNAPSHOT_LANG")
             .ok()
-            .map(|tag| Language::from_locale_tag(&tag));
+            .map(|_| Language::EnUs);
         std::fs::create_dir_all(&dir).unwrap();
         for (name, interface, scale, size, shot) in [
             (
@@ -8069,10 +8067,8 @@ mod tests {
             }
             let lang = match &only_lang {
                 Some(lang) => *lang,
-                None if matches!(shot, "english" | "world-empty") => Language::EnUs,
-                None => Language::PtBr,
+                None => Language::EnUs,
             };
-            data.translate_default_calendars(lang);
             let mut app = CalendarApp::new(
                 data,
                 None,

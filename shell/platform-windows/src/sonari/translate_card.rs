@@ -98,8 +98,8 @@ impl Say {
     }
 
     /// How things stand.
-    fn title(&self, t: &'static SonariStrings, titled: bool) -> String {
-        let named = |code: &str| if titled { tongues::name_alone(t.tongues, code) } else { tongues::name_of(t.tongues, code).to_string() };
+    fn title(&self, t: &'static SonariStrings) -> String {
+        let named = |code: &str| tongues::name_of(t.tongues, code).to_string();
         let Some(from) = self.from else {
             return t.tr_unknown.to_string();
         };
@@ -325,7 +325,7 @@ fn others(say: &Say) -> impl Iterator<Item = Say> {
 /// Lays it out under `button`, in a window `width` wide whose toolbar ends at `below`. `titled` is
 /// whether the language of the words writes the names of languages in capitals in a title.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn geometry(text: &mut TextEngine, t: &'static SonariStrings, titled: bool, say: &Say, button: RectF, below: f32, width: f32, s: f32) -> Geom {
+pub(super) fn geometry(text: &mut TextEngine, t: &'static SonariStrings, say: &Say, button: RectF, below: f32, width: f32, s: f32) -> Geom {
     let r = |v: f32| (v * s).round();
     let shadow = r(SHADOW_PAD);
     let (w, pad) = (r(WIDTH), r(PAD));
@@ -337,7 +337,7 @@ pub(super) fn geometry(text: &mut TextEngine, t: &'static SonariStrings, titled:
     let wide = words.map(|words| text.measure_width(words, FontFace::Semibold, FONT * s)).into_iter().fold(0.0, f32::max);
     let button_w = (wide + 32.0 * s).ceil().max(r(BUTTON_W)).min(inner);
     let mut wrap = |words: &str, room: f32, face: FontFace, size: f32| super::dialog::wrap(words, room, 2, &mut |line| text.measure_width(line, face, size * s));
-    let mut title = |say: &Say| wrap(&say.title(t, titled), inner - more, FontFace::Semibold, TITLE.0);
+    let mut title = |say: &Say| wrap(&say.title(t), inner - more, FontFace::Semibold, TITLE.0);
     let lines = title(say);
     let tall = others(say).map(|other| title(&other).len()).fold(lines.len(), usize::max);
     let mut geom = Geom::default();

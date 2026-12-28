@@ -990,7 +990,7 @@ mod tests {
         use shell_core::i18n::sonari_strings_in;
         use shell_ports::FontSourcePort;
         let dir = std::env::var_os("MAKO_SETTINGS_SNAPSHOT_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-        let strings = sonari_strings_in(Language::PtBr);
+        let strings = sonari_strings_in(Language::EnUs);
         for (dark, scale) in [(false, 1.0), (true, 1.0), (false, 2.0), (true, 2.0)] {
             let mut scene = Scene::new(&Win32FontSource.load_ui_fonts());
             let palette = super::super::glass_layer::inks(Palette::from_appearance(&shell_core::Appearance::default(), dark));

@@ -13,9 +13,8 @@ use desktop_ui::ui::{Key, Mods};
 use desktop_ui::{DesktopUi, Display, Look, NodeKey, NodeKind, Places, Scene};
 use finder_core::{FileEntry, TagColor, TagStore};
 use mako_ui::{RectF, TextEngine};
-use shell_core::i18n::with_language;
 use shell_core::{
-    Appearance, DesktopPreferences, DesktopSort, IconBitmap, InterfaceTheme, Language,
+    Appearance, DesktopPreferences, DesktopSort, IconBitmap, InterfaceTheme,
 };
 use shell_ports::{DriveVolume, FontSourcePort, FsEntryRaw};
 
@@ -244,7 +243,7 @@ fn desktop_snapshot() {
         },
     ];
     let fonts = Win32FontSource.load_ui_fonts();
-    with_language(Language::PtBr, || {
+    {
         for shot in &shots {
             let mut ui = DesktopUi::new(
                 TextEngine::from_system_fonts(&fonts),
@@ -321,7 +320,7 @@ fn desktop_snapshot() {
             let png = crate::test_png::encode_png(w as u32, h as u32, &rgb);
             std::fs::write(dir.join(format!("{}.png", shot.name)), png).unwrap();
         }
-    });
+    };
 }
 
 fn save(name: &str, (w, h): (usize, usize), pixels: &[u32]) {
@@ -343,7 +342,7 @@ fn save(name: &str, (w, h): (usize, usize), pixels: &[u32]) {
 #[ignore = "writes pictures to look at"]
 fn desktop_resize_film() {
     let fonts = Win32FontSource.load_ui_fonts();
-    with_language(Language::PtBr, || {
+    {
         for (sort, sort_by) in [("grid", DesktopSort::SnapToGrid), ("name", DesktopSort::Name)] {
             let mut prefs = DesktopPreferences {
                 sort_by,
@@ -393,7 +392,7 @@ fn desktop_resize_film() {
             moving.sort_by(f32::total_cmp);
             println!("film {sort}: middle {:.1} ms, 95% {:.1} ms, longest {:.1} ms", moving[49], moving[94], moving[98]);
         }
-    });
+    };
 }
 
 /// Quick Look's window with each kind of file, and the picture of a drag.
@@ -405,7 +404,7 @@ fn quick_look_and_drag_snapshot() {
 
     let mut fonts = Win32FontSource.load_ui_fonts();
     fonts.mono = Win32FontSource.load_mono_font();
-    with_language(Language::PtBr, || {
+    {
         for (dark, scale) in [(false, 1.0f32), (true, 1.5)] {
             let mut painter = Painter::new(
                 TextEngine::from_system_fonts(&fonts),
@@ -500,5 +499,5 @@ fn quick_look_and_drag_snapshot() {
         let size = (picture.width as usize, picture.height as usize);
         let shown = desktop_ui::scene::over(&picture.bgra_premul, |_| 0xFF_6FA8D0);
         save("drag", size, &shown);
-    });
+    };
 }

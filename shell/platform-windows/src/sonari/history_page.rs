@@ -244,7 +244,7 @@ impl PageGeom {
     }
 }
 
-/// A day's heading: "Hoje — Domingo, 20 de dezembro", a weekday and date for the others, and the
+/// A day's heading: "Today — Sunday, December 20", a weekday and date for the others, and the
 /// year for a day of another year.
 pub(super) fn day_title(day: i64, today: i64, t: &SonariStrings, ui: &UiStrings, cal: &CalendarStrings) -> String {
     let date = Date::from_days(day);
@@ -522,13 +522,13 @@ mod tests {
 
     #[test]
     fn days_are_named_as_people_say_them() {
-        let t = shell_core::i18n::sonari_strings_in(shell_core::Language::PtBr);
-        let ui = shell_core::i18n::ui_strings(shell_core::Language::PtBr);
-        let cal = shell_core::calendar::calendar_strings(shell_core::Language::PtBr);
+        let t = shell_core::i18n::sonari_strings_in(shell_core::Language::EnUs);
+        let ui = shell_core::i18n::ui_strings(shell_core::Language::EnUs);
+        let cal = shell_core::calendar::calendar_strings(shell_core::Language::EnUs);
         let today = Date::new(2026, 12, 20).to_days();
-        assert_eq!(day_title(today, today, t, ui, cal), "Hoje \u{2014} Domingo, 20 de dezembro");
-        assert_eq!(day_title(today - 1, today, t, ui, cal), "Ontem \u{2014} Sábado, 19 de dezembro");
-        assert_eq!(day_title(Date::new(2025, 3, 3).to_days(), today, t, ui, cal), "Segunda-feira, 3 de março de 2025");
+        assert_eq!(day_title(today, today, t, ui, cal), "Today — Sunday, December 20");
+        assert_eq!(day_title(today - 1, today, t, ui, cal), "Yesterday — Saturday, December 19");
+        assert_eq!(day_title(Date::new(2025, 3, 3).to_days(), today, t, ui, cal), "Monday, March 3, 2025");
         assert_eq!(time_of(1_797_789_600, -3 * 3600, true), "15:00");
     }
 }

@@ -79,7 +79,7 @@ mod downloads_view;
 mod drops_view;
 mod image;
 mod key_icon;
-mod language;
+mod first_run;
 mod left;
 mod import;
 mod import_icons;
@@ -213,8 +213,7 @@ use shell_core::sonari::{
 };
 use shell_core::{
     Appearance, DockConfig, IconBitmap, Language, MonitorMetrics, ScreenRect, SonariStrings,
-    set_active_language,
-};
+    };
 use shell_ports::{FontSourcePort, PortError};
 use shell_ui::{AnchorPlacement, RectF};
 use windows::Win32::Foundation::HWND;
@@ -226,7 +225,6 @@ use crate::dpi::{all_monitors_metrics, pointer_monitor_metrics};
 use crate::finder_fonts::Win32FontSource;
 use crate::pointer_rest::PointerRest;
 use crate::settings::dock_config_path;
-use crate::system_ui_language;
 
 use self::layout::{Hit, Layout, LayoutInput};
 use self::menus::{Action, PendingMenu};
@@ -3196,7 +3194,6 @@ impl SonariApp {
             self.appearance = appearance;
             self.web.set_settings(&self.engine_settings());
             self.wear_look(window);
-            self.speak(window);
         }
     }
 
@@ -3207,7 +3204,6 @@ impl SonariApp {
         if (self.dark(), self.prefs.settings.deeper_dark) != (self.host_dark, self.host_deeper) {
             self.wear_look(window);
         }
-        self.speak(window);
         self.persist(window);
     }
 
@@ -3232,7 +3228,6 @@ impl SonariApp {
             self.follow_profile();
             self.take_up_settings();
             self.wear_look(window);
-            self.speak(window);
             // It says the profile's name, which may be another by now.
             self.sync_title(window);
         }
@@ -5796,9 +5791,8 @@ fn open_window(
     // The first window of a new profile, opened for nothing in particular.
     let greets = alone && !private && urls.is_empty() && tabs.is_empty() && popup.is_none() && settings.is_none() && site.is_none();
     let prefs_path = default_sonari_prefs_path();
-    let mako_here = dock_config_path().exists();
     let prefs_seen = file_stamp(&prefs_path);
-    let mut prefs = language::kept_or_new(&prefs_path, &default_library_path(), mako_here);
+    let mut prefs = first_run::kept_or_new(&prefs_path, &default_library_path());
     let pages_seen = prefs.settings.start_pages.clone();
     if prefs.settings.start_pages.page().is_some_and(|page| page.has(shell_core::sonari::start::Kind::World)) {
         crate::calendar::read_zones_ahead();
@@ -5835,8 +5829,7 @@ fn open_window(
     let appearance = DockConfig::load_or_create(&dock_config_path())
         .map(|config| config.appearance())
         .unwrap_or_default();
-    let lang = prefs.settings.spoken(appearance.menu_bar.language, system_ui_language());
-    set_active_language(lang);
+    let lang = Language::EnUs;
     let os_dark = windows_apps_use_dark_theme();
     let dark = private || chosen_dark(prefs.settings.theme, appearance.interface.dark(os_dark));
     let prefs_deeper = prefs.settings.deeper_dark;

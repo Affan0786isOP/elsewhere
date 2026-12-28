@@ -672,11 +672,11 @@ mod tests {
     fn the_gallery_finds_by_name_in_the_users_language_and_by_group() {
         let edit = edit(&[Kind::Search]);
         let found = |lang, text| cards(&told(&edit, lang, text)).iter().map(|c| c.kind).collect::<Vec<_>>();
-        assert_eq!(found(Language::PtBr, "relogio mundial"), [Kind::World]);
+        assert_eq!(found(Language::EnUs, "wórld clock"), [Kind::World]);
         assert!(found(Language::EnUs, "clock").contains(&Kind::Clock));
-        assert_eq!(found(Language::PtBr, "").len(), Kind::ALL.len());
-        assert!(found(Language::PtBr, "xyz").is_empty());
-        let one = cards(&Told { group: Some(Group::Writing), ..told(&edit, Language::PtBr, "") });
+        assert_eq!(found(Language::EnUs, "").len(), Kind::ALL.len());
+        assert!(found(Language::EnUs, "xyz").is_empty());
+        let one = cards(&Told { group: Some(Group::Writing), ..told(&edit, Language::EnUs, "") });
         assert_eq!(one.iter().map(|c| c.kind).collect::<Vec<_>>(), [Kind::Note, Kind::Todos]);
         assert!(cards(&told(&edit, Language::EnUs, "")).iter().all(|c| c.there == (c.kind == Kind::Search)), "one page has one search field");
     }
@@ -784,7 +784,7 @@ mod tests {
         let mut edit = edit(&[Kind::Countdown, Kind::Timer, Kind::Shortcut]);
         let mut say = |id: u64, field: Field, text: &str| {
             edit.selected = vec![id];
-            (put(&mut edit, field, &Value::Said(text), Language::PtBr, TODAY), edit.chosen().unwrap().kind.clone())
+            (put(&mut edit, field, &Value::Said(text), Language::EnUs, TODAY), edit.chosen().unwrap().kind.clone())
         };
         assert_eq!(say(1, Field::Day, "02/02/2027"), (true, WidgetKind::Countdown { name: String::new(), day: Date::new(2027, 2, 2) }));
         assert!(!say(1, Field::Day, "31/31").0);
@@ -796,7 +796,7 @@ mod tests {
             assert!(!say(2, Field::Minutes, wrong).0, "{wrong}");
         }
         assert!(!say(2, Field::Address, "a.com").0, "a timer has no address");
-        assert_eq!(minutes(90, sonari_strings_in(Language::PtBr)), "1,5");
+        assert_eq!(minutes(90, sonari_strings_in(Language::EnUs)), "1.5");
     }
 
     #[test]

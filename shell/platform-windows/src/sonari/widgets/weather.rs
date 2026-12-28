@@ -188,7 +188,7 @@ mod tests {
 
     #[test]
     fn it_says_what_it_waits_for_and_shows_what_came() {
-        let lang = Language::PtBr;
+        let lang = Language::EnUs;
         let (t, ui) = (shell_core::sonari_strings_in(lang), ui_strings(lang));
         let mut weather = Weather::new(AppWakeHandle::noop_for_test());
         let spot = (-235, -466);

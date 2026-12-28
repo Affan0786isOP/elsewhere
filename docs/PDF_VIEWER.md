@@ -19,7 +19,7 @@ Until 1.4 a PDF opens in the engine's own viewer. This is the plan for ours, and
 | Packing | `pdf/pack.mjs` | makes `pdf/ui.zip` from `ui/` and pdf.js: `pdf.min.mjs`, `pdf.worker.min.mjs`, `pdf_viewer.mjs`, what is used of `pdf_viewer.css`, `cmaps`, `standard_fonts`, `wasm`, `iccs`. Same bytes each time. As `inspector/pack.mjs` |
 | The host | `pdf/mod.rs` and small hooks in `web.rs` | takes PDFs over, serves the files, hands over settings and texts, remembers the place |
 | Decisions | `shell/shell-core/src/sonari/pdf.rs` | whether an answer is ours to show, the document's name, what is remembered; with tests |
-| Texts | `shell/shell-core/src/i18n/pdf/<lang>.json` | flat `{"key": "text"}`, `{n}` for numbers; the same keys in six languages, checked by a test |
+| Texts | `shell/shell-core/src/i18n/pdf/en.json` | flat `{"key": "text"}`, `{n}` for numbers; English only |
 | Its tests | `tools/pdf-test/` | made PDFs, and Playwright over the page with a small server in the host's place |
 
 ## Contract
@@ -74,8 +74,7 @@ Quiet glass, as the rest of Elsewhere: teal, rounded, few things in sight. The p
 2. **The host**, at the same time, against this contract.
 3. **Made PDFs** for the tests, at the same time.
 4. **Mark up and arrange**, on top of 1.
-5. **Texts** in the other five languages, once the keys are settled.
-6. Joined, reviewed, run on Windows, looked at. The owner sees it before 1.4 is released.
+5. Joined, reviewed, run on Windows, looked at. The owner sees it before 1.4 is released.
 
 ## Limits meant for 1.4
 

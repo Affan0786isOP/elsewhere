@@ -77,7 +77,7 @@ use crate::system_status::{
     query_media_playback, query_media_timeline, seek_media, send_media_command,
     set_media_playing,
 };
-use crate::{all_monitors_metrics, primary_monitor_metrics, system_ui_language};
+use crate::{all_monitors_metrics, primary_monitor_metrics};
 
 pub use self::carrier::{CARRIES_FOR_ISLAND, carry_for_island};
 
@@ -582,7 +582,6 @@ struct Runtime {
     display: MonitorMetrics,
     hovered: Option<Target>,
     pressed_target: Option<Target>,
-    system_lang: Language,
     full_screen: Option<isize>,
     started: Instant,
     /// When what changes with the second, and with the minute, was last looked at.
@@ -600,7 +599,7 @@ struct Runtime {
 
 impl Runtime {
     fn lang(&self) -> Language {
-        self.look.appearance.menu_bar.language.resolve(self.system_lang)
+        self.look.appearance.menu_bar.language
     }
 
     fn set_look(&mut self, look: AlertLook) {
@@ -1960,7 +1959,6 @@ fn run(
         display: only_on.unwrap_or_else(primary_monitor_metrics),
         hovered: None,
         pressed_target: None,
-        system_lang: system_ui_language(),
         full_screen: None,
         started: Instant::now(),
         second: None,

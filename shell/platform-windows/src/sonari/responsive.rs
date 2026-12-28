@@ -746,7 +746,7 @@ mod tests {
         let names = |lang| Preset::PHONES.into_iter().chain(Preset::TABLETS).chain([Preset::Custom]).map(|preset| preset_name(sonari_strings_in(lang), preset)).collect::<Vec<_>>();
         let english = names(Language::EnUs);
         assert_eq!((english[0].as_str(), english[6].as_str(), english[8].as_str()), ("iPhone SE size", "iPad 11-inch size", "Custom size"));
-        assert_eq!(names(Language::PtBr)[7], "Tamanho do iPad de 13 polegadas");
+        assert_eq!(names(Language::EnUs)[7], "iPad 13-inch size");
     }
 
     #[test]
@@ -774,7 +774,7 @@ mod tests {
         };
         std::fs::create_dir_all(&dir).unwrap();
         for (dark, s) in [(false, 1.0f32), (true, 1.0), (false, 1.5), (true, 2.0)] {
-            for (lang, name) in [(Language::EnUs, "en"), (Language::PtBr, "pt")] {
+            for (lang, name) in [(Language::EnUs, "en"), (Language::EnUs, "pt")] {
                 let (w, h) = ((900.0 * s) as usize, (560.0 * s) as usize);
                 let mut px = vec![0xFF_000000u32; w * h];
                 let (mut text, t, view) = (texts(), sonari_strings_in(lang), Viewport::default());

@@ -78,7 +78,7 @@ mod windows_app {
         spawn_open_recycle_bin,
         spawn_open_settings, spawn_open_settings_page, spawn_pick_stack_folder,
         spawn_show_in_finder_or_explorer,
-        system_prefers_24h_clock, system_ui_language,
+        system_prefers_24h_clock,
         wait_answering_messages, windows_apps_use_dark_theme,
     };
     use shell_core::display::{extra_dock_displays, filters_by_display, reconcile_docks};
@@ -466,7 +466,6 @@ mod windows_app {
         reserve_appbar: bool,
         replace_taskbar: bool,
         menu_bar_cfg: MenuBarConfig,
-        system_lang: Language,
         system_24h: bool,
         theme: DockTheme,
         appearance: Appearance,
@@ -980,7 +979,6 @@ mod windows_app {
                     enabled: false,
                     ..MenuBarConfig::default()
                 },
-                system_lang: Language::default(),
                 system_24h: false,
                 monitors: Vec::new(),
                 top_bar: if matches!(role, DockRole::Main(_)) {
@@ -2318,7 +2316,7 @@ mod windows_app {
         }
 
         fn resolved_lang(&self) -> Language {
-            self.menu_bar_cfg.language.resolve(self.system_lang)
+            self.menu_bar_cfg.language
         }
 
         fn resolved_24h(&self) -> bool {
@@ -3570,7 +3568,7 @@ mod windows_app {
             let previous_shortcuts = shortcut_config(&self.appearance);
             let previous_appearance = self.appearance;
             if self.appearance != appearance {
-                let spoken = |of: &Appearance| of.menu_bar.language.resolve(self.system_lang);
+                let spoken = |of: &Appearance| of.menu_bar.language;
                 let language = spoken(&appearance);
                 let language_changed = spoken(&self.appearance) != language;
                 self.appearance = appearance;
@@ -6493,7 +6491,6 @@ mod windows_app {
             .unwrap_or(config.replace_taskbar);
 
         let menu_bar_cfg = config.menu_bar.beside(&config.island);
-        let system_lang = system_ui_language();
         let system_24h = system_prefers_24h_clock();
 
         let monitors = all_monitors_metrics();
@@ -6501,7 +6498,7 @@ mod windows_app {
         let shell_pid = std::process::id();
         let tracker = Win32WindowTracker;
         let mut model = DockModel::from_config(&config);
-        model.set_trash_label(ui_strings(menu_bar_cfg.language.resolve(system_lang)).dock_trash);
+        model.set_trash_label(ui_strings(menu_bar_cfg.language).dock_trash);
         let initial_windows = tracker.list_windows().unwrap_or_default();
         model.sync_windows(&initial_windows, shell_pid);
         let windows = Arc::new(initial_windows.clone());
@@ -6593,7 +6590,7 @@ mod windows_app {
         let (ipc_tx, ipc_rx) = mpsc::channel();
         let _ipc_server = DockIpcServer::start(ipc_tx, window.ipc_wake_handle());
         let initial_hmon = monitors.first().map_or(0, |m| m.hmon_raw);
-        let initial_lang = menu_bar_cfg.language.resolve(system_lang);
+        let initial_lang = menu_bar_cfg.language;
         let status_worker = SystemStatusWorker::spawn(
             window.hwnd(),
             initial_hmon,
@@ -6754,7 +6751,6 @@ mod windows_app {
         app.refresh_windows();
         app.sync_island(&window);
         app.menu_bar_cfg = menu_bar_cfg;
-        app.system_lang = system_lang;
         app.system_24h = system_24h;
         app.monitors = monitors;
         app.battery = battery;

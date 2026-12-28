@@ -270,7 +270,7 @@ mod tests {
         let kept = r#"{"favorites":[{"title":"News","url":"","id":1,"items":[{"title":"Local","url":"","id":2,"items":[]}]},
             {"title":"Rust","url":"https://rust-lang.org/","id":3}]}"#;
         let library = Library::from_json(kept).expect("a library");
-        let t = shell_core::i18n::sonari_strings_in(shell_core::i18n::Language::PtBr);
+        let t = shell_core::i18n::sonari_strings_in(shell_core::i18n::Language::EnUs);
         let b = places_menu(t, &library, true, false);
         let of = |entries: &[GlassMenuEntry]| -> Vec<(String, bool, bool)> {
             let item = |e: &GlassMenuEntry| match e {

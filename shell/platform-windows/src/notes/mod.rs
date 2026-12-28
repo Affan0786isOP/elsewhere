@@ -47,8 +47,7 @@ use notes_core::{
 use shell_core::i18n::{Language, NotesStrings, fill, notes_strings_in, ui_strings};
 use shell_core::{
     Appearance, DockConfig, DockTheme, IconBitmap, MonitorMetrics, ScreenRect,
-    set_active_language,
-};
+    };
 use shell_ipc::NotesMessage;
 use shell_ports::{FontSourcePort, PortError, SystemFonts};
 use shell_ui::{AnchorPlacement, GlassMenuEntry, GlassMenuIcon, RectF};
@@ -70,7 +69,6 @@ use crate::finder_window::{
 };
 use crate::glass_menu::{GlassBackdropContext, show_glass_menu};
 use crate::settings::{default_dock_config_path, dock_config_path};
-use crate::system_ui_language;
 
 use self::attachments::ATTACHMENTS_DIR;
 use self::audio::{AudioPlayer, AudioRecorder, PLAYBACK_SPEEDS};
@@ -262,7 +260,6 @@ pub fn run_notes_app() -> Result<(), PortError> {
     let appearance = load_appearance();
     let os_dark = windows_apps_use_dark_theme();
     let host_dark = appearance.interface.dark(os_dark);
-    let system_lang = system_ui_language();
 
     let prefs_path = default_prefs_path();
     let prefs = load_prefs(&prefs_path);
@@ -288,7 +285,6 @@ pub fn run_notes_app() -> Result<(), PortError> {
         &fonts,
         appearance,
         os_dark,
-        system_lang,
         prefs,
         Some(prefs_path),
         db,
@@ -419,7 +415,6 @@ pub(super) struct NotesApp {
     db: NotesDb,
     pub(super) appearance: Appearance,
     pub(super) os_dark: bool,
-    system_lang: Language,
     pub(super) prefs: NotesPreferences,
     prefs_path: Option<PathBuf>,
     pub(super) width: u32,
@@ -568,7 +563,6 @@ impl NotesApp {
         fonts: &SystemFonts,
         appearance: Appearance,
         os_dark: bool,
-        system_lang: Language,
         prefs: NotesPreferences,
         prefs_path: Option<PathBuf>,
         db: NotesDb,
@@ -577,9 +571,6 @@ impl NotesApp {
         scale: f32,
         ipc_rx: Receiver<NotesMessage>,
     ) -> Self {
-        let lang = appearance.menu_bar.language.resolve(system_lang);
-        set_active_language(lang);
-
         let loaded = db.load_all().unwrap_or_default();
         let vault = db
             .load_vault()
@@ -635,7 +626,6 @@ impl NotesApp {
             db,
             appearance,
             os_dark,
-            system_lang,
             prefs,
             prefs_path,
             width: width.max(1),
@@ -780,7 +770,6 @@ impl NotesApp {
         fonts: &SystemFonts,
         appearance: Appearance,
         os_dark: bool,
-        lang: Language,
         db: NotesDb,
         width: u32,
         height: u32,
@@ -793,7 +782,6 @@ impl NotesApp {
             fonts,
             appearance,
             os_dark,
-            lang,
             prefs,
             None,
             db,
@@ -813,7 +801,7 @@ impl NotesApp {
     }
 
     fn lang(&self) -> Language {
-        self.appearance.menu_bar.language.resolve(self.system_lang)
+        self.appearance.menu_bar.language
     }
 
     fn strings(&self) -> &'static NotesStrings {
@@ -1131,7 +1119,7 @@ impl NotesApp {
         }
     }
 
-    fn format_short_date_with(unix_secs: i64, lang: Language, offset: i32, now_unix: i64) -> String {
+    fn format_short_date_with(unix_secs: i64, offset: i32, now_unix: i64) -> String {
         let d = notes_core::civil_date_from_unix(unix_secs, offset);
         let today = notes_core::civil_date_from_unix(now_unix, offset);
         if d == today {
@@ -1139,13 +1127,7 @@ impl NotesApp {
             let mins = (local.div_euclid(60)).rem_euclid(1440);
             format!("{:02}:{:02}", mins / 60, mins % 60)
         } else {
-            match lang {
-                Language::PtBr | Language::EsEs | Language::FrFr | Language::ItIt => {
-                    format!("{:02}/{:02}/{:02}", d.day, d.month, d.year % 100)
-                }
-                Language::DeDe => format!("{:02}.{:02}.{:02}", d.day, d.month, d.year % 100),
-                Language::EnUs => format!("{}/{}/{:02}", d.month, d.day, d.year % 100),
-            }
+            format!("{}/{}/{:02}", d.month, d.day, d.year % 100)
         }
     }
 
@@ -1156,17 +1138,7 @@ impl NotesApp {
         let mins = (local.div_euclid(60)).rem_euclid(1440);
         let ui = ui_strings(self.lang());
         let month = ui.months_full[(d.month.saturating_sub(1) as usize) % 12];
-        let date_str = match self.lang() {
-            Language::PtBr | Language::EsEs => {
-                let month = month.to_lowercase();
-                format!("{} de {month} de {} {:02}:{:02}", d.day, d.year, mins / 60, mins % 60)
-            }
-            Language::FrFr | Language::ItIt => {
-                format!("{} {month} {} {:02}:{:02}", d.day, d.year, mins / 60, mins % 60)
-            }
-            Language::DeDe => format!("{}. {month} {} {:02}:{:02}", d.day, d.year, mins / 60, mins % 60),
-            Language::EnUs => format!("{month} {}, {} · {:02}:{:02}", d.day, d.year, mins / 60, mins % 60),
-        };
+        let date_str = format!("{month} {}, {} · {:02}:{:02}", d.day, d.year, mins / 60, mins % 60);
         let template = if self.show_created_timestamp {
             self.strings().created_at
         } else {
@@ -2878,8 +2850,6 @@ impl NotesApp {
 
     fn set_appearance(&mut self, appearance: Appearance) {
         self.appearance = appearance;
-        let lang = self.lang();
-        set_active_language(lang);
         let reduced = self.appearance.reduce_motion || system_prefers_reduced_motion();
         self.list_scroller.set_reduced_motion(reduced);
         self.editor_scroller.set_reduced_motion(reduced);
@@ -3016,7 +2986,7 @@ impl NotesApp {
         let lang = self.lang();
         let tz_offset = local_utc_offset_secs();
         let now_unix = unix_secs_now();
-        let offset_fmt = |ts: i64| Self::format_short_date_with(ts, lang, tz_offset, now_unix);
+        let offset_fmt = |ts: i64| Self::format_short_date_with(ts, tz_offset, now_unix);
         let note_titles = &self.notes;
         let note_title_fn = |nid: NoteId| -> Option<&str> {
             note_titles
@@ -5490,7 +5460,7 @@ mod tests {
             reduce_motion: reduced,
             ..Appearance::default()
         };
-        NotesApp::new_for_test(&fonts, appearance, false, Language::EnUs, db, 1180, 760, 1.0)
+        NotesApp::new_for_test(&fonts, appearance, false, db, 1180, 760, 1.0)
     }
 
     #[test]

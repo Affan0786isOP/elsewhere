@@ -954,7 +954,7 @@ mod tests {
         use shell_core::i18n::sonari_strings_in;
         use shell_ports::FontSourcePort;
         let dir = std::env::var_os("MAKO_SETTINGS_SNAPSHOT_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
-        let strings = sonari_strings_in(Language::PtBr);
+        let strings = sonari_strings_in(Language::EnUs);
         let account = |id: &str, name: &str, email: &str, returning: bool| Account {
             id: id.into(),
             name: name.into(),

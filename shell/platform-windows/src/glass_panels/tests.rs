@@ -1128,10 +1128,10 @@ use super::tray::*;
                     ),
                     (
                         "custom-icon-error-pt",
-                        Box::new(custom_icon_error(Language::PtBr)),
+                        Box::new(custom_icon_error(Language::EnUs)),
                     ),
                     ("allow-tools", Box::new(ConfirmPanel::allow_tools(Language::EnUs))),
-                    ("allow-tools-pt", Box::new(ConfirmPanel::allow_tools(Language::PtBr))),
+                    ("allow-tools-pt", Box::new(ConfirmPanel::allow_tools(Language::EnUs))),
                 ];
                 for (name, panel) in &mut panels {
                     let (w, h, rgb) = render(panel.as_mut(), dark, scale);
@@ -1193,7 +1193,7 @@ use super::tray::*;
         };
         std::fs::create_dir_all(&dir).unwrap();
         let gpu = HeadlessMenuGpu::new().expect("headless D3D11 device");
-        let lang = Language::PtBr;
+        let lang = Language::EnUs;
         let margin = 28.0f32;
         for (theme_name, theme) in [("light", DockTheme::light()), ("dark", DockTheme::dark())] {
             for tone in [0.01f32, theme.mode.default_tint_level()] {
@@ -1658,7 +1658,7 @@ use super::tray::*;
     #[test]
     fn welcome_panel_renders_supports_keyboard_and_clicks_at_zero_idle() {
         let mut panel = WelcomePanel {
-            lang: Language::PtBr,
+            lang: Language::EnUs,
             spotlight_hotkey: "Alt + Espaço".to_string(),
             open_settings_btn: UiRect::new(0.0, 0.0, 0.0, 0.0),
             start_btn: UiRect::new(0.0, 0.0, 0.0, 0.0),

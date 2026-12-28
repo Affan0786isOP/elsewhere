@@ -189,7 +189,7 @@ fn sonari_toolbar_snapshot() {
                 lights.state.focused = !row.behind;
                 let view = View {
                     lights,
-                    strings: sonari_strings_in(Language::PtBr),
+                    strings: sonari_strings_in(Language::EnUs),
                     tabs: &tabs,
                     field: &field,
                     field_focused: row.typing,
@@ -470,7 +470,7 @@ fn sonari_app_bar_snapshot() {
                 lights.state.focused = focused;
                 let view = View {
                     lights,
-                    strings: sonari_strings_in(Language::PtBr),
+                    strings: sonari_strings_in(Language::EnUs),
                     tabs: &tabs,
                     field: &field,
                     field_focused: false,
@@ -537,7 +537,7 @@ fn sonari_app_bar_snapshot() {
 fn sonari_sidebar_snapshot() {
     let dir = std::env::var_os("MAKO_SETTINGS_SNAPSHOT_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
     let mut scene = Scene::new(&Win32FontSource.load_ui_fonts());
-    let t = sonari_strings_in(Language::PtBr);
+    let t = sonari_strings_in(Language::EnUs);
     let line = |row, title: &str, glyph| SideLine { row, entry: Entry::new(title, "https://example.com/"), glyph, selected: false, expanded: false, depth: 0 };
     let mark = |mark| Some(Sign::Mark(mark));
     let folder = |id, depth, expanded| {

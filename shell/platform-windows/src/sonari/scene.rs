@@ -1497,7 +1497,7 @@ mod bench {
                 for (row, (state, lens, drag)) in states.iter().enumerate() {
                     let view = View {
                         lights: Lights::default(),
-                        strings: sonari_strings_in(Language::PtBr),
+                        strings: sonari_strings_in(Language::EnUs),
                         tabs: &tabs,
                         field: &field,
                         field_focused: false,
@@ -1736,7 +1736,7 @@ mod bench {
                     let asleep = std::collections::HashSet::new();
                     let view = View {
                         lights,
-                        strings: sonari_strings_in(Language::PtBr),
+                        strings: sonari_strings_in(Language::EnUs),
                         tabs,
                         field: if *state == "start" { &field } else { &typed },
                         field_focused: typing,
@@ -1943,7 +1943,7 @@ mod bench {
                 });
                 let view = View {
                     lights: Lights::default(),
-                    strings: sonari_strings_in(Language::PtBr),
+                    strings: sonari_strings_in(Language::EnUs),
                     tabs: &tabs,
                     field: &field,
                     field_focused: false,
@@ -2044,7 +2044,7 @@ mod bench {
             let asleep = std::collections::HashSet::new();
             let view = View {
                 lights: Lights::default(),
-                strings: sonari_strings_in(Language::PtBr),
+                strings: sonari_strings_in(Language::EnUs),
                 tabs: &tabs,
                 field: &field,
                 field_focused: false,

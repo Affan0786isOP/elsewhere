@@ -8,7 +8,7 @@ use mako_ui::geom::RectF;
 use mako_ui::text::TextEngine;
 use mako_ui::tokens::ThemeTokens;
 use mako_ui::widgets::text_field::TextField;
-use shell_core::i18n::{sonari_strings_in, with_language};
+use shell_core::i18n::{sonari_strings_in};
 use shell_core::sonari::privacy::{Entry, Summary};
 use shell_core::sonari::settings::{PermissionKind, SonariSettings};
 use shell_core::sonari::update::{Stage, Trouble, Version};
@@ -158,7 +158,7 @@ fn cut_of_the_apps(lang: Language) -> Vec<String> {
         let kind = AskKind::Remove(RemoveAsk { what, ids: vec!["a1".into()], name: "example.com".into() });
         let ask = Ask { request: 1, tab: 1, url: SITE.into(), origin: "example.com".into(), kind, message: String::new() };
         let sheet = Sheet::new(ask, Instant::now());
-        let words = with_language(lang, || dialog::words(t, &sheet.ask));
+        let words = dialog::words(t, &sheet.ask);
         let (w, h) = (700.0 * s, 460.0 * s);
         let geom = dialog::geometry(&mut scene.text, &words, &sheet, w, h, s);
         let found = cut(&mut scene.text, w, h, |canvas, text| {
@@ -234,7 +234,7 @@ fn the_questions() {
     for (lang, kind) in Language::ALL.into_iter().flat_map(|lang| kinds.iter().map(move |kind| (lang, kind.clone()))) {
         let ask = Ask { request: 1, tab: 1, url: SITE.into(), origin: "example.com".into(), kind, message: "example".into() };
         let sheet = Sheet::new(ask, Instant::now());
-        let words = with_language(lang, || dialog::words(sonari_strings_in(lang), &sheet.ask));
+        let words = dialog::words(sonari_strings_in(lang), &sheet.ask);
         let geom = dialog::geometry(&mut text, &words, &sheet, 1000.0, 760.0, 1.0);
         let found = cut(&mut text, 1000.0, 760.0, |canvas, text| {
             dialog::draw(canvas, text, &words, &sheet, &geom, None, false, &ThemeTokens::light(), GlassProfile::default(), 1.0);
@@ -271,12 +271,12 @@ fn the_site_panel() {
             flip: Default::default(),
         };
         let geom = site_panel::geometry(&mut text, t, &panel, &SonariSettings::default(), &PermissionKind::ALL, RectF::new(300.0, 10.0, 600.0, 36.0), (1400.0, 1000.0), 1.0);
-        let found = with_language(lang, || {
+        let found = {
             cut(&mut text, geom.layer.width, geom.layer.height, |canvas, text| {
                 let mut pens = site_panel::Pens { text, symbols: &mut Default::default(), palette: &ThemeTokens::light(), glass: Default::default() };
                 site_panel::draw(canvas, &mut pens, t, &panel, &geom, &SonariSettings::default(), &PermissionKind::ALL, 1.0);
             })
-        });
+        };
         all.extend(found.into_iter().map(|words| format!("{lang:?}: {words}")));
     }
     none(&all);
@@ -298,10 +298,10 @@ fn the_privacy_report() {
     for lang in Language::ALL {
         let t = sonari_strings_in(lang);
         for (what, state) in [("full", &full), ("empty", &SheetState::default())] {
-            let geom = with_language(lang, || privacy_sheet::geometry(&mut text, t, state, 1240.0, 840.0, 1.0));
-            let found = with_language(lang, || {
+            let geom = privacy_sheet::geometry(&mut text, t, state, 1240.0, 840.0, 1.0);
+            let found = {
                 cut(&mut text, 1240.0, 840.0, |canvas, text| privacy_sheet::draw(canvas, text, t, state, &geom, &ThemeTokens::light(), 1.0))
-            });
+            };
             all.extend(found.into_iter().map(|words| format!("{lang:?} {what}: {words}")));
         }
         let kept_out = [(true, None), (true, Some(1)), (true, Some(137)), (false, Some(137))];
@@ -311,12 +311,12 @@ fn the_privacy_report() {
             let state = PanelState { tab: 1, title, standing, trackers, ads, open: true, scroll: 0.0, hover: None, focus: None };
             let button = RectF::new(400.0, 8.0, 36.0, 36.0);
             let hosts = ["ads.example".to_string(), "count.example".to_string()];
-            let found = with_language(lang, || {
+            let found = {
                 let geom = privacy_panel::geometry(&mut text, t, &state, 2, button, 52.0, 1200.0, 1.0);
                 cut(&mut text, geom.layer.width, geom.layer.height, |canvas, text| {
                     privacy_panel::draw(canvas, text, t, &state, &geom, &hosts, 2, &ThemeTokens::light(), 1.0);
                 })
-            });
+            };
             all.extend(found.into_iter().map(|words| format!("{lang:?} popover: {words}")));
         }
     }
@@ -368,14 +368,14 @@ fn the_card_of_the_translation() {
         let t = sonari_strings_in(lang);
         for (from, into) in [("en", "pt"), ("nb", "zh_hant"), ("uk", "id")] {
             for say in translate_card::every_say(from, into) {
-                let geom = translate_card::geometry(&mut text, t, lang == Language::PtBr, &say, RectF::new(900.0, 10.0, 24.0, 20.0), 40.0, 1400.0, 1.0);
+                let geom = translate_card::geometry(&mut text, t, &say, RectF::new(900.0, 10.0, 24.0, 20.0), 40.0, 1400.0, 1.0);
                 let card = translate_card::Card::new(1, &say);
-                let found = with_language(lang, || {
+                let found = {
                     cut(&mut text, geom.layer.width, geom.layer.height, |canvas, text| {
                         let mut pens = translate_card::Pens { text, symbols: &mut Default::default(), palette: &ThemeTokens::light(), glass: Default::default() };
                         translate_card::draw(canvas, &mut pens, t, &say, &card, &geom, 1.0);
                     })
-                });
+                };
                 all.extend(found.into_iter().map(|words| format!("{lang:?} {from} {into}: {words}")));
             }
         }

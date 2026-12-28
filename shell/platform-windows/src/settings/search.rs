@@ -3,7 +3,7 @@
 //! Indexes every interactive page and control using [`SettingsStrings`] directly (title,
 //! hint, section, and choice labels across EN-US and PT-BR), ranked with [`shell_core::fuzzy_score`].
 
-use shell_core::i18n::{SettingsStrings, en_us, pt_br};
+use shell_core::i18n::{SettingsStrings, en_us};
 use shell_core::{GlassParameter, IslandModule, ScreenCorner, fuzzy_score};
 
 use super::defaults_page::DefaultsControl;
@@ -978,7 +978,7 @@ pub(super) fn search_settings(query: &str, t: &'static SettingsStrings) -> Vec<S
     if trimmed.is_empty() {
         return Vec::new();
     }
-    let all_langs: [&SettingsStrings; 2] = [&en_us::SETTINGS, &pt_br::SETTINGS];
+    let all_langs: [&SettingsStrings; 1] = [&en_us::SETTINGS];
     let mut scored: Vec<(i32, usize, SearchEntry)> = Vec::new();
 
     for (idx, item) in INDEX.iter().enumerate() {
@@ -1038,7 +1038,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn search_finds_controls_across_en_and_pt_catalogs() {
+    fn search_finds_controls() {
         assert!(search_settings("", &en_us::SETTINGS).is_empty());
         assert!(search_settings("   ", &en_us::SETTINGS).is_empty());
 
@@ -1058,12 +1058,12 @@ mod tests {
         let wall = search_settings("wallpaper", &en_us::SETTINGS);
         assert_eq!(wall[0].page, Page::Wallpaper);
 
-        let idioma = search_settings("idioma", &pt_br::SETTINGS);
-        assert_eq!(idioma[0].page, Page::General);
-        assert_eq!(idioma[0].control, Some(Control::Popup(Popup::Language)));
+        let language = search_settings("language", &en_us::SETTINGS);
+        assert_eq!(language[0].page, Page::General);
+        assert_eq!(language[0].control, Some(Control::Popup(Popup::Language)));
 
-        let musica = search_settings("música", &pt_br::SETTINGS);
-        assert!(musica.iter().any(|e| e.control == Some(Control::ToggleMediaHud)));
+        let music = search_settings("now playing hud", &en_us::SETTINGS);
+        assert!(music.iter().any(|e| e.control == Some(Control::ToggleMediaHud)));
 
         let win_e = search_settings("win+e", &en_us::SETTINGS);
         assert_eq!(win_e[0].page, Page::Defaults);
@@ -1078,11 +1078,6 @@ mod tests {
                 && e.control == Some(Control::Defaults(DefaultsControl::ActivitySystem))
         }));
 
-        let pt_defaults = search_settings("apps padrão", &pt_br::SETTINGS);
-        assert_eq!(pt_defaults[0].page, Page::Defaults);
-
-        let pt_taskmgr = search_settings("gerenciador de tarefas", &pt_br::SETTINGS);
-        assert!(pt_taskmgr.iter().any(|e| e.page == Page::Defaults));
 
         assert!(search_settings("zzzz_no_match_999", &en_us::SETTINGS).is_empty());
     }

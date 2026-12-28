@@ -133,14 +133,7 @@ pub(super) fn read_manifest(dir: &Path) -> Option<Manifest> {
     let json = std::fs::read_to_string(dir.join("manifest.json")).ok()?;
     // Its names in Sonari's language when it has them, as Chrome reads them: the language and
     // region, the language, then the extension's own default.
-    let own: &[&str] = match shell_core::i18n::active_language() {
-        shell_core::Language::PtBr => &["pt_BR", "pt", "pt_PT"],
-        shell_core::Language::EnUs => &["en_US", "en"],
-        shell_core::Language::EsEs => &["es", "es_ES", "es_419"],
-        shell_core::Language::FrFr => &["fr", "fr_FR"],
-        shell_core::Language::DeDe => &["de", "de_DE"],
-        shell_core::Language::ItIt => &["it", "it_IT"],
-    };
+    let own = ["en_US", "en"];
     let messages = own
         .iter()
         .map(|l| (*l).to_string())

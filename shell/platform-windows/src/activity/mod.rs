@@ -36,7 +36,7 @@ use shell_core::activity::{
 use shell_core::i18n::{activity_strings_in, fill};
 use shell_core::{
     ActivityStrings, Appearance, DockConfig, DockTheme, IconBitmap, Language, MonitorMetrics,
-    ScreenRect, set_active_language,
+    ScreenRect,
 };
 use shell_ui::{AnchorPlacement, GlassMenuEntry, GlassMenuIcon, RectF};
 use shell_ipc::ActivityMessage;
@@ -59,7 +59,6 @@ use crate::finder_window::{
 };
 use crate::glass_menu::{GlassBackdropContext, show_glass_menu};
 use crate::settings::dock_config_path;
-use crate::system_ui_language;
 
 use self::layout::{ButtonKey, Hit, Layout, LayoutInput, MenuAction, ROW_H};
 use self::sampler::{
@@ -116,8 +115,7 @@ fn load_appearance() -> Appearance {
 }
 
 fn resolve_language(appearance: Appearance) -> Language {
-    let resolved = appearance.menu_bar.language.resolve(system_ui_language());
-    set_active_language(resolved);
+    let resolved = appearance.menu_bar.language;
     resolved
 }
 

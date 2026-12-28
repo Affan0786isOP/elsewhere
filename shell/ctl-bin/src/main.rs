@@ -22,7 +22,6 @@ mod windows_app {
     use std::time::{Duration, Instant};
 
     use platform_windows::control::{pipe_name, wait_for_exit};
-    use platform_windows::system_ui_language;
     use shell_core::ui_strings;
     use shell_ipc::IpcError;
     use shell_ipc::control::{ControlCommand, ControlReply, ControlStatus, Refusal, ask_control};
@@ -43,7 +42,7 @@ mod windows_app {
     pub fn run() -> ExitCode {
         let args: Vec<String> = std::env::args().skip(1).collect();
         let mut words: Vec<&str> = args.iter().map(String::as_str).collect();
-        let texts = ui_strings(system_ui_language());
+        let texts = ui_strings(shell_core::Language::EnUs);
         // For tests, against a pipe of their own.
         let pipe = match words[..] {
             ["--pipe", name, ..] if name.starts_with(r"\\.\pipe\") => {

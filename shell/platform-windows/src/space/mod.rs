@@ -42,7 +42,7 @@ use crate::app_window::{
     WinCursor,
 };
 use crate::tracker::to_wide_null;
-use crate::{all_monitors_metrics, system_ui_language};
+use crate::{all_monitors_metrics};
 
 use self::layout::{Control, Layout, build_layout};
 use self::map::{MapViewport, TileKey};
@@ -181,7 +181,6 @@ pub fn run_space_app() -> Result<(), PortError> {
     let appearance = load_shell_appearance();
     let os_dark = windows_apps_use_dark_theme();
     let host_dark = appearance.interface.dark(os_dark);
-    let system_lang = system_ui_language();
 
     let prefs_path = default_prefs_path();
     let prefs = load_prefs(&prefs_path);
@@ -199,7 +198,6 @@ pub fn run_space_app() -> Result<(), PortError> {
         &fonts,
         appearance,
         os_dark,
-        system_lang,
         prefs,
         prefs_path,
         w,
@@ -278,7 +276,6 @@ struct SpaceApp {
     scene: Scene,
     appearance: Appearance,
     os_dark: bool,
-    system_lang: Language,
     prefs: SpacePrefs,
     prefs_path: PathBuf,
     width: u32,
@@ -333,7 +330,6 @@ impl SpaceApp {
         fonts: &SystemFonts,
         appearance: Appearance,
         os_dark: bool,
-        system_lang: Language,
         prefs: SpacePrefs,
         prefs_path: PathBuf,
         width: u32,
@@ -347,7 +343,6 @@ impl SpaceApp {
             scene: Scene::new(fonts),
             appearance,
             os_dark,
-            system_lang,
             prefs,
             prefs_path,
             width: width.max(1),
@@ -454,7 +449,7 @@ impl SpaceApp {
     }
 
     fn language(&self) -> Language {
-        self.appearance.menu_bar.language.resolve(self.system_lang)
+        self.appearance.menu_bar.language
     }
 
     fn is_dark(&self) -> bool {
@@ -502,7 +497,6 @@ impl SpaceApp {
 
     fn rebuild_layout(&mut self) {
         let lang = self.language();
-        shell_core::set_active_language(lang);
         let strings = space_strings(lang);
         let ui = ui_strings(lang);
         let layout = build_layout(
@@ -1520,7 +1514,6 @@ mod tests {
             &fonts,
             Appearance::default(),
             true,
-            Language::EnUs,
             SpacePrefs::default(),
             std::env::temp_dir().join("mako-space-idle-test.json"),
             1060,
@@ -1557,7 +1550,6 @@ mod tests {
             &fonts,
             Appearance::default(),
             true,
-            Language::PtBr,
             SpacePrefs::default(),
             std::env::temp_dir().join("mako-space-click-test.json"),
             1060,
@@ -1619,7 +1611,7 @@ mod tests {
                     interface: theme,
                     ..Appearance::default()
                 };
-                let lang = Language::PtBr;
+                let lang = Language::EnUs;
                 let strings = space_strings(lang);
                 let ui = ui_strings(lang);
 

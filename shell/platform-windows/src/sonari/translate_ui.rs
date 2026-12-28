@@ -155,14 +155,12 @@ pub(super) struct TranslateNow {
     pub stage: Stage,
     pub from: Option<&'static str>,
     pub into: &'static str,
-    /// The menus are written in title case, and the names of the languages are not.
-    pub titled: bool,
 }
 
 impl TranslateNow {
     /// The language `code` as a line of the menus says it.
     pub(super) fn named(&self, t: &'static SonariStrings, code: &str) -> String {
-        if self.titled { tongues::name_alone(t.tongues, code) } else { tongues::name_of(t.tongues, code).to_string() }
+        tongues::name_of(t.tongues, code).to_string()
     }
 
     /// Whether the page in front can be had in the other language.
@@ -577,7 +575,7 @@ impl SonariApp {
         let id = self.page_in_front()?;
         self.page_url(id)?;
         let met = self.translation.met.get(&id).copied().unwrap_or_default();
-        Some(TranslateNow { stage: met.stage, from: met.from, into: self.page_into(id), titled: self.lang == Language::PtBr })
+        Some(TranslateNow { stage: met.stage, from: met.from, into: self.page_into(id) })
     }
 
     /// The settings are open and what they say of the languages changed.
@@ -596,12 +594,12 @@ mod tests {
     use super::*;
 
     fn now(stage: Stage) -> TranslateNow {
-        TranslateNow { stage, from: Some("es"), into: "pt", titled: false }
+        TranslateNow { stage, from: Some("es"), into: "pt" }
     }
 
     #[test]
     fn a_line_that_can_translate_does_so_and_the_others_open_the_card() {
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let act = |now: TranslateNow| {
             let mut b = Builder::default();
             now.first_line(&mut b, t, true);

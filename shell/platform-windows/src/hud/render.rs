@@ -569,7 +569,7 @@ mod tests {
                 true,
                 false,
                 (10, 132, 255),
-                Language::PtBr,
+                Language::EnUs,
                 1.0,
             );
             paint_hud_overlay(

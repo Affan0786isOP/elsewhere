@@ -1413,7 +1413,7 @@ mod tests {
 
     #[test]
     fn a_new_language_renames_kinds_and_drives_and_leaves_file_names() {
-        use shell_core::i18n::{Language, with_language};
+        use shell_core::i18n::{Language};
 
         let drive = |name: &str| DriveVolume {
             root_path: PathBuf::from(r"C:\"),
@@ -1450,7 +1450,7 @@ mod tests {
                 pair("Projects", "Folder")
             ]
         );
-        with_language(Language::PtBr, || {
+        {
             model.relabel_entries();
             // The drives are named when their volumes are read again.
             model.rebuild_sidebar(&[], vec![drive("Disco Local (C:)")]);
@@ -1462,7 +1462,7 @@ mod tests {
                     pair("Projects", "Pasta")
                 ]
             );
-        });
+        };
     }
 
     #[test]

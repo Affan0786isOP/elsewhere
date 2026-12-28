@@ -1616,7 +1616,7 @@ mod tests {
                     at,
                     &facts,
                     Ink::new(light, 0xFF_007AFF),
-                    ui_strings(Language::PtBr),
+                    ui_strings(Language::EnUs),
                     (&tabs, island.prefs(), PointerState::default()),
                     Page::rests((0.0, 0.0)),
                 );
