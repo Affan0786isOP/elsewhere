@@ -141,6 +141,24 @@ export function createView(container, inner, state) {
         return {page, top: Math.abs(top) < 0.005 ? 0 : top, zoom: typeof state.zoom === "number" ? Math.round(state.zoom * 100) / 100 : state.zoom, layout: state.layout, side: state.side, paper: state.paper};
     }
 
+    // Where the links and outline entries were followed from, the last one on top.
+    let trail = [];
+    const setTrail = (next) => { trail = next; eventBus.dispatch("uitrail", {}); };
+    function back() {
+        const at = trail.at(-1);
+        if (!at) return;
+        goTo(at.page, at.top);
+        setTrail(trail.slice(0, -1));
+    }
+    // pdf.js reports every jump here before it scrolls.
+    links.setHistory({
+        pushCurrentPosition() {
+            const at = place(), last = trail.at(-1);
+            if (at && (at.page !== last?.page || at.top !== last.top)) setTrail([...trail, at]);
+        },
+        push() {}, pushPage() {}, back, forward() {},
+    });
+
     // Refit when the room changes: a window resized, the side panel.
     let width = 0, height = 0;
     new ResizeObserver(() => {
@@ -155,11 +173,14 @@ export function createView(container, inner, state) {
 
     return {
         eventBus, viewer, links, findController, container,
-        setZoom, zoomBy, zoomStep, applyZoom, goTo, step, setLayout, setPaper, turn, place,
+        setZoom, zoomBy, zoomStep, applyZoom, goTo, step, setLayout, setPaper, turn, place, back,
+        cameFrom: () => trail.at(-1)?.page,
+        forgetTrail: () => setTrail([]),
         isJumping: () => performance.now() - jumping < 250,
         // Gives the viewer a document, and resolves when its first page can be placed.
         setDocument(doc) {
             const ready = new Promise((done) => eventBus.on("pagesinit", done, {once: true}));
+            setTrail([]);
             viewer.setDocument(doc);
             links.setDocument(doc, null);
             return ready;

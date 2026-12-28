@@ -1,4 +1,5 @@
 // Thumbnails. A button for every page, pictures only for those near the view.
+import {pdfjs} from "./lib.mjs";
 import {h, t} from "./dom.mjs";
 
 const WIDTH = 132, KEEP = 60;
@@ -6,6 +7,15 @@ const WIDTH = 132, KEEP = 60;
 export function pagesPanel(view) {
     const {viewer, eventBus} = view;
     let doc, list, watcher, buttons = [], drawn = new Map(), wanted = new Set(), drawing = false, live = 0;
+
+    const visible = new Set();
+    let refresh, layers;
+    // Display and print configurations have different rendering intents.
+    async function printLayers() {
+        const [display, print] = await Promise.all([viewer.optionalContentConfigPromise, doc.getOptionalContentConfig({intent: "print"})]);
+        for (const [id, group] of display) print.setVisibility(id, group.visible, false);
+        return print;
+    }
 
     const current = (reveal) => {
         if (!list) return;
@@ -33,7 +43,12 @@ export function pagesPanel(view) {
                 const size = page.getViewport({scale: 1, rotation});
                 const viewport = page.getViewport({scale: WIDTH * Math.min(2, devicePixelRatio) / size.width, rotation});
                 const canvas = h("canvas", {width: Math.ceil(viewport.width), height: Math.ceil(viewport.height)});
-                await page.render({canvas, viewport, optionalContentConfigPromise: viewer.optionalContentConfigPromise}).promise;
+                if (mine !== live) break;
+                await page.render({
+                    canvas, viewport, intent: "print", annotationMode: pdfjs.AnnotationMode.ENABLE_STORAGE,
+                    printAnnotationStorage: doc.annotationStorage.print,
+                    optionalContentConfigPromise: layers ??= printLayers(),
+                }).promise;
                 if (mine !== live) break;
                 const paper = buttons[n - 1].firstChild;
                 paper.style.aspectRatio = `${size.width} / ${size.height}`;
@@ -59,14 +74,21 @@ export function pagesPanel(view) {
     function redraw() {
         if (!list) return;
         live++;
+        // Leave the old picture in place until its replacement is ready.
+        for (const n of drawn.keys()) {
+            if (!visible.has(n)) buttons[n - 1].firstChild.replaceChildren();
+        }
         drawn.clear();
-        wanted.clear();
-        watcher.disconnect();
-        for (const b of buttons) { b.firstChild.replaceChildren(); watcher.observe(b); }
+        wanted = new Set(visible);
+        draw();
     }
     eventBus.on("pagechanging", () => current(true));
+    eventBus.on("annotationschanged", () => {
+        clearTimeout(refresh);
+        if (list) refresh = setTimeout(redraw, 250);
+    });
     eventBus.on("rotationchanging", redraw);
-    eventBus.on("optionalcontentconfigchanged", redraw);
+    eventBus.on("optionalcontentconfigchanged", () => { layers = null; redraw(); });
 
     return {
         id: "pages", title: "panel_pages", icon: "pages",
@@ -94,13 +116,20 @@ export function pagesPanel(view) {
             watcher = new IntersectionObserver((entries) => {
                 for (const entry of entries) {
                     const n = Number(entry.target.dataset.page);
-                    if (entry.isIntersecting) wanted.add(n); else wanted.delete(n);
+                    if (entry.isIntersecting) {
+                        visible.add(n);
+                        wanted.add(n);
+                    } else {
+                        visible.delete(n);
+                        if (!drawn.has(n)) entry.target.firstChild.replaceChildren();
+                        wanted.delete(n);
+                    }
                 }
                 draw();
             }, {root: body, rootMargin: "300px 0px"});
             for (const b of buttons) watcher.observe(b);
         },
         shown() { current(true); },
-        destroy() { live++; watcher?.disconnect(); drawn.clear(); wanted.clear(); list = null; buttons = []; },
+        destroy() { clearTimeout(refresh); visible.clear(); layers = null; live++; watcher?.disconnect(); drawn.clear(); wanted.clear(); list = null; buttons = []; },
     };
 }

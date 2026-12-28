@@ -1427,6 +1427,7 @@ catalog! {
         update_restart_title,
         update_restart_files,
         update_restart_private,
+        update_restart_pdf,
         update_restart_tabs,
         developer_title,
         downloads_summary_active,

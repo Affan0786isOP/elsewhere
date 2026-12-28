@@ -176,6 +176,22 @@ impl Stage {
     }
 }
 
+/// Losses to confirm before restarting, including any that arose while the question was open.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RestartWarnings {
+    pub files: bool,
+    pub private: bool,
+    pub pdf: bool,
+}
+
+impl RestartWarnings {
+    pub fn needs_confirmation(self, confirmed: Self) -> bool {
+        (self.files && !confirmed.files)
+            || (self.private && !confirmed.private)
+            || (self.pdf && !confirmed.pdf)
+    }
+}
+
 /// The windows open when Sonari started again for a new version (`sonari-reopen.json`), the one in
 /// front last. Private ones are never written.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -235,6 +251,20 @@ impl Reopen {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restart_asks_only_for_losses_not_yet_confirmed() {
+        let none = RestartWarnings::default();
+        let pdf = RestartWarnings { pdf: true, ..none };
+        let others = RestartWarnings { files: true, private: true, ..none };
+        let all = RestartWarnings { pdf: true, ..others };
+        assert!(!none.needs_confirmation(none));
+        assert!(pdf.needs_confirmation(none));
+        assert!(all.needs_confirmation(others));
+        assert!(others.needs_confirmation(pdf));
+        assert!(!all.needs_confirmation(all));
+        assert!(!pdf.needs_confirmation(all));
+    }
 
     fn version(text: &str) -> Version {
         Version::parse(text).unwrap()

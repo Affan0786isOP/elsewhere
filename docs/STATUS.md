@@ -27,13 +27,12 @@ Keep this file true: it is what a fresh start knows of the state of things.
 - Scrolling, videos and animations: a machine without a graphics card says nothing about how smooth they are.
 - Comet's folder for the import (`%LOCALAPPDATA%\Perplexity\Comet\User Data`) comes from public guides, not from a look at a PC.
 
-- In the PDF viewer on Windows: the print dialog to the end, a screen reader, touch, the Web Inspector on a PDF, PDFs on network paths, a tab with a PDF moved to another window.
+- In the PDF viewer on Windows: the print dialog to the end, a screen reader, touch, the Web Inspector on a PDF, PDFs on network paths, a tab with a PDF moved to another window, the question before an update starts Elsewhere again with unsaved PDF changes.
 
 ## Known limits
 
 - PDFs in frames, ones a form's answer brings, and ones ours cannot open are shown by the engine's viewer. A PDF is asked for twice, once for the tab and once by the viewer: one whose address works only once cannot be read by ours.
 - Arranging the pages of a PDF drops its layers (it says so) and some of its properties. There are no sticky notes: pdf.js has none that are saved.
-- An update that starts Elsewhere again does not ask about a PDF's changes.
 - WebView2 does not give extensions everything Chrome does. Most work; ones that need `chrome.identity`, `chrome.tabGroups` or native programs may not. A side panel is opened by Elsewhere itself, as a popup that stays at the page's end; the extension's own `chrome.sidePanel` calls are the engine's to answer.
 - Extensions cannot read or write the other browsers' passwords; they come once, by a CSV file.
 - Elsewhere's history does not go to Comet and Chrome.

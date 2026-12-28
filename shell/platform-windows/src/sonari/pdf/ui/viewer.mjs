@@ -75,6 +75,12 @@ const listeners = new Set();
 // Changes not saved: form values, or what a module says of its own. pdf.js writes to its
 // storage while drawing a form too, so it is the reader's own input that counts.
 let formDirty = false, moduleDirty = false, dirty = false, touched = false;
+let savedHash = "", revision = 0;
+function changed() {
+    revision++;
+    eventBus.dispatch("annotationschanged", {});
+    updateDirty();
+}
 function updateDirty() {
     const now = formDirty || moduleDirty || edited;
     if (now === dirty) return;
@@ -82,7 +88,7 @@ function updateDirty() {
     bar.dirty(now);
     host.send("dirty", {on: now});
 }
-function formChanged() { formDirty = touched = true; updateDirty(); }
+function formChanged() { formDirty = touched = true; changed(); }
 for (const type of ["input", "change"]) container.addEventListener(type, (e) => { if (e.target.closest(".annotationLayer")) formChanged(); }, true);
 // A form's own reset button.
 container.addEventListener("click", (e) => { if (e.target.closest(".annotationLayer .pushButton, .annotationLayer a[data-element-id]:not([data-internal-link] a, [target])")) formChanged(); }, true);
@@ -98,14 +104,19 @@ const tellPlace = host.placeSender(() => told ? view.place() : null);
 
 const commits = new Set();
 const commit = () => { for (const fn of commits) fn(); };
-const bytes = () => touched ? doc.saveDocument() : doc.getData();
+const bytes = () => touched && doc.annotationStorage.size ? doc.saveDocument() : doc.getData();
 async function save() {
     if (!doc) return;
     try {
         commit();
+        const source = doc, version = revision;
+        const hash = doc.annotationStorage.serializable.hash;
         const data = await bytes();
+        if (source !== doc) return;
         download(data, safeName(name.toLowerCase().endsWith(".pdf") ? name : `${name}.pdf`), "application/pdf");
-        formDirty = moduleDirty = edited = false;
+        savedHash = hash;
+        if (version === revision) formDirty = moduleDirty = edited = false;
+        else moduleDirty = true;
         updateDirty();
     } catch (e) {
         console.warn("save", e.message);
@@ -143,6 +154,7 @@ add("page.prev", "cmd_page_prev", "up", {keys: ["ArrowLeft"], when: sideways, ru
 add("page.next", "cmd_page_next", "down", {keys: ["ArrowRight"], when: sideways, run: () => view.step(1)});
 add("page.first", "cmd_page_first", "first", {keys: ["Mod+Home", "Home"], run: () => view.goTo(1)});
 add("page.last", "cmd_page_last", "last", {keys: ["Mod+End", "End"], run: () => view.goTo(viewer.pagesCount)});
+add("page.back", "cmd_page_back", "left", {keys: ["B"], enabled: () => !!view.cameFrom(), run: () => { view.back(); container.focus({preventScroll: true}); }});
 add("page.go", "cmd_page_go", "command", {keys: ["Mod+Alt+G"], run: () => setTimeout(() => bar.focusPage())});
 for (const panel of ["pages", "outline", "comments", "attachments", "layers"]) add(`panel.${panel}`, `cmd_panel_${panel}`, panel, {enabled: () => side.has(panel), run: () => side.show(panel)});
 add("palette", "cmd_palette", "command", {keys: ["Mod+K"], in: inMenu, group: "commands", enabled: () => true, run: () => openPalette()});
@@ -160,6 +172,19 @@ const zoomGroups = () => [{ids: ["zoom.auto", "zoom.width", "zoom.fit"]}, {ids: 
 
 const bar = createBar(view, state, {name, menuGroups, zoomGroups, busy: () => find.isOpen() || cardOpen()});
 
+// After a link inside the document: the way back, until it is taken or closed.
+const backText = h("span", {text: t("cmd_page_back")});
+const back = h("div", {class: "back glass", hidden: true},
+    h("button", {class: "back-go", title: "B", onclick: () => commands.run("page.back")}, icon("left"), backText),
+    h("button", {class: "tool small", title: t("close"), "aria-label": t("close"), onclick: () => { view.forgetTrail(); container.focus({preventScroll: true}); }}, icon("close")));
+document.body.append(back);
+eventBus.on("uitrail", () => {
+    const page = view.cameFrom();
+    back.hidden = !page;
+    if (page) backText.textContent = t("back_to_page", viewer.getPageView(page - 1)?.pageLabel ?? page);
+    commands.changed();
+});
+
 const comments = commentsPanel(view);
 for (const panel of [pagesPanel(view), outlinePanel(view), comments, attachmentsPanel(), layersPanel(view)]) side.add(panel);
 
@@ -169,7 +194,18 @@ export const api = {
     onCommit: (fn) => commits.add(fn),
     doc: () => doc,
     onDocument: (fn) => { listeners.add(fn); if (doc) fn(doc); },
-    setDirty: (on) => { moduleDirty = !!on; touched ||= moduleDirty; updateDirty(); },
+    // Compare the actual storage on undo/redo. History indices can be reused,
+    // merged or evicted, and an empty history needn't mean the original file.
+    setDirty(on) {
+        touched = true;
+        moduleDirty = true;
+        if (!on) {
+            // Never throw through pdf.js's locked undo/redo callback.
+            try { moduleDirty = doc.annotationStorage.serializable.hash !== savedHash; }
+            catch (e) { console.warn("annotation storage", e.message); }
+        }
+        changed();
+    },
     async replaceDocument(bytes) {
         const at = view.place();
         const next = pdfjs.getDocument({...documentOptions(), data: bytes, password});
@@ -177,7 +213,8 @@ export const api = {
         const old = loading;
         loading = next;
         edited = true;
-        formDirty = touched = false;
+        savedHash = "";
+        formDirty = moduleDirty = touched = false;
         await show(opened, at);
         updateDirty();
         old?.destroy();
@@ -189,8 +226,8 @@ for (const file of FEATURES) (await import(file)).install(api);
 
 // Keys, wheel and messages.
 addEventListener("keydown", (e) => {
-    if (cardOpen() || popupOpen()) {
-        // The engine's own find, print and save stay away while a card is up.
+    if (cardOpen() || popupOpen() || arranging()) {
+        // The engine's own find, print and save stay away while a card or the grid of pages is up.
         if ((e.ctrlKey || e.metaKey) && /^[fpsgk0=+-]$/i.test(e.key)) e.preventDefault();
         return;
     }

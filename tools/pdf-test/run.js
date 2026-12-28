@@ -337,6 +337,26 @@ test("links: inside, outside, and refused", async () => {
     await key(page, "Enter");
     await page.locator(".page[data-page-number='12'] a[href^='#']").last().click();
     await until(async () => (await view(page)).page, 2);
+    // The way back: by its button, by its key, or closed.
+    const follow = async () => {
+        await page.locator(".page[data-page-number='12'] a[href^='#']").last().click();
+        await until(async () => (await view(page)).page, 2);
+    };
+    await page.waitForSelector(".back:not([hidden])");
+    assert.match(await page.locator(".back").textContent(), /Back to page 9/);
+    await shot(page, "05b-way-back");
+    await page.click(".back-go");
+    await until(async () => (await view(page)).page, 12);
+    assert.ok(await page.locator(".back").isHidden());
+    await follow();
+    await key(page, "b");
+    await until(async () => (await view(page)).page, 12);
+    assert.ok(await page.locator(".back").isHidden());
+    await follow();
+    await page.click(".back .tool");
+    assert.ok(await page.locator(".back").isHidden());
+    await key(page, "b");
+    assert.equal((await view(page)).page, 2);
     await page.done();
 });
 
@@ -633,6 +653,74 @@ test("mark up: every tool, saved into the file and read back", async () => {
     assert.deepEqual([pages[1].marks, pages[2].marks], [[], []]);
 });
 
+async function stroke(page, y = 250) {
+    await tool(page, "draw");
+    const box = await pageBox(page);
+    await drag(page, [box.x + 100, box.y + y], [box.x + 300, box.y + y + 50]);
+    await tool(page, "select");
+}
+
+test("mark history: dirty follows the saved marks", async () => {
+    const page = await open("plain.pdf");
+    await ink(page);
+    await key(page, "m");
+    const dirty = async (on) => {
+        await until(() => page.locator(".dot.on").count(), Number(on), "dirty dot");
+        assert.equal((await sent(page, "dirty")).at(-1).on, on);
+    };
+    await stroke(page);
+    await dirty(true);
+    await key(page, "Control+z");
+    await dirty(false);
+    const clean = await download(page, () => key(page, "Control+s"));
+    assert.deepEqual((await reopened(clean.bytes))[0].marks, []);
+    await key(page, "Control+y");
+    await dirty(true);
+    await download(page, () => key(page, "Control+s"));
+    await dirty(false);
+    await page.click(".rail [data-tool=undo]");
+    await dirty(true);
+    await page.click(".rail [data-tool=redo]");
+    await dirty(false);
+    await key(page, "Control+z");
+    await stroke(page, 330);
+    await dirty(true);
+
+    // Hold the result while undo changes the document back to an empty page.
+    await page.evaluate(async (host) => {
+        const {api} = await import(`${host}/ui/viewer.mjs`);
+        const doc = api.doc(), save = doc.saveDocument.bind(doc);
+        const gate = Promise.withResolvers();
+        doc.saveDocument = () => Promise.all([save(), gate.promise]).then(([bytes]) => bytes);
+        window.finishSave = gate.resolve;
+        api.save();
+    }, HOST);
+    await key(page, "Control+z");
+    await until(() => editors(page, "ink"), 0, "undone during save");
+    await download(page, () => page.evaluate(() => window.finishSave()));
+    await dirty(true);
+    await key(page, "Control+y");
+    await dirty(false);
+    await page.done();
+});
+
+test("mark history: thumbnail gains and loses ink", async () => {
+    const page = await open("plain.pdf");
+    await ink(page);
+    await page.click("[data-command=side]");
+    const thumbnail = page.locator(".thumb[data-page='1'] canvas");
+    const pixels = () => thumbnail.evaluate(canvas => canvas.toDataURL());
+    await thumbnail.waitFor();
+    const original = await pixels();
+    await key(page, "m");
+    await stroke(page);
+    await until(async () => (await pixels()) !== original, true, "thumbnail with ink");
+    await key(page, "Control+z");
+    await until(async () => (await pixels()) === original, true, "thumbnail without ink");
+    await page.done();
+});
+
+
 test("mark up: colour, width, undo, redo, delete, copy, paste, Escape", async () => {
     const page = await open("plain.pdf", {options: {theme: "light"}});
     await ink(page);
@@ -711,7 +799,10 @@ const from = (first, last) => Array.from({length: last - first + 1}, (_, i) => f
 test("arrange: drag, turn, delete, blank page, another file; saved and read back", async () => {
     const page = await open("mixed.pdf");
     const before = await reopened(fs.readFileSync(path.join(__dirname, "files/mixed.pdf")));
-    await arrange(page);
+    await key(page, "a");
+    await page.waitForSelector(".arrange .tile canvas");
+    await key(page, "a");
+    assert.equal(await page.locator(".arrange").count(), 1);
     assert.equal(await tiles(page), 5);
     // The third page is dragged before the first.
     await tile(page, 3).dragTo(tile(page, 1), {targetPosition: {x: 10, y: 60}});
@@ -801,6 +892,7 @@ test("arrange: by keyboard, undo and redo, Cancel, taking pages out", async () =
     await tile(page, 1).click();
     await press(page, "right");
     await key(page, "Escape");
+    await page.waitForTimeout(300); // a person's pause: long enough for a lost focus to show
     await key(page, "Escape");
     await page.click("[data-arrange=drop]");
     await page.waitForSelector(".arrange", {state: "detached"});

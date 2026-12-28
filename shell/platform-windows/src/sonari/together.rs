@@ -14,7 +14,7 @@ use shell_core::sonari::SonariPreferences;
 use shell_core::sonari::left::LeftWindow;
 use shell_core::sonari::links::path_address;
 use shell_core::sonari::settings::{OpensWith, SonariSettings};
-use shell_core::sonari::update::Reopen;
+use shell_core::sonari::update::{Reopen, RestartWarnings};
 use shell_core::sonari::web_apps::is_id;
 use shell_ports::PortError;
 use windows::Win32::Foundation::{HWND, POINT};
@@ -196,7 +196,7 @@ pub(super) enum Order {
     /// Something came to the library in `from`: the others take it in.
     Library { from: HWND },
     /// Sonari starts again with these windows, as the new version when one is ready.
-    Restart,
+    Restart { from: HWND, confirmed: RestartWarnings },
 }
 
 /// The pinned tabs of the first profile, and those of the others.
@@ -1089,7 +1089,18 @@ fn carry_out(shared: &Rc<Shared>, order: Order, windows: &mut Vec<Window>) {
                 });
             }
         }
-        Order::Restart => {
+        Order::Restart { from, confirmed } => {
+            let Some(source) = staying(windows, from) else {
+                return;
+            };
+            // Include private windows and tabs in other groups. Never assume a busy window is clean.
+            let pdf = windows.iter().filter(|w| !w.is_leaving()).any(|w| {
+                w.with(|_, app| app.tabs.everything().any(|tab| app.web.unsaved_pdf(tab.id)))
+                    .unwrap_or(true)
+            });
+            if source.with(|window, app| app.confirm_restart(window, pdf, confirmed)) != Some(true) {
+                return;
+            }
             // The one last used opens last, in front of the others.
             let front = last_used(windows).map(Hosted::hwnd);
             let normal = windows.iter().filter(|w| browses_openly(w));
