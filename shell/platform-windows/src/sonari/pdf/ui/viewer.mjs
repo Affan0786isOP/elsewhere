@@ -180,8 +180,7 @@ export const api = {
         formDirty = touched = false;
         await show(opened, at);
         updateDirty();
-        // Waited for: the worker's port is shared, and is not to be asked for while it is let go.
-        await old?.destroy();
+        old?.destroy();
     },
     // For the tests: what the interface asked words for and had none.
     missingTexts: () => [...missing],

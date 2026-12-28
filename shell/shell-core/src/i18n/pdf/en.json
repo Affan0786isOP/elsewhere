@@ -15,6 +15,7 @@
   "arrange_from": "From {n}",
   "arrange_grid": "Pages in their new order",
   "arrange_keep": "Keep arranging",
+  "arrange_layers": "This file has layers. Arranged pages lose them, and hidden parts will show.",
   "arrange_pages_name": "{n} pages.pdf",
   "arrange_protection": "With pages from another file, the result is no longer protected by the password.",
   "arrange_working": "Putting the pages together",

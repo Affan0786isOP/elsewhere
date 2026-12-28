@@ -106,13 +106,15 @@ export function install(api) {
         rail.hidden = !name;
         root.classList.toggle("marking", !!name);
         for (const b of tools) b.setAttribute("aria-pressed", String(b.dataset.tool === name));
-        commands.get("markup") && document.querySelector(".bar [data-command='markup']")?.setAttribute("aria-pressed", String(!!name));
+        document.querySelector(".bar [data-command='markup']")?.setAttribute("aria-pressed", String(!!name));
         showOptions();
     }
 
     async function choose(name) {
         if (!allowed()) return;
         if (name === "signature") return sign();
+        // The chosen tool again puts its colours away, or brings them back.
+        if (name && name === tool && OPTIONS[name]) return void (options.hidden = !options.hidden);
         const had = name === "highlight" && !document.getSelection().isCollapsed;
         show(name);
         await toMode(name ? TOOLS[name] : MODE.NONE);
@@ -183,7 +185,7 @@ export function install(api) {
         card("signature", t("edit_tool_signature"), body, {cancel: () => {}});
     }
 
-    commands.add({id: "markup", title: "markup", icon: "markup", keys: ["M"], in: ["bar", "menu", "palette"], group: "edit", order: 20, enabled: allowed, run: () => choose(tool ? null : "select")});
+    commands.add({id: "markup", title: "markup", icon: "markup", keys: ["M"], in: ["bar", "menu", "palette"], group: "edit", order: 20, enabled: allowed, pressed: () => !!tool, run: () => choose(tool ? null : "select")});
     commands.add({id: "markup.close", title: "edit_done", icon: "close", in: [], enabled: () => !!tool, run: () => choose(null)});
 
     // Every change goes through the editors' list of commands: that is what says "not saved".
