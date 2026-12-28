@@ -88,7 +88,11 @@ container.addEventListener("click", (e) => { if (e.target.closest(".annotationLa
 addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
 
 const find = createFind(view);
-const side = createSide(state, {onChange: () => { commands.changed(); tellPlace(); }});
+const side = createSide(state, {onChange: () => {
+    document.querySelector(".bar [data-command='side']")?.setAttribute("aria-expanded", String(root.classList.contains("has-side")));
+    commands.changed();
+    tellPlace();
+}});
 const tellPlace = host.placeSender(() => told ? view.place() : null);
 
 async function save() {
@@ -113,14 +117,14 @@ add("side", "cmd_side", "side", {keys: ["F4"], run: () => side.toggle()});
 add("find", "cmd_find", "search", {keys: ["Mod+F"], in: ["bar", "palette"], order: 10, run: () => find.show()});
 add("find.next", "find_next", "down", {keys: ["Mod+G", "F3"], run: () => find.next(false)});
 add("find.previous", "find_prev", "up", {keys: ["Mod+Shift+G", "Shift+F3"], run: () => find.next(true)});
-for (const [order, layout] of LAYOUTS.entries()) add(`layout.${layout}`, `cmd_layout_${layout}`, layout, {in: inMenu, group: "layout", order, checked: () => state.layout === layout, run: () => view.setLayout(layout)});
-for (const paper of PAPERS) add(`paper.${paper}`, `cmd_paper_${paper}`, "paper", {in: inMenu, group: "paper", checked: () => state.paper === paper, run: () => { view.setPaper(paper); tellPlace(); }});
+for (const layout of LAYOUTS) add(`layout.${layout}`, `cmd_layout_${layout}`, layout, {in: inMenu, group: "layout", checked: () => state.layout === layout, run: () => view.setLayout(layout)});
+for (const paper of PAPERS) add(`paper.${paper}`, `cmd_paper_${paper}`, `paper_${paper}`, {in: inMenu, group: "paper", checked: () => state.paper === paper, run: () => { view.setPaper(paper); tellPlace(); }});
 add("turn.right", "cmd_turn_right", "turnRight", {in: inMenu, group: "turn", keys: ["Mod+Shift+R"], run: () => view.turn(90)});
 add("turn.left", "cmd_turn_left", "turnLeft", {in: inMenu, group: "turn", run: () => view.turn(-90)});
-add("properties", "cmd_properties", "info", {in: inMenu, group: "file", order: 1, keys: ["Mod+D"], run: () => properties(view, name)});
-add("print", "cmd_print", "print", {in: inMenu, group: "file", order: 2, keys: ["Mod+P"], run: () => print(view)});
-add("save", "cmd_save", "save", {in: inMenu, group: "file", order: 3, keys: ["Mod+S"], run: save});
-add("engine", "cmd_engine", "engine", {in: inMenu, group: "file", order: 4, enabled: () => true, run: () => host.send("engine")});
+add("properties", "cmd_properties", "info", {in: inMenu, group: "file", keys: ["Mod+D"], run: () => properties(view, name)});
+add("print", "cmd_print", "print", {in: inMenu, group: "file", keys: ["Mod+P"], run: () => print(view)});
+add("save", "cmd_save", "save", {in: inMenu, group: "file", keys: ["Mod+S"], run: save});
+add("engine", "cmd_engine", "engine", {in: inMenu, group: "file", enabled: () => true, run: () => host.send("engine")});
 add("zoom.in", "cmd_zoom_in", "plus", {keys: ["Mod+Plus"], run: () => view.zoomStep(1)});
 add("zoom.out", "cmd_zoom_out", "minus", {keys: ["Mod+Minus"], run: () => view.zoomStep(-1)});
 add("zoom.auto", "cmd_zoom_auto", "search", {keys: ["Mod+0"], checked: () => state.zoom === "auto", run: () => view.setZoom("auto")});
@@ -247,8 +251,8 @@ async function show(next, place) {
 function fail(message) {
     host.send("engine");
     errorCard(message, [
-        ...(host.hasHost() ? [[t("cmd_engine"), () => host.send("engine"), true]] : []),
         [t("try_again"), () => location.reload(), !host.hasHost()],
+        ...(host.hasHost() ? [[t("cmd_engine"), () => host.send("engine"), true]] : []),
     ]);
 }
 

@@ -155,7 +155,7 @@ test("password: given up", async () => {
     await key(page, "Escape");
     await page.waitForSelector(".card-error");
     assert.equal((await sent(page, "engine")).length, 0, "a password not given is not a failure of ours");
-    await page.click(".card-error button:not(.primary)");
+    await page.click(".card-error button:has-text('engine')");
     assert.equal((await sent(page, "engine")).length, 1);
     await page.done();
 });
@@ -163,6 +163,7 @@ test("password: given up", async () => {
 test("a file that is no PDF: error card and the engine is asked", async () => {
     const page = await open("notpdf.pdf", {wait: ".card-error"});
     assert.equal((await sent(page, "engine")).length, 1);
+    assert.ok(await page.locator(".bar").isHidden(), "no bar without a document");
     await shot(page, "04-error");
     await page.done();
 });
