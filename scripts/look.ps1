@@ -346,12 +346,16 @@ Send "^s" 3
 Save-Screen "pdf-9-saved"
 Start-Process $exe "http://localhost:8124/outline.pdf"
 Start-Sleep 6
+# By the keyboard alone: the page has it as soon as it is there.
 Send "m" 1.5
 Save-Screen "pdf-10-mark-up"
-Send "{ESC}{ESC}" 1
+Send "{ESC}" 0.5
+Send "{ESC}" 1
 Send "^k" 1
-Send "arrange{ENTER}" 4
-Save-Screen "pdf-11-arrange"
+Send "arrange" 1
+Save-Screen "pdf-11-commands"
+Send "{ENTER}" 4
+Save-Screen "pdf-12-arrange"
 Assert-Open "after arranging pages"
 Stop-Process -Id $app.Id -Force
 "What the PDF server was asked:"

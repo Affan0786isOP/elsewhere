@@ -132,7 +132,9 @@ impl SonariApp {
         if state == DownloadEnd::Completed {
             self.fresh_tried.remove(&before.path);
             self.show_done();
-            if before.open_done || (self.prefs.settings.open_safe_downloads && is_safe_file(&before.path)) {
+            // A copy the PDF viewer saved is of what is on the screen already.
+            let copy = before.url.starts_with("blob:") && self.page_in_front().is_some_and(|id| self.web.shows_pdf(id));
+            if before.open_done || (self.prefs.settings.open_safe_downloads && !copy && is_safe_file(&before.path)) {
                 opener::open(&before.path);
             }
         }
