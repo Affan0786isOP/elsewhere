@@ -344,10 +344,21 @@ Save-Screen "pdf-8-asks-before-closing"
 Send "{ESC}" 1
 Send "^s" 3
 Save-Screen "pdf-9-saved"
+Send "{ESC}" 1
 Start-Process $exe "http://localhost:8124/outline.pdf"
 Start-Sleep 6
 # By the keyboard alone: the page has it as soon as it is there.
 Send "m" 1.5
+# The pen, and a line with it.
+$null = [Look.Win]::SetCursorPos(370, 364)
+foreach ($f in 2, 4) { [Look.Win]::mouse_event($f, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
+Start-Sleep 1
+$null = [Look.Win]::SetCursorPos(800, 700)
+Start-Sleep -Milliseconds 300
+[Look.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+foreach ($step in 1..15) { $null = [Look.Win]::SetCursorPos(800 + 20 * $step, 700 + 40 * ($step % 3)); Start-Sleep -Milliseconds 40 }
+[Look.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+Start-Sleep 1
 Save-Screen "pdf-10-mark-up"
 Send "{ESC}" 0.5
 Send "{ESC}" 1
