@@ -22,6 +22,7 @@ Keep this file true: it is what a fresh start knows of the state of things.
 
 ## Never tried
 
+- Tabs opened together (a favorites folder, several links from another program) load when they are first looked at, but for the one in front, like the tabs of the last session. A link among them that is a download starts only then.
 - Whether the Claude extension does all it does in Chrome: it wants sign-in, tab groups and a native program.
 - On the owner's own PC, with real Comet and Chrome in use, a graphics card, or several screens.
 - Scrolling, videos and animations: a machine without a graphics card says nothing about how smooth they are.

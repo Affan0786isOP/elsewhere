@@ -2424,16 +2424,17 @@ impl SonariApp {
 
     /// Opens `url` in a new tab, after all the others.
     fn open_tab(&mut self, window: &mut MakoAppWindow, url: &str, activate: bool) -> u64 {
-        self.open_tab_from(window, None, url, activate)
+        self.open_tab_from(window, None, url, activate, false)
     }
 
     /// Opens `url`, which came of the page in front (a link of it, the middle button), in a new tab
     /// beside its own.
     fn open_linked(&mut self, window: &mut MakoAppWindow, url: &str, activate: bool) -> u64 {
-        self.open_tab_from(window, self.tabs.active_id(), url, activate)
+        self.open_tab_from(window, self.tabs.active_id(), url, activate, false)
     }
 
-    fn open_tab_from(&mut self, window: &mut MakoAppWindow, from: Option<u64>, url: &str, activate: bool) -> u64 {
+    /// With `waits`, a tab opened behind the others loads only when it is first looked at.
+    fn open_tab_from(&mut self, window: &mut MakoAppWindow, from: Option<u64>, url: &str, activate: bool, waits: bool) -> u64 {
         let url = match self.opens_elsewhere(window, url) || self.app_sends_away(url) {
             false => url,
             true => match self.tabs.active_id() {
@@ -2449,7 +2450,12 @@ impl SonariApp {
         self.name_own_page(id, None);
         if !is_own_page(url) {
             self.senders.insert(id, may_download::Sender::Person(url.to_string()));
-            self.web.open(id, url);
+            // The first tab of a window is in front whether asked to be or not.
+            if waits && self.tabs.active_id() != Some(id) {
+                self.sleeps(id);
+            } else {
+                self.web.open(id, url);
+            }
         }
         self.relayout();
         if activate {
@@ -2458,7 +2464,8 @@ impl SonariApp {
         id
     }
 
-    /// Links opened in another program: each in a tab, the first of them in front.
+    /// Links opened in another program: each in a tab, the first of them in front and the others
+    /// loading when they are first looked at.
     fn show_links(&mut self, window: &mut MakoAppWindow, urls: &[String]) {
         let wanted: Vec<String> = urls.iter().filter_map(|url| self.settings().resolve_input(url)).collect();
         self.overview = false;
@@ -2467,7 +2474,7 @@ impl SonariApp {
         };
         self.open_tab(window, first, true);
         for url in others {
-            self.open_tab(window, url, false);
+            self.open_tab_from(window, None, url, false, true);
         }
         self.after_switch(window);
     }
