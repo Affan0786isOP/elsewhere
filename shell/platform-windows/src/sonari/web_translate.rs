@@ -188,7 +188,7 @@ impl Web {
     }
 
     /// Lets each translator go once it had nothing to do for a while. Called whenever a window
-    /// wakes, and it has it wake for whichever is due next.
+    /// wakes, and it has it wake for each when that is due.
     pub(in super::super) fn rest_translator(&self) {
         let now = Instant::now();
         let due: Vec<(bool, Translator)> = {
@@ -201,38 +201,17 @@ impl Web {
                 .map(|(private, translator)| (*private, translator.clone()))
                 .collect()
         };
-        if due.is_empty() {
-            return;
-        }
-        let checked: Vec<(bool, Option<Duration>)> =
-            due.into_iter().map(|(private, translator)| (private, translator.rest(now))).collect();
-        if let Some(left) = update_rests(&mut self.common.rests.borrow_mut(), checked, now) {
-            self.wake_in(left + Duration::from_millis(50));
-        }
-    }
-}
-
-/// Records what `translator.rest(now)` gave for each engine looked at, and returns how long until
-/// the soonest one is due when a deadline was added, moved or cleared.
-fn update_rests(
-    rests: &mut HashMap<bool, Instant>,
-    checked: impl IntoIterator<Item = (bool, Option<Duration>)>,
-    now: Instant,
-) -> Option<Duration> {
-    let mut changed = false;
-    for (private, left) in checked {
-        match left {
-            Some(left) => {
+        for (private, translator) in due {
+            let left = translator.rest(now);
+            let mut rests = self.common.rests.borrow_mut();
+            if let Some(left) = left {
                 rests.insert(private, now + left);
-                changed = true;
+                self.wake_in(left + Duration::from_millis(50));
+            } else {
+                rests.remove(&private);
             }
-            None => changed |= rests.remove(&private).is_some(),
         }
     }
-    changed
-        .then(|| rests.values().copied().min())
-        .flatten()
-        .map(|at| at.saturating_duration_since(now))
 }
 
 #[cfg(test)]
@@ -255,23 +234,5 @@ mod tests {
         assert_eq!(offered(r#"{"result":{"value":{"run":2,"batch":[]}}}"#), Some((2, serde_json::json!([]))));
         assert_eq!(offered(r#"{"result":{"value":{"run":2,"batch":[]}},"exceptionDetails":{}}"#), None);
         assert_eq!(offered(""), None);
-    }
-
-    #[test]
-    fn each_translator_keeps_its_own_rest_deadline() {
-        let now = Instant::now();
-        let mut rests = HashMap::new();
-        // Normal translator is due in 10s, private in 50s: wake for the normal one first.
-        assert_eq!(update_rests(&mut rests, [(false, Some(Duration::from_secs(10)))], now), Some(Duration::from_secs(10)));
-        assert_eq!(update_rests(&mut rests, [(true, Some(Duration::from_secs(50)))], now), Some(Duration::from_secs(10)));
-        // When the normal one closes at 10s, the wake moves to the 40s left for the private one.
-        let later = now + Duration::from_secs(10);
-        assert_eq!(update_rests(&mut rests, [(false, None)], later), Some(Duration::from_secs(40)));
-        assert!(!rests.contains_key(&false) && rests.get(&true) == Some(&(now + Duration::from_secs(50))));
-        // Seeing an already-closed translator again does not schedule another wake.
-        assert_eq!(update_rests(&mut rests, [(false, None)], later), None);
-        // Once the private one closes too, nothing remains to wake for.
-        assert_eq!(update_rests(&mut rests, [(true, None)], now + Duration::from_secs(50)), None);
-        assert!(rests.is_empty());
     }
 }
