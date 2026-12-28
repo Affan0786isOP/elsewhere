@@ -7,6 +7,7 @@ Elsewhere is a personal web browser for Windows 11, written in Rust, for one per
 | [docs/CODE_MAP.md](docs/CODE_MAP.md) | you look for where something is |
 | [docs/HOW_TO.md](docs/HOW_TO.md) | you add a setting, a text, a command, a widget, an extension file |
 | [docs/SYNC.md](docs/SYNC.md) | it is about Comet, Chrome, bookmarks, history or passwords from them |
+| [docs/PDF_VIEWER.md](docs/PDF_VIEWER.md) | it is about PDFs |
 | [docs/RELEASES.md](docs/RELEASES.md) | you build, test, release, or something is wrong with updates |
 | [docs/STATUS.md](docs/STATUS.md) | you want to know what works, what was never tried, what is next |
 | [docs/mako/](docs/mako/README.md) | the browser's code leads you into the older code it came from |
@@ -37,6 +38,8 @@ cargo test -p shell-core -p sonari-bin
 cargo xwin check --target x86_64-pc-windows-msvc -p platform-windows --tests
 # The sync extension against the real merge code, in a real Chromium (needs Playwright)
 cargo build -p shell-core --example sync_serve && node tools/sync-test/run.js
+# The PDF viewer's page, in a real Chromium (needs Playwright)
+node tools/pdf-test/run.js /tmp/pdf-shots
 ```
 
 On Windows with the Visual Studio C++ build tools: `cargo build --release -p sonari-bin`.

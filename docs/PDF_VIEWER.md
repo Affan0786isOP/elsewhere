@@ -1,11 +1,11 @@
 # The PDF viewer (1.4)
 
-Until 1.4 a PDF opens in the engine's own viewer. This is the plan for ours, and the contract between its parts. The model for what it does and how it is laid out is [PdfCraft](https://github.com/storytold/pdfcraft) (MIT or Apache-2.0); no code of it is used.
+Since 1.4 a PDF in a tab opens in our own viewer. This is what was decided for it, and the contract between its parts. The model for what it does and how it is laid out is [PdfCraft](https://github.com/storytold/pdfcraft) (MIT or Apache-2.0); no code of it is used.
 
 ## Decisions
 
 - **An interface of ours over Mozilla's pdf.js** (Apache-2.0, `pdfjs-dist` 6.5.438, pinned). PdfCraft's engine is 650,000 lines with an interface toolkit of its own. pdf.js has the rendering, text, forms, markup and page extraction, and a broken or hostile file stays in the engine's sandbox, not in our process.
-- **The address stays the PDF's.** DevTools' `Fetch.enable` with `{resourceType: "Document", requestStage: "Response"}` pauses each page's response. A PDF for the tab itself is answered with our page (`Fetch.fulfillRequest`, 200, `text/html`); everything else is continued at once. Tried in Chromium: Back, Forward and `file:` work. Not tried in WebView2.
+- **The address stays the PDF's.** DevTools' `Fetch.enable` with `{resourceType: "Document", requestStage: "Response"}` pauses each page's response. A PDF for the tab itself is answered with our page (`Fetch.fulfillRequest`, 200, `text/html`); everything else is continued at once. Seen in WebView2: a site's PDF, one from the disk, Back and Forward.
 - **The viewer runs with the site's origin, so it is trusted no more than the site.** No message from it may do what a page cannot. Saving is a download like any other.
 - **Left to the engine's viewer**: PDFs in frames, answers to a form (POST), and whatever ours fails to open. An answer with `Content-Disposition: attachment` stays a download.
 - Scripts inside PDFs never run. No assistant, no accounts, nothing sent anywhere.
@@ -85,14 +85,14 @@ Quiet glass, as the rest of Elsewhere: teal, rounded, few things in sight. The p
 - Password, error and progress are cards in the middle. Changes not saved: a dot at the name, and a question before leaving.
 - Keyboard for everything, visible focus, names for screen readers, `prefers-reduced-motion`.
 
-## Order of work
+## Working on it
 
-1. **Reading** (the page): opening, layouts, zoom, text, links, find, side panel, paper, place, properties, password, print, forms filled in, save a copy, Ctrl+K.
-2. **The host**, at the same time, against this contract.
-3. **Made PDFs** for the tests, at the same time.
-4. **Mark up and arrange**, on top of 1.
-5. Joined, reviewed, run on Windows, looked at. The owner sees it before 1.4 is released.
+- The page: change `ui/`, then `node shell/platform-windows/src/sonari/pdf/pack.mjs <pdfjs-dist 6.5.438, unpacked>` and commit `ui.zip` with it. `npm pack pdfjs-dist@6.5.438` gets the package; it is not kept here.
+- Its tests: `node tools/pdf-test/run.js <folder for screenshots>`, under a minute, with Playwright. They use the packed `ui.zip`, so pack first. `ONLY=arrange` runs some of them.
+- A new thing the page does is a module of `FEATURES`; what it is given is at the top of `ui/viewer.mjs`.
+- The host: only Windows runs it. `look.ps1` opens PDFs there (`pdf-*` screenshots) and prints what its small server was asked.
+- A paused response must always be let go: keep it in a `Held`.
 
-## Limits meant for 1.4
+## Limits
 
 It fills in, marks up, arranges and saves a copy. It does not edit the text of a PDF, recognise scans, redact, or sign with a certificate, which PdfCraft does.
