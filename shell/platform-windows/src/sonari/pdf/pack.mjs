@@ -19,7 +19,7 @@ const take = (name, file) => files.set(name, fs.readFileSync(file));
 for (const f of fs.readdirSync(path.join(here, "ui"))) take(f, path.join(here, "ui", f));
 take("LICENSE", path.join(from, "LICENSE"));
 take("pdf.min.mjs", path.join(from, "build/pdf.min.mjs"));
-// The one change to pdf.js (see docs/PDF_VIEWER.md): its page merging keeps every page's turn,
+// The changes to pdf.js (see docs/PDF_VIEWER.md): its page merging keeps every page's turn,
 // and "Arrange pages" turns pages. `turns` comes with the first of the page lists, in degrees
 // by the new page's index.
 function patched(file) {
@@ -33,9 +33,14 @@ function patched(file) {
     if (!at) throw new Error("pdf.js is not as expected: the copying of a page");
     swap("(async extractPages\\(([\\w$]+)(?:,[\\w$]+){4}\\)\\{)", "$1this.turns=$2[0]?.turns;");
     swap('\\.set\\("Rotate",([\\w$]+)\\)', `.set("Rotate",($1+(this.turns?.[${at}]|0))%360)`);
-    return Buffer.from(`/* Changed by Elsewhere: pages can be turned while they are merged. */\n${text}`);
+    // A page of a PDF on the disk has no origin, and there a worker from a `blob:` may not be a
+    // module: it is made a plain script.
+    swap("export\\{WorkerMessageHandler\\};", "");
+    text = text.replaceAll("import.meta.url", "self.location.href");
+    if (/\bimport\.meta\b|\bexport\s*[{*]/.test(text)) throw new Error("pdf.js is not as expected: still a module");
+    return Buffer.from(`/* Changed by Elsewhere: pages can be turned while they are merged, and this is a plain script. */\n(() => {"use strict";\n${text}\n})();\n`);
 }
-files.set("pdf.worker.min.mjs", patched(path.join(from, "build/pdf.worker.min.mjs")));
+files.set("pdf.worker.js", patched(path.join(from, "build/pdf.worker.min.mjs")));
 take("pdf_viewer.mjs", path.join(from, "web/pdf_viewer.mjs"));
 // Left out of `wasm`: the engine for PDFs' own scripts, which never run, and the stand-ins for
 // browsers without WebAssembly.

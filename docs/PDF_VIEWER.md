@@ -16,7 +16,7 @@ Until 1.4 a PDF opens in the engine's own viewer. This is the plan for ours, and
 | Part | Where | What |
 | --- | --- | --- |
 | The page | `shell/platform-windows/src/sonari/pdf/ui/` | `viewer.css`, `viewer.mjs` and one module for each thing it does; no framework, no build but the packing |
-| Packing | `pdf/pack.mjs` | makes `pdf/ui.zip` from `ui/` and pdf.js: `pdf.min.mjs`, `pdf.worker.min.mjs` (with the one change below), `pdf_viewer.mjs`, what is used of `pdf_viewer.css` and the pictures it names, `cmaps`, `standard_fonts`, `wasm`, `iccs`. Same bytes each time. As `inspector/pack.mjs` |
+| Packing | `pdf/pack.mjs` | makes `pdf/ui.zip` from `ui/` and pdf.js: `pdf.min.mjs`, `pdf.worker.js` (with the one change below), `pdf_viewer.mjs`, what is used of `pdf_viewer.css` and the pictures it names, `cmaps`, `standard_fonts`, `wasm`, `iccs`. Same bytes each time. As `inspector/pack.mjs` |
 | The host | `pdf/mod.rs` and small hooks in `web.rs` | takes PDFs over, serves the files, hands over settings and texts, remembers the place |
 | Decisions | `shell/shell-core/src/sonari/pdf.rs` | whether an answer is ours to show, the document's name, what is remembered; with tests |
 | Texts | `shell/shell-core/src/i18n/pdf/en.json` | flat `{"key": "text"}`, `{n}`-style marks for what is filled in; English only, none empty, checked by a test |
@@ -49,7 +49,7 @@ The page the host answers with is only this:
 
 Its policy: `default-src 'none'; script-src https://pdf.elsewhere.invalid blob: 'wasm-unsafe-eval'; worker-src blob:; style-src https://pdf.elsewhere.invalid 'unsafe-inline'; img-src blob: data: https://pdf.elsewhere.invalid; font-src blob: data: https://pdf.elsewhere.invalid; connect-src 'self' https://pdf.elsewhere.invalid blob:; form-action 'none'; base-uri 'none'`.
 
-The worker is of another origin, and on `file:` a worker may import nothing: its text is fetched and run from a `blob:`.
+The worker is of another origin, and on `file:` a worker may import nothing and a `blob:` one may not be a module: `pack.mjs` makes it a plain script, whose text is fetched and run from a `blob:`.
 
 Page to host, `window.chrome.webview.postMessage(object)`, each with `"sonari":"pdf"`. Without `chrome.webview` (the tests) nothing is sent.
 

@@ -9,7 +9,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), assert = require("assert/strict");
 const {chromium} = require("playwright");
-const {start, HOST} = require("./serve.js");
+const {start, page: shell, POLICY, HOST} = require("./serve.js");
 
 const shots = path.resolve(process.argv[2] || path.join(__dirname, "shots"));
 fs.mkdirSync(shots, {recursive: true});
@@ -135,6 +135,36 @@ test("a file: page reads through its token", async () => {
     assert.ok(page.requests.some((u) => u.startsWith(`${HOST}/file/`)));
     assert.equal((await view(page)).pages, 600);
     await page.done();
+});
+
+// Taken over as the program does it, with DevTools: the page has no origin there.
+test("a PDF on the disk, at its own file: address", async () => {
+    const file = path.join(__dirname, "files/outline.pdf"), body = fs.readFileSync(file);
+    const context = await browser.newContext({viewport: {width: 1280, height: 800}, acceptDownloads: true});
+    await server.route(context);
+    const cors = {"Access-Control-Allow-Origin": "*"};
+    await context.route(`${HOST}/file/**`, (r) => r.fulfill({status: 200, headers: {...cors, "Content-Type": "application/pdf"}, body}));
+    const page = await context.newPage(), errors = [];
+    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    page.on("pageerror", (e) => errors.push(e.message));
+    const devtools = await context.newCDPSession(page);
+    await devtools.send("Fetch.enable", {patterns: [{urlPattern: "file:*", resourceType: "Document", requestStage: "Response"}]});
+    const texts = JSON.parse(fs.readFileSync(path.join(__dirname, "../../shell/shell-core/src/i18n/pdf/en.json"), "utf8"));
+    devtools.on("Fetch.requestPaused", (e) => devtools.send("Fetch.fulfillRequest", {
+        requestId: e.requestId, responseCode: 200,
+        responseHeaders: [{name: "content-type", value: "text/html; charset=utf-8"}, {name: "content-security-policy", value: POLICY}],
+        body: Buffer.from(shell({file: `${HOST}/file/1`, name: "outline.pdf", lang: "en", texts, theme: "dark", accent: "#2BB3C0", place: null})).toString("base64"),
+    }));
+    await page.goto("file://" + file);
+    await page.waitForSelector("html.ready", {timeout: 20000});
+    assert.equal(await page.evaluate(() => origin), "null");
+    assert.equal((await view(page)).pages, 12);
+    const [copy] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
+    assert.equal(copy.suggestedFilename(), "outline.pdf");
+    await page.keyboard.press("m");
+    await page.waitForTimeout(500);
+    assert.deepEqual(errors, []);
+    await context.close();
 });
 
 test("password: asked, refused when wrong, opened when right", async () => {

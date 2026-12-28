@@ -292,6 +292,7 @@ $server = Start-ThreadJob -ArgumentList $made {
     $l = [System.Net.HttpListener]::new(); $l.Prefixes.Add("http://localhost:8124/"); $l.Start()
     while ($true) {
         $c = $l.GetContext()
+        if ($c.Request.Url.AbsolutePath -eq "/stop") { $c.Response.Close(); $l.Stop(); break }
         "$($c.Request.HttpMethod) $($c.Request.Url.AbsolutePath) range=$($c.Request.Headers['Range']) dest=$($c.Request.Headers['Sec-Fetch-Dest'])"
         $path = Join-Path $made ([IO.Path]::GetFileName($c.Request.Url.LocalPath))
         if ($path -like "*.pdf" -and (Test-Path $path)) { $c.Response.ContentType = "application/pdf"; $b = [IO.File]::ReadAllBytes($path) }
@@ -334,7 +335,27 @@ Start-Process $exe "http://localhost:8124/form.pdf"
 Start-Sleep 7
 Save-Screen "pdf-7-form"
 Measure-Rest "with three tabs of PDFs" 10
+# A field is filled in and the tab closed: it asks first, and stays open for now.
+$null = [Look.Win]::SetCursorPos(1115, 404)
+foreach ($f in 2, 4) { [Look.Win]::mouse_event($f, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
+Send "Changed " 1
+Send "^w" 2
+Save-Screen "pdf-8-asks-before-closing"
+Send "{ESC}" 1
+Send "^s" 3
+Save-Screen "pdf-9-saved"
+Start-Process $exe "http://localhost:8124/outline.pdf"
+Start-Sleep 6
+Send "m" 1.5
+Save-Screen "pdf-10-mark-up"
+Send "{ESC}{ESC}" 1
+Send "^k" 1
+Send "arrange{ENTER}" 4
+Save-Screen "pdf-11-arrange"
+Assert-Open "after arranging pages"
 Stop-Process -Id $app.Id -Force
 "What the PDF server was asked:"
+# It waits for a request, and cannot be stopped while it does.
+try { $null = Invoke-WebRequest "http://localhost:8124/stop" -TimeoutSec 5 } catch { "The server: $_" }
+$null = Wait-Job $server -Timeout 5
 Receive-Job $server -ErrorAction SilentlyContinue
-Remove-Job $server -Force

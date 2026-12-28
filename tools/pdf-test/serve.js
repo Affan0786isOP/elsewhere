@@ -12,7 +12,7 @@ const TEXTS = path.join(ROOT, "shell/shell-core/src/i18n/pdf/en.json");
 const FILES = path.join(__dirname, "files");
 const HOST = "https://pdf.elsewhere.invalid";
 const POLICY = "default-src 'none'; script-src https://pdf.elsewhere.invalid blob: 'wasm-unsafe-eval'; worker-src blob:; style-src https://pdf.elsewhere.invalid 'unsafe-inline'; img-src blob: data: https://pdf.elsewhere.invalid; font-src blob: data: https://pdf.elsewhere.invalid; connect-src 'self' https://pdf.elsewhere.invalid blob:; form-action 'none'; base-uri 'none'";
-const TYPES = {".mjs": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml"};
+const TYPES = {".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml"};
 
 function unzip(file) {
     const bytes = fs.readFileSync(file), out = new Map();
