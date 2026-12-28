@@ -441,6 +441,17 @@ impl SonariApp {
                 inks.insert(item.id, now);
             }
         }
+        // The name by itself: it is on the picture in any case, and has no say in the widgets' words.
+        if let Some((word, (_, made))) = there.word.zip(self.start_backdrop.as_ref()) {
+            use super::widgets::draw::{WORD, unders};
+            let were = self.start_inks.get(&WORD).map(|u| u.light);
+            if let Some(&now) = unders(&made.picture, &[(word, were)], dark, edge).first() {
+                if were != Some(now.light) {
+                    changed.push(word);
+                }
+                inks.insert(WORD, now);
+            }
+        }
         self.start_inks = inks;
         changed
     }

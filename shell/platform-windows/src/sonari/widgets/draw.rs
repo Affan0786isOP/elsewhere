@@ -43,6 +43,9 @@ pub(in crate::sonari) struct PageLook<'a> {
     pub inks: Option<&'a HashMap<WidgetId, Under>>,
 }
 
+/// The name over the search field, among what `PageLook::inks` has: no widget's number gets there.
+pub(in crate::sonari) const WORD: WidgetId = WidgetId::MAX;
+
 /// What is behind a widget, for the words on it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::sonari) struct Under {
@@ -362,7 +365,8 @@ impl Scene {
         }
         if let Some(word) = geom.word.filter(|word| canvas.is_visible(*word)) {
             let bare = WidgetLook { material: Some(Material::Bare), ..WidgetLook::default() };
-            let ink = ink_of(bare, look.palette, look.glassy, None, look.scale);
+            let under = look.inks.and_then(|inks| inks.get(&WORD)).copied();
+            let ink = ink_of(bare, look.palette, look.glassy, under, look.scale);
             self.say(&mut canvas, &ink, "elsewhere", word, Along::Middle, FontFace::Regular, 46.0, ink.main());
         }
         if layer != StartLayer::Middle {
