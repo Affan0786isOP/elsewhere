@@ -334,16 +334,17 @@ impl Web {
 
     /// The options of an inspector's page: of a profile of its own, that keeps nothing when what it
     /// is about is private.
-    pub(super) fn inspector_options(&self, environment: &ICoreWebView2Environment) -> Option<(ICoreWebView2Environment10, ICoreWebView2ControllerOptions)> {
-        let (env, options) = new_options(environment)?;
+    pub(super) fn inspector_options(&self, environment: &ICoreWebView2Environment) -> windows_core_wv::Result<(ICoreWebView2Environment10, ICoreWebView2ControllerOptions)> {
+        let (env, options) = new_options(environment)
+            .ok_or_else(|| windows_core_wv::Error::from_hresult(windows_core_wv::HRESULT(0x8000_4005_u32 as i32)))?;
         // SAFETY: Plain settings on a new options object.
         unsafe {
-            options.SetProfileName(&HSTRING::from(PROFILE)).ok()?;
+            options.SetProfileName(&HSTRING::from(PROFILE))?;
             if self.private {
-                options.SetIsInPrivateModeEnabled(true).ok()?;
+                options.SetIsInPrivateModeEnabled(true)?;
             }
         }
-        Some((env, options))
+        Ok((env, options))
     }
 
     /// The inspector of page `id` said something: for the page, or for Sonari.

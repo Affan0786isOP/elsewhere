@@ -3189,17 +3189,18 @@ impl Web {
             );
             match self.page_options(&environment, id) {
                 // SAFETY: Asks for a private page drawn into a visual of this window.
-                Some((env, options)) => unsafe {
+                Ok(Some((env, options))) => unsafe {
                     env.CreateCoreWebView2CompositionControllerWithOptions(
                         parent, &options, &handler,
                     )
                 },
-                None => environment
+                Ok(None) => environment
                     .cast::<ICoreWebView2Environment3>()
                     // SAFETY: Asks for a page drawn into a visual of this thread's window.
                     .and_then(|env| unsafe {
                         env.CreateCoreWebView2CompositionController(parent, &handler)
                     }),
+                Err(error) => Err(error),
             }
         } else {
             let handler = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(
@@ -3219,11 +3220,12 @@ impl Web {
             ));
             match self.page_options(&environment, id) {
                 // SAFETY: Asks for a private page in a child window of this window.
-                Some((env, options)) => unsafe {
+                Ok(Some((env, options))) => unsafe {
                     env.CreateCoreWebView2ControllerWithOptions(parent, &options, &handler)
                 },
                 // SAFETY: Asks for a page in a child window of this thread's window.
-                None => unsafe { environment.CreateCoreWebView2Controller(parent, &handler) },
+                Ok(None) => unsafe { environment.CreateCoreWebView2Controller(parent, &handler) },
+                Err(error) => Err(error),
             }
         };
         if asked.is_err()
@@ -3293,27 +3295,29 @@ impl Web {
     }
 
     /// The options of a page of this window's: private, or of a profile besides the engine's own.
+    /// `Ok(None)` when a plain page is wanted; `Err` when options could not be made.
     fn page_options(
         &self,
         environment: &ICoreWebView2Environment,
         id: u64,
-    ) -> Option<(ICoreWebView2Environment10, ICoreWebView2ControllerOptions)> {
+    ) -> windows_core_wv::Result<Option<(ICoreWebView2Environment10, ICoreWebView2ControllerOptions)>> {
         if tab_of(id).is_some() {
-            return self.inspector_options(environment);
+            return self.inspector_options(environment).map(Some);
         }
         if !self.private && self.profile.is_none() {
-            return None;
+            return Ok(None);
         }
-        let (env, options) = new_options(environment)?;
+        let (env, options) = new_options(environment)
+            .ok_or_else(|| windows_core_wv::Error::from_hresult(windows_core_wv::HRESULT(0x8000_4005_u32 as i32)))?;
         // SAFETY: Plain settings on a new options object.
         unsafe {
             match &self.profile {
-                _ if self.private => options.SetIsInPrivateModeEnabled(true).ok()?,
-                Some(profile) => options.SetProfileName(&HSTRING::from(profile.as_str())).ok()?,
+                _ if self.private => options.SetIsInPrivateModeEnabled(true)?,
+                Some(profile) => options.SetProfileName(&HSTRING::from(profile.as_str()))?,
                 None => {}
             }
         }
-        Some((env, options))
+        Ok(Some((env, options)))
     }
 
     /// The pages made from now on are of `profile`: those there are, which nobody sees, go.
