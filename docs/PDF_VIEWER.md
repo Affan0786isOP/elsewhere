@@ -16,11 +16,18 @@ Until 1.4 a PDF opens in the engine's own viewer. This is the plan for ours, and
 | Part | Where | What |
 | --- | --- | --- |
 | The page | `shell/platform-windows/src/sonari/pdf/ui/` | `viewer.css`, `viewer.mjs` and one module for each thing it does; no framework, no build but the packing |
-| Packing | `pdf/pack.mjs` | makes `pdf/ui.zip` from `ui/` and pdf.js: `pdf.min.mjs`, `pdf.worker.min.mjs`, `pdf_viewer.mjs`, what is used of `pdf_viewer.css`, `cmaps`, `standard_fonts`, `wasm`, `iccs`. Same bytes each time. As `inspector/pack.mjs` |
+| Packing | `pdf/pack.mjs` | makes `pdf/ui.zip` from `ui/` and pdf.js: `pdf.min.mjs`, `pdf.worker.min.mjs` (with the one change below), `pdf_viewer.mjs`, what is used of `pdf_viewer.css` and the pictures it names, `cmaps`, `standard_fonts`, `wasm`, `iccs`. Same bytes each time. As `inspector/pack.mjs` |
 | The host | `pdf/mod.rs` and small hooks in `web.rs` | takes PDFs over, serves the files, hands over settings and texts, remembers the place |
 | Decisions | `shell/shell-core/src/sonari/pdf.rs` | whether an answer is ours to show, the document's name, what is remembered; with tests |
 | Texts | `shell/shell-core/src/i18n/pdf/en.json` | flat `{"key": "text"}`, `{n}`-style marks for what is filled in; English only, none empty, checked by a test |
 | Its tests | `tools/pdf-test/` | made PDFs, and Playwright over the page with a small server in the host's place |
+
+## Marks and pages
+
+- **Mark up** is pdf.js's own annotation editors (highlight, ink, free text, stamp for pictures and signatures), so what is made is saved into the PDF. There is no sticky note: pdf.js has no editor that makes one. A signature is drawn in a card and kept nowhere. pdf.js's words for its editors are replaced by ours (`ui/l10n.mjs`).
+- **Arrange pages** changes nothing until Done. Then the file as it stands (marks and filled in fields written in) goes through pdf.js's page merging (`extractPages`) with any added files; a blank page is that merging's page of a picture, the picture being one white point.
+- **The one change to pdf.js**: its merging cannot turn a page, so `pack.mjs` edits two places of the worker to take a turn for each new page, and stops if it does not find them.
+- What merging does not carry over: layers (the grid says so when it opens), XMP metadata, how the file asks to be opened. With pages from another file it also drops the password, the title and other properties, and the page labels. Signatures in a file no longer hold after any change.
 
 ## Contract
 
@@ -71,8 +78,8 @@ Quiet glass, as the rest of Elsewhere: teal, rounded, few things in sight. The p
 
 - **Bar** on top, 44 px, floating glass: side panel, the name; page `n / N` (typed in) and zoom in the middle; find, mark up, arrange pages and ⋮ at the end. It goes away while scrolling down to read and comes back going up, or when the pointer touches the top.
 - **Side panel** left: Pages, Outline (with a filter), Comments, Attachments, Layers. Only those the file has.
-- **Mark up**: a floating rail with select, highlight, draw, text, note, signature and picture, and the chosen one's colour and width beside it.
-- **Arrange pages**: a grid to choose, drag, turn, delete, extract, and add pages or files, with undo.
+- **Mark up** (M): a floating rail with select, highlight, draw, text, signature, picture, undo and redo; beside the chosen tool its colour, width or size, and for drawing its opacity. Escape leaves the tool, then the rail.
+- **Arrange pages**: a grid to choose, drag (or Alt and an arrow), turn (R), delete, take out into a new file, insert a blank page, add other PDFs, with undo; Done or Cancel. Only the thumbnails in view are drawn.
 - **Find**: a pill on the right, "3 of 16", as one types; case, whole words, all marked.
 - **Ctrl+K**: every command by name. ⋮: layouts, paper (plain, sepia, night), turn, properties, print, save a copy, open in the engine's viewer.
 - Password, error and progress are cards in the middle. Changes not saved: a dot at the name, and a question before leaving.

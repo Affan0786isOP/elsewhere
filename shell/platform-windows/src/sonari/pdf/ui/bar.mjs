@@ -10,7 +10,7 @@ export function createBar(view, state, {name, menuGroups, zoomGroups, busy}) {
     const tip = (c) => commands.title(c) + (c.keys ? ` (${keyText(c.keys)})` : "");
     const button = (id, extra = {}) => {
         const c = commands.get(id);
-        return h("button", {class: "tool", "data-command": id, title: tip(c), "aria-label": commands.title(c), onclick: () => commands.run(id), ...extra}, icon(c.icon));
+        return h("button", {class: "tool", "data-command": id, title: tip(c), "aria-label": commands.title(c), "aria-pressed": c.pressed ? String(c.pressed()) : undefined, onclick: () => commands.run(id), ...extra}, icon(c.icon));
     };
 
     const dot = h("span", {class: "dot", role: "status"});
