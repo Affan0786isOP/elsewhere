@@ -256,25 +256,6 @@ function Get-SampleMedianByBucket {
     return $result
 }
 
-function Get-RunMedianByBucket {
-    param([object[]]$RunSceneResults)
-    $buckets = @("app", "browser", "gpu", "renderer", "utility", "other", "total")
-    $result = [ordered]@{}
-    foreach ($b in $buckets) {
-        $ws = @($RunSceneResults | ForEach-Object { [double]$_[$b].private_ws_bytes })
-        $cm = @($RunSceneResults | ForEach-Object { [double]$_[$b].private_commit_bytes })
-        $cp = @($RunSceneResults | ForEach-Object { [double]$_[$b].cpu_ms })
-        $ct = @($RunSceneResults | ForEach-Object { [double]$_[$b].processes })
-        $result[$b] = [ordered]@{
-            private_ws_bytes     = [Math]::Round((Get-Median $ws))
-            private_commit_bytes = [Math]::Round((Get-Median $cm))
-            cpu_ms               = [Math]::Round((Get-Median $cp), 1)
-            processes            = [Math]::Round((Get-Median $ct))
-        }
-    }
-    return $result
-}
-
 function Invoke-SelfTest {
     $assert = {
         param([bool]$Ok, [string]$Message)
@@ -749,7 +730,13 @@ function Measure-Scene {
         $sleepSec = [Math]::Min($IntervalSec, $remaining)
         Start-Sleep -Milliseconds ([int][Math]::Ceiling($sleepSec * 1000))
     }
-    return (Get-SampleMedianByBucket -Samples @($samples))
+    $result = Get-SampleMedianByBucket -Samples @($samples)
+    # Windows counts processor time since a process began: the scene is the last count less the first.
+    foreach ($b in @($result.Keys)) {
+        $used = $samples[$samples.Count - 1][$b].cpu_ms - $samples[0][$b].cpu_ms
+        $result[$b].cpu_ms = [Math]::Round([Math]::Max(0, $used), 1)
+    }
+    return $result
 }
 
 function Stop-VerifiedTree {
@@ -942,7 +929,7 @@ foreach ($role in $rolesPresent) {
     $roleScenes = [ordered]@{}
     foreach ($sn in $sceneNames) {
         $sceneData = @($roleRuns | ForEach-Object { $_.scenes[$sn] })
-        $roleScenes[$sn] = Get-RunMedianByBucket -RunSceneResults $sceneData
+        $roleScenes[$sn] = Get-SampleMedianByBucket -Samples $sceneData
     }
     $summary[$role] = $roleScenes
 }
