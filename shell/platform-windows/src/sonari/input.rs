@@ -54,7 +54,6 @@ fn is_button(hit: Hit) -> bool {
             | Hit::MoreExtensions
             | Hit::Favorites
             | Hit::Privacy
-            | Hit::Assistant
             | Hit::PageMenu
             | Hit::NewTab
             | Hit::Overview
@@ -778,7 +777,6 @@ impl SonariApp {
             Hit::FavoritesMore => self.toggle_favorites_menu(window, Hung::More),
             Hit::Favorites => self.toggle_favorites_menu(window, Hung::Button),
             Hit::Privacy => self.toggle_privacy(window),
-            Hit::Assistant => self.toggle_assistant(window),
             Hit::PageMenu | Hit::Share | Hit::Address | Hit::TabGroups | Hit::AddGroup | Hit::AppMenu | Hit::Translate | Hit::MoreExtensions => {}
         }
     }

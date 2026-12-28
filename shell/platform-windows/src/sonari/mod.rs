@@ -1526,7 +1526,6 @@ impl SonariApp {
             home: settings.show_home_button,
             favorites_button: settings.favorites_button,
             privacy_button: settings.privacy_button,
-            assistant: tab_top::has_assistant(settings.assistant, self.private),
             buttons: settings.window_buttons,
             slide,
             drops: if settings.tab_layout == TabLayout::Drops { &self.drop_list } else { &[] },
@@ -5469,6 +5468,17 @@ impl SonariApp {
             Some(tint) => (tokens(&self.appearance, is_dark_color(tint)), is_dark_color(tint)),
             None => (palette, dark),
         };
+        let over_page = self
+            .start_backdrop
+            .as_ref()
+            .filter(|b| surface == Surface::Start && !self.private && self.layout.on_top() && tone.is_none() && b.0.cover.dark == dark)
+            .and_then(|b| b.1.above.as_ref())
+            .map(|picture| scene::Sky {
+                picture,
+                round: self.start_pictures,
+                x: (page.x + page.width * 0.5).round() - (picture.width as f32 * 0.5).round(),
+                foot: page.y,
+            });
         let view = View {
             lights: Lights {
                 state: self.chrome_state,
@@ -5514,6 +5524,7 @@ impl SonariApp {
             }),
             app: app_title.as_deref(),
             tint,
+            sky: over_page,
             buttons: &self.buttons,
             glass: self.appearance.glass,
             asleep: &self.asleep,
@@ -5928,7 +5939,6 @@ fn open_window(
             home: false,
             favorites_button: false,
             privacy_button: false,
-            assistant: false,
             buttons: Default::default(),
             drops: &[],
         }, start_buttons::Beside::Arrow),

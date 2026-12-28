@@ -114,7 +114,7 @@ $null = $app.CloseMainWindow()
 if (-not $app.WaitForExit(20000)) { Save-Screen "$n-not-closed"; "It asked something before it closed"; Stop-Process -Id $app.Id -Force }
 elseif ($app.ExitCode) { throw ("It ended with 0x{0:X8}" -f $app.ExitCode) }
 
-# In the dark, what is pressed on the toolbar: the favorites, the Assistant, and the page's menu.
+# In the dark, what is pressed on the toolbar: the favorites and the page's menu; and a page that went some way down.
 Add-Type -Namespace Look -Name Win -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
@@ -136,17 +136,18 @@ $all | ConvertTo-Json -Depth 50 | Set-Content $kept -Encoding utf8NoBOM
 Start-Elsewhere
 Start-Sleep 8
 Save-Screen "dark-1-start"
-Press-FromEnd 202 58
+Press-FromEnd 100 62
 Start-Sleep 3
 Save-Screen "dark-2-favorites"
-Press-FromEnd 202 58
+Press-FromEnd 100 62
 Start-Process $exe "https://en.wikipedia.org/wiki/Comet"
-Start-Sleep 7
-Press-FromEnd 98 58
 Start-Sleep 9
-Save-Screen "dark-3-assistant"
-Assert-Open "with the Assistant"
-Press-FromEnd 24 58
+Press-FromEnd 500 500
+1..6 | ForEach-Object { [Look.Win]::mouse_event(0x800, 0, 0, [uint32]4294967176, [UIntPtr]::Zero); Start-Sleep -Milliseconds 150 }
+Start-Sleep 2
+Save-Screen "dark-3-page"
+Assert-Open "on a page in the dark"
+Press-FromEnd 28 62
 Start-Sleep 2
 Save-Screen "dark-4-menu"
 Stop-Process -Id $app.Id -Force

@@ -1,5 +1,6 @@
 //! The tabs on top, as Comet and Chrome have them: a row of tabs at the window's very top with the
-//! window's buttons at its end, and under it a flat toolbar whose address field takes all the room.
+//! window's buttons at its end, and under it a toolbar whose address field takes all the room,
+//! with every control where they have it. It is all glass, over the page's colour or the sky's picture.
 //! What the tabs do (gliding, being dragged, their cards) is the bar's of `tab_bar`.
 
 use mako_ui::canvas::{Canvas, ClipRect};
@@ -9,21 +10,20 @@ use mako_ui::text::FontFace;
 use mako_ui::tokens::{ThemeTokens as Palette, Typography};
 use shell_core::sonari::Tab;
 use shell_core::sonari::extension_bar::fitting;
-use shell_core::sonari::settings::{Assistant, TabLayout};
+use shell_core::sonari::settings::TabLayout;
 
-use super::glass::EDGE;
+use super::glass::{EDGE, GAP};
 use super::layout::{Hit, ITEM_W, Layout, LayoutInput, SIDEBAR_W, snap};
-use super::scene::{Scene, View, band_colours, mix};
+use super::scene::{Scene, View, band_colours};
 use super::start_buttons::{Beside, StartButtons};
 use super::tab_bar::{self, Ask, Look, Row, Widths, has_speaker};
-use super::{SonariApp, win_buttons};
-use crate::app_window::MakoAppWindow;
+use super::win_buttons;
 
 /// Sizes in DIPs. The row of tabs, and the toolbar under it.
-pub(super) const TABS_H: f32 = 38.0;
-const BAR_H: f32 = 40.0;
+pub(super) const TABS_H: f32 = 39.0;
+const BAR_H: f32 = 46.0;
 /// From the window's top to the tabs.
-const TAB_TOP: f32 = 5.0;
+const TAB_TOP: f32 = 6.0;
 const TAB_MOST: f32 = 240.0;
 const TAB_LEAST: f32 = 36.0;
 /// The tab in front keeps its name and its × for longer than the others.
@@ -31,16 +31,12 @@ const FRONT_LEAST: f32 = 110.0;
 const PINNED: f32 = 42.0;
 /// Kept free after the tabs, to move the window by.
 const GRIP: f32 = 44.0;
-const ROUND: f32 = 9.0;
-const FIELD_H: f32 = 30.0;
 const FIELD_LEAST: f32 = 180.0;
-/// How much of the usual ink the signs of this toolbar have.
-pub(super) const QUIET: f32 = 0.78;
-const ASSISTANT_W: f32 = 112.0;
-/// A window narrower than this has the Assistant's sign alone.
-const ASSISTANT_FROM: f32 = 900.0;
-/// How much of the window the page has while the Assistant is beside it.
-const PAGE_SHARE: f32 = 0.66;
+
+/// The most there is over a page, with the Favorites bar and some to spare, in pixels.
+pub(super) fn most_over(s: f32) -> u32 {
+    ((TABS_H + BAR_H + super::layout::FAVORITES_H + 4.0) * s).ceil() as u32
+}
 
 /// Where the tabs go in the row `strip`, from its start, each as wide as a tab is until there is no
 /// room for that.
@@ -144,43 +140,39 @@ impl Layout {
         let cell = |x: f32| snap(RectF::new(x, top, item, item));
 
         // The toolbar, from its end.
-        let mut end = w - px(EDGE * 0.6);
+        let gap = px(GAP * 0.8);
+        let mut end = w - px(EDGE);
         let mut take = |wide: f32| {
             end -= wide;
             snap(RectF::new(end, top, wide, item))
         };
         l.page_menu = take(item);
-        l.assistant = input.assistant.then(|| {
-            let wide = if w >= ASSISTANT_FROM * s { px(ASSISTANT_W) } else { item };
-            take(wide)
-        });
         l.downloads = input.downloads.then(|| take(item));
         l.share = take(item);
         l.favorites_button = input.favorites_button.then(|| take(item));
-        l.actions_group = RectF::new(end, top, w - end, item);
+        l.actions_group = RectF::new(end, top, w - px(EDGE) - end, item);
 
         // And from its start.
         let side_w = px(SIDEBAR_W).min(w * 0.5);
-        let start_x = px(EDGE * 0.6);
-        let others = item * 3.0 + px(FIELD_LEAST);
+        let start_x = px(EDGE);
+        let others = item * 3.0 + gap * 3.0 + px(FIELD_LEAST);
         l.start = StartButtons::place(beside, RectF::new(start_x, top, end - others - start_x, item), side_w, l.start.open, s);
         l.sidebar_button = l.start.button;
-        let from = l.start.right().max(left) + px(4.0);
+        let from = l.start.right().max(left) + gap;
         l.back = cell(from);
         l.forward = cell(from + item);
-        l.nav_group = RectF::new(from, top, item * 2.0, item);
+        l.nav_group = RectF::new(from, top, item * 3.0, item);
         l.reload = cell(from + item * 2.0);
-        let mut from = l.reload.right();
-        l.home = (input.home && end - from - item >= px(FIELD_LEAST)).then(|| {
+        let mut from = l.reload.right() + gap;
+        l.home = (input.home && end - from - item - gap * 2.0 >= px(FIELD_LEAST)).then(|| {
             let at = cell(from);
-            from += item;
+            from += item + gap;
             at
         });
-        let from = from + px(6.0);
-        let end = end - px(6.0);
+        let end = end - gap;
 
         // The extensions, and the shield before them, after the field.
-        let spare = end - from - px(FIELD_LEAST);
+        let spare = end - from - gap - px(FIELD_LEAST);
         let shield = input.privacy_button && spare >= item;
         let spare = if shield { spare - item } else { spare };
         let shown = fitting(input.extensions, item, spare, item).min(input.extensions);
@@ -192,11 +184,10 @@ impl Layout {
         l.extensions = (0..shown).map(|n| cell(lead_x + item * (n + usize::from(shield)) as f32)).collect();
         l.extensions_more = more.then(|| cell(end - item));
 
-        let field_h = px(FIELD_H);
-        let field_end = if held > 0 { lead_x - px(6.0) } else { end };
-        l.address = snap(RectF::new(from, tabs_h + ((all_h - tabs_h - field_h) * 0.5).round(), (field_end - from).max(0.0), field_h));
-        let text_x = l.address.x + px(32.0);
-        l.address_text = RectF::new(text_x, l.address.y, (l.field_end() - px(4.0) - text_x).max(4.0), field_h);
+        let field_end = if held > 0 { lead_x - gap } else { end };
+        l.address = snap(RectF::new(from, top, (field_end - from).max(0.0), item));
+        let text_x = l.address.x + px(35.0);
+        l.address_text = RectF::new(text_x, l.address.y, (l.field_end() - px(4.0) - text_x).max(4.0), item);
 
         // The row of tabs.
         let strip_x = if theirs { left } else { left.max(l.lights.group_rect.right()) } + px(4.0);
@@ -234,7 +225,7 @@ impl Layout {
             return self.page_menu;
         }
         let side = (20.0 * self.scale).round();
-        RectF::new(self.address.x + (8.0 * self.scale).round(), (self.address.center_y() - side * 0.5).round(), side, side)
+        RectF::new(self.address.x + (10.0 * self.scale).round(), (self.address.center_y() - side * 0.5).round(), side, side)
     }
 
     /// The button the page menu opens under, `reading` the page or not.
@@ -243,86 +234,61 @@ impl Layout {
     }
 }
 
-/// The colour of the row of tabs over a toolbar of colour `bar`.
-fn behind(bar: u32, dark: bool) -> u32 {
-    // Hardly apart: the bar is one with the page, not a frame round it.
-    if dark { mix(bar, 0xFF_000000, 0.17) } else { mix(bar, 0xFF_000000, 0.035) }
-}
-
-/// The address field: a quiet fill, clearer while it is typed in.
-pub(super) fn draw_field(canvas: &mut Canvas<'_>, field: RectF, palette: &Palette, bar: u32, typing: bool, s: f32) {
-    let radius = (field.height * 0.5).round();
-    if !typing {
-        return canvas.fill_rounded_rect(field, radius, field_fill(palette.dark));
-    }
-    let line = s.round().max(1.0);
-    canvas.fill_rounded_rect(field, radius, mix(bar, palette.blue, 0.55));
-    let inside = RectF::new(field.x + line, field.y + line, field.width - line * 2.0, field.height - line * 2.0);
-    canvas.fill_rounded_rect(inside, radius - line, mix(bar, 0xFF_FFFFFF, if palette.dark { 0.04 } else { 0.7 }) | 0xFF00_0000);
-}
-
-fn field_fill(dark: bool) -> u32 {
-    if dark { with_alpha(0xFF_FFFFFF, 0.06) } else { with_alpha(0xFF_000000, 0.04) }
-}
-
-/// The tab in front: round at its top, and flowing into the toolbar at its foot.
-fn front_shape(canvas: &mut Canvas<'_>, rect: RectF, fill: u32, s: f32) {
-    let r = (ROUND * s).round();
-    let foot = rect.bottom();
-    canvas.with_clip(ClipRect::from_rect_f(rect)).fill_rounded_rect(RectF::new(rect.x, rect.y, rect.width, rect.height + r), r, fill);
-    for (x, cx) in [(rect.x - r, rect.x - r), (rect.right(), rect.right() + r)] {
-        canvas.fill_sdf(RectF::new(x, foot - r, r, r), fill, |px, py| r - (px - cx).hypot(py - (foot - r)));
-    }
-}
-
-/// The Assistant's sign: a star of four points.
-fn spark(canvas: &mut Canvas<'_>, cx: f32, cy: f32, r: f32, ink: u32) {
-    canvas.fill_sdf(RectF::new(cx - r - 1.0, cy - r - 1.0, r * 2.0 + 2.0, r * 2.0 + 2.0), ink, |x, y| {
-        let (dx, dy) = ((x - cx).abs() / r, (y - cy).abs() / r);
-        ((dx.sqrt() + dy.sqrt()).powi(2) - 1.0) * r * 0.5
-    });
-}
-
 impl Scene {
-    /// The row of tabs, over the toolbar's own colour.
+    /// The row of tabs: one capsule they share, as the toolbar's own are, and in it the one in front.
     pub(super) fn draw_top_tabs(&mut self, canvas: &mut Canvas<'_>, layout: &Layout, view: &View<'_>, palette: &Palette, dark: bool) {
         let (Some(strip), s) = (layout.tab_strip, layout.scale) else {
             return;
         };
-        let bar = band_colours(view, palette).0;
-        let back = behind(bar, dark);
-        let whole = RectF::new(layout.toolbar.x, 0.0, layout.width - layout.toolbar.x, strip.height);
-        if !canvas.is_visible(whole) {
+        if !canvas.is_visible(strip) {
             return;
         }
-        canvas.fill_rect(whole, back);
-        let look = Look::of(back, dark, view.lights.state.focused);
+        let focused = view.lights.state.focused;
+        let look = Look::of(band_colours(view, palette).0, dark, focused);
         let tabs = view.tabs.all();
         let front = view.tabs.active_index();
         let held = view.drag.map(|(n, _)| n);
         let other = layout.cut.map(|cut| cut.other);
         let over = layout.tab_of(view.hovered).filter(|_| held.is_none());
         let line = s.round().max(1.0);
-        let pill = |rect: RectF| {
-            let (x, y) = ((2.0 * s).round(), (3.0 * s).round());
-            RectF::new(rect.x + x, rect.y, rect.width - x * 2.0, rect.height - y - line)
+        // Seen through, all of them: what is behind may be a picture.
+        let (white, black) = (|much: f32| with_alpha(0xFF_FFFFFF, much), |much: f32| with_alpha(0xFF_000000, much));
+        let track = if dark { white(0.075) } else { black(0.055) };
+        let face = match (dark, focused) {
+            (true, true) => white(0.17),
+            (true, false) => white(0.08),
+            (false, true) => white(0.82),
+            (false, false) => white(0.45),
         };
-        let end = strip.right() + (ROUND * s).round();
-        let mut row = canvas.with_clip(ClipRect::from_rect_f(RectF::new(strip.x - ROUND * s, 0.0, end - strip.x + ROUND * s, strip.height)));
+        let inside = |rect: RectF| {
+            let by = (2.0 * s).round();
+            RectF::new(rect.x + by, rect.y + by, (rect.width - by * 2.0).max(1.0), rect.height - by * 2.0)
+        };
+        let fill = |canvas: &mut Canvas<'_>, rect: RectF, argb: u32| canvas.fill_rounded_rect(rect, rect.width.min(rect.height) * 0.5, argb);
+        let mut row = canvas.with_clip(ClipRect::from_rect_f(RectF::new(strip.x, 0.0, strip.width, strip.height)));
+        let there = layout.tabs.iter().filter(|r| r.width > 0.0);
+        let (from, to) = there.fold((f32::MAX, f32::MIN), |(from, to), r| (from.min(r.x), to.max(r.right())));
+        let (from, to) = (from.max(strip.x), to.min(strip.right()));
+        if let Some(first) = layout.tabs.first().filter(|_| to > from) {
+            let whole = RectF::new(from, first.y, to - from, first.height);
+            fill(&mut row, whole, track);
+            let edge = if dark { white(0.10) } else { black(0.05) };
+            row.stroke_rounded_rect_specular(whole, whole.width.min(whole.height) * 0.5, edge, edge);
+        }
         let plain = |n: usize| n != front && Some(n) != other && Some(n) != over && Some(n) != held;
         for (n, (tab, &rect)) in tabs.iter().zip(&layout.tabs).enumerate() {
             if n == front || Some(n) == held || rect.width <= 0.0 || !row.is_visible(rect) {
                 continue;
             }
             if other == Some(n) {
-                row.fill_rounded_rect(pill(rect), (ROUND * s).round(), mix(back, bar, 0.6));
+                fill(&mut row, inside(rect), with_alpha(face, 0.5));
             }
             if over == Some(n) {
-                row.fill_rounded_rect(pill(rect), (ROUND * s).round(), with_alpha(palette.primary, 0.05));
+                fill(&mut row, inside(rect), look.over_front);
             }
             if plain(n) && n + 1 < tabs.len() && plain(n + 1) {
-                let h = (16.0 * s).round();
-                row.fill_rect(RectF::new(rect.right(), (rect.center_y() - h * 0.5 - s).round(), line, h), with_alpha(palette.primary, 0.10));
+                let h = (15.0 * s).round();
+                row.fill_rect(RectF::new(rect.right(), (rect.center_y() - h * 0.5).round(), line, h), with_alpha(palette.primary, 0.13));
             }
             self.top_tab(&mut row, layout, view, palette, &look, n, tab, rect);
         }
@@ -335,7 +301,10 @@ impl Scene {
             }
             let dx = view.drag.filter(|d| d.0 == n).map_or(0.0, |d| d.1).round();
             let rect = RectF::new(rect.x + dx, rect.y, rect.width, rect.height);
-            front_shape(&mut row, rect, bar, s);
+            let shape = inside(rect);
+            fill(&mut row, shape, face);
+            let light = if dark { white(0.24) } else { white(0.9) };
+            row.stroke_rounded_rect_specular(shape, shape.width.min(shape.height) * 0.5, light, with_alpha(light, 0.5));
             self.top_tab(&mut row, layout, view, palette, &look, n, tab, rect);
         }
     }
@@ -344,12 +313,12 @@ impl Scene {
     #[allow(clippy::too_many_arguments)]
     fn top_tab(&mut self, canvas: &mut Canvas<'_>, layout: &Layout, view: &View<'_>, palette: &Palette, look: &Look, index: usize, tab: &Tab, rect: RectF) {
         let s = layout.scale;
-        let (icon, cy) = (16.0 * s, rect.center_y() - (1.0 * s).round());
+        let (icon, cy) = (16.0 * s, rect.center_y());
         let mut within = canvas.with_clip(ClipRect::from_rect_f(rect));
         let narrow = rect.width < tab_bar::TITLE_LEAST * s;
         let alone = index < layout.pinned || narrow;
         let shows = view.show_icons || alone;
-        let cx = if alone { rect.center_x() } else { rect.x + 12.0 * s + icon * 0.5 };
+        let cx = if alone { rect.center_x() } else { rect.x + 14.0 * s + icon * 0.5 };
         if shows {
             let lost = look.dark && !tab.loading && view.icons.get(&tab.id).is_some_and(tab_bar::is_lost);
             if lost {
@@ -361,75 +330,29 @@ impl Scene {
         if alone {
             return;
         }
-        let x = if shows { cx + icon * 0.5 + 8.0 * s } else { rect.x + 12.0 * s };
+        let x = if shows { cx + icon * 0.5 + 8.0 * s } else { rect.x + 15.0 * s };
         let sounds = has_speaker(tab, view.tabs.active_id(), layout.mode);
         let end = rect.right() - if sounds { 50.0 } else { 30.0 } * s;
         let label = tab_bar::name(tab, view.strings);
         let ink = if index == view.tabs.active_index() { with_alpha(look.ink | 0xFF00_0000, if look.focused { 0.95 } else { 0.6 }) } else { look.ink };
-        let text = RectF::new(x, rect.y - (1.0 * s).round(), (end - x).max(4.0), rect.height);
+        let text = RectF::new(x, rect.y, (end - x).max(4.0), rect.height);
         self.text.draw_text_in_rect(&mut within, &label, text, FontFace::Regular, (Typography::FOOTNOTE * s).round(), ink);
         self.bar_extras(&mut within, layout, view, look, index, tab, rect);
     }
 
-    /// What only this toolbar has: the Assistant's button and the page's menu.
+    /// What only this toolbar has: the page's menu.
     pub(super) fn draw_top_buttons(&mut self, canvas: &mut Canvas<'_>, layout: &Layout, view: &View<'_>, palette: &Palette) {
         let s = layout.scale;
         let front = view.lights.state.focused;
         let menu = layout.page_menu;
         let motion = view.buttons.motion(Hit::PageMenu);
         super::glass::well(canvas, menu, motion.hover, motion.press, palette.dark, s);
-        let ink = with_alpha(super::glass::ink(palette.dark, super::glass::Weight::Full, true, front), QUIET);
+        let ink = super::glass::ink(palette.dark, super::glass::Weight::Full, true, front);
         for n in [-1.0, 0.0, 1.0] {
             canvas.fill_circle(menu.center_x(), menu.center_y() + 5.0 * n * s, 1.55 * s, ink);
         }
-        let Some(rect) = layout.assistant else {
-            return;
-        };
-        let motion = view.buttons.motion(Hit::Assistant);
-        let inset = (3.0 * s).round();
-        let plate = RectF::new(rect.x + inset, rect.y + inset, rect.width - inset * 2.0, rect.height - inset * 2.0);
-        let lit = 0.12 * motion.hover.clamp(0.0, 1.0) + 0.09 * motion.press.clamp(0.0, 1.0);
-        if lit > 0.002 {
-            canvas.fill_rounded_rect(plate, (plate.height * 0.5).round(), with_alpha(palette.blue, lit));
-        }
-        let ink = if palette.dark { mix(palette.blue, 0xFF_FFFFFF, 0.35) } else { mix(palette.blue, 0xFF_000000, 0.25) };
-        if rect.width <= rect.height * 1.5 {
-            return spark(canvas, plate.center_x(), plate.center_y(), 8.0 * s, ink);
-        }
-        spark(canvas, plate.x + 17.0 * s, plate.center_y(), 7.0 * s, ink);
-        let ink = with_alpha(palette.primary, QUIET);
-        let text = RectF::new(plate.x + 27.0 * s, plate.y, plate.width - 34.0 * s, plate.height);
-        self.text.draw_text_in_rect(canvas, view.strings.assistant, text, FontFace::Regular, (Typography::FOOTNOTE * s).round(), ink);
-    }
-}
 
-impl SonariApp {
-    /// The Assistant beside the page in front, or gone from there.
-    pub(super) fn toggle_assistant(&mut self, window: &mut MakoAppWindow) {
-        let assistant = self.settings().assistant;
-        let (Some(url), Some(front)) = (assistant.url(), self.tabs.active_id()) else {
-            return;
-        };
-        let is_it = |app: &Self, id: u64| app.tabs.get(id).is_some_and(|tab| assistant.is_at(&tab.url));
-        if let Some(other) = self.beside_tab()
-            && let Some(open) = [front, other].into_iter().find(|&id| is_it(self, id))
-        {
-            return self.close_tab(window, open);
-        }
-        // One left in a tab of its own is the one that comes.
-        let known = self.tabs.all().iter().map(|tab| tab.id).find(|&id| id != front && is_it(self, id) && self.halves.partner(id).is_none());
-        let id = known.unwrap_or_else(|| self.open_tab(window, url, false));
-        if id != front {
-            self.put_beside(window, id, front, true, front);
-            self.halves.set_share(front, PAGE_SHARE);
-            self.relayout();
-        }
     }
-}
-
-/// Whether the toolbar has the Assistant's button.
-pub(super) fn has_assistant(assistant: Assistant, private: bool) -> bool {
-    assistant != Assistant::Off && !private
 }
 
 #[cfg(test)]
@@ -456,7 +379,6 @@ mod tests {
             home: all,
             favorites_button: true,
             privacy_button: all,
-            assistant: true,
             buttons: WindowButtons::Windows,
             drops: &[],
         })
@@ -478,14 +400,13 @@ mod tests {
                     row.extend(l.favorites_button);
                     row.push(l.share);
                     row.extend(l.downloads);
-                    row.extend(l.assistant);
                     row.push(l.page_menu);
                     for pair in row.windows(2) {
                         assert!(pair[0].right() <= pair[1].x + 0.5, "{width} {all}: {pair:?}");
                     }
                     assert!(l.address.width >= 150.0 * scale, "{width} {all}: {:?}", l.address);
                     assert_eq!(l.page.y, l.chrome.bottom());
-                    for (rect, hit) in [(l.reload, Hit::Reload), (l.page_menu, Hit::PageMenu), (l.new_tab, Hit::NewTab), (l.overview, Hit::Overview), (l.address, Hit::Address), (l.assistant.unwrap(), Hit::Assistant)] {
+                    for (rect, hit) in [(l.reload, Hit::Reload), (l.page_menu, Hit::PageMenu), (l.new_tab, Hit::NewTab), (l.overview, Hit::Overview), (l.address, Hit::Address)] {
                         assert_eq!(l.hit_test(rect.center_x(), rect.center_y(), &[]), Some(hit), "{width} {tabs} {all}");
                     }
                 }

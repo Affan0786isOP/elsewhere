@@ -37,6 +37,8 @@ pub(super) struct CoverKey {
     pub height: u32,
     /// The page it is put on, in its middle across and from its top.
     pub page: (u32, u32),
+    /// How much of the picture is over the page, for the toolbar: the page has what is under that.
+    pub over: u32,
     pub dark: bool,
     /// It is the darker dark look.
     pub deeper: bool,
@@ -76,6 +78,8 @@ pub(super) struct Backdrop {
     pub picture: IconBitmap,
     /// The pieces are drawn on it: the page has no panels of its own to draw.
     pub glassy: bool,
+    /// What of the picture is over the page, as wide as it.
+    pub above: Option<IconBitmap>,
 }
 
 /// What came of a key: `None` when its picture is not known yet (the wallpaper is still read).
@@ -343,7 +347,7 @@ enum Task {
 /// made again once it is.
 fn work(shared: &Shared, source_of: impl Fn(Option<Source>, &CoverKey) -> Option<Source>, tell: impl Fn()) {
     let mut source: Option<Source> = None;
-    let mut kept: Option<(CoverKey, IconBitmap)> = None;
+    let mut kept: Option<(CoverKey, IconBitmap, Option<IconBitmap>)> = None;
     let mut bare: Option<BackdropKey> = None;
     // The glass has pictures as large as the page.
     let mut laden = false;
@@ -402,15 +406,18 @@ fn work(shared: &Shared, source_of: impl Fn(Option<Source>, &CoverKey) -> Option
         if matches!(task, Task::Warm(_)) && shared.studio().behind.as_ref() == Some(cover_key) {
             continue;
         }
-        if kept.as_ref().is_none_or(|(k, _)| k != cover_key) {
+        if kept.as_ref().is_none_or(|(k, ..)| k != cover_key) {
             source = source_of(source.take(), cover_key);
-            kept = source.as_ref().map(|s| (cover_key.clone(), on_page(&cover(&s.picture, cover_key), cover_key)));
+            kept = source.as_ref().map(|s| {
+                let (page, above) = parted(on_page(&cover(&s.picture, cover_key), cover_key), cover_key.over);
+                (cover_key.clone(), page, above)
+            });
         }
         let glass = match &task {
             Task::Make(key) => Some(&key.glass),
             Task::Warm(_) => None,
         };
-        let made = kept.as_ref().map(|(_, page)| {
+        let mut made = kept.as_ref().map(|(_, page, _)| {
             let mut studio = shared.studio();
             let made = seen_through(page, cover_key, glass, &mut studio);
             // The display it was drawn with went (its driver was changed, or began again): another
@@ -423,6 +430,9 @@ fn work(shared: &Shared, source_of: impl Fn(Option<Source>, &CoverKey) -> Option
             (studio.plate, studio.behind) = (GlassPlate::new(), None);
             seen_through(page, cover_key, glass, &mut studio)
         });
+        if let (Some(made), Some((.., above))) = (&mut made, &kept) {
+            made.above = above.clone();
+        }
         laden |= made.as_ref().is_some_and(|m| m.glassy);
         let Task::Make(key) = task else {
             continue;
@@ -452,9 +462,19 @@ pub(super) fn both(a: RectF, b: RectF) -> RectF {
     RectF::new(x, y, a.right().max(b.right()) - x, a.bottom().max(b.bottom()) - y)
 }
 
-/// `picture` on the page of `key`.
+/// The page's part of `whole`, and the `over` rows there are over it.
+fn parted(whole: IconBitmap, over: u32) -> (IconBitmap, Option<IconBitmap>) {
+    if over == 0 || whole.height <= over {
+        return (whole, None);
+    }
+    let IconBitmap { width, height, bgra_premul: mut above, .. } = whole;
+    let page = above.split_off(width as usize * over as usize);
+    (IconBitmap::new(width, height - over, page), Some(IconBitmap::new(width, over, above)))
+}
+
+/// `picture` on the page of `key`, and over it.
 fn on_page(picture: &IconBitmap, key: &CoverKey) -> IconBitmap {
-    let (w, h) = key.page;
+    let (w, h) = (key.page.0, key.page.1 + key.over);
     let mut pixels = vec![0u32; w as usize * h as usize];
     let area = RectF::new(0.0, 0.0, w as f32, h as f32);
     let mut canvas = Canvas::new(&mut pixels, w as usize, h as usize);
@@ -513,7 +533,7 @@ fn seen_through(page: &IconBitmap, key: &CoverKey, glass: Option<&Glass>, studio
             }
         }
     }
-    Backdrop { picture, glassy }
+    Backdrop { picture, glassy, above: None }
 }
 
 /// A picture decoded, where it came from, and the longest side it was decoded for.
@@ -575,7 +595,7 @@ fn cover(picture: &IconBitmap, key: &CoverKey) -> IconBitmap {
     if picture.width <= 1 {
         return IconBitmap::new(1, 1, vec![0]);
     }
-    let (w, h) = (key.width as usize, key.height as usize);
+    let (w, h) = (key.width as usize, (key.height + key.over) as usize);
     let (fw, fh) = (w as f32, h as f32);
     let mut pixels = vec![0u32; w * h];
     let k = (fw / picture.width as f32).max(fh / picture.height as f32);
@@ -589,7 +609,7 @@ fn cover(picture: &IconBitmap, key: &CoverKey) -> IconBitmap {
     if key.dim > 0 {
         Canvas::new(&mut pixels, w, h).fill_rect(RectF::new(0.0, 0.0, fw, fh), veil(key));
     }
-    IconBitmap::new(key.width, key.height, pixels)
+    IconBitmap::new(w as u32, h as u32, pixels)
 }
 
 /// The colour of `picture` along its top edge, where the toolbar meets it.
@@ -616,8 +636,18 @@ pub(super) fn edge(picture: &IconBitmap) -> Option<u32> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn what_is_over_the_page_goes_on_into_it() {
+        let whole = IconBitmap::new(2, 5, (0..10).collect());
+        let (page, above) = parted(whole.clone(), 2);
+        let above = above.expect("two rows");
+        assert_eq!((above.height, page.height), (2, 3));
+        assert_eq!([above.bgra_premul, page.bgra_premul].concat(), whole.bgra_premul);
+        assert!(parted(whole, 0).1.is_none());
+    }
+
     fn key(width: u32) -> BackdropKey {
-        let cover = CoverKey { source: SourceKey::default(), width, height: 4, page: (width, 4), dark: true, deeper: false, blur: 0, dim: 0 };
+        let cover = CoverKey { source: SourceKey::default(), width, height: 4, page: (width, 4), over: 0, dark: true, deeper: false, blur: 0, dim: 0 };
         BackdropKey { cover, glass: Glass { scale: 1.0, ..Glass::default() } }
     }
 
@@ -628,7 +658,7 @@ mod tests {
             let (w, h) = ((600.0 * s) as u32, (320.0 * s) as u32);
             let pattern = Pattern { symbol: Symbol::Badge, dark: false, scale };
             let source = SourceKey { background: Some(StartBackground::Plain), colors: Some((0xED_709E, 0xED_709E)), pattern: Some(pattern), ..SourceKey::default() };
-            let cover = CoverKey { source, width: w, height: h, page: (w, h), dark: true, deeper: false, blur: 0, dim: 0 };
+            let cover = CoverKey { source, width: w, height: h, page: (w, h), over: 0, dark: true, deeper: false, blur: 0, dim: 0 };
             let page = on_page(&IconBitmap::new(1, 1, vec![0]), &cover);
             let inked = |cx: f32, cy: f32| {
                 let near = |x: f32, y: f32| page.bgra_premul[(y * s) as usize * w as usize + (x * s) as usize];

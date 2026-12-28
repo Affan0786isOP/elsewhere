@@ -456,48 +456,6 @@ pub enum Colours {
     Classic,
 }
 
-/// What the toolbar's Assistant button opens beside the page.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Assistant {
-    /// No button.
-    Off,
-    #[default]
-    Perplexity,
-    ChatGpt,
-    Claude,
-    Gemini,
-}
-
-impl Assistant {
-    pub const ALL: [Self; 5] = [Self::Off, Self::Perplexity, Self::ChatGpt, Self::Claude, Self::Gemini];
-
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Off => "",
-            Self::Perplexity => "Perplexity",
-            Self::ChatGpt => "ChatGPT",
-            Self::Claude => "Claude",
-            Self::Gemini => "Gemini",
-        }
-    }
-
-    /// Its page; none is no button.
-    pub const fn url(self) -> Option<&'static str> {
-        match self {
-            Self::Off => None,
-            Self::Perplexity => Some("https://www.perplexity.ai/"),
-            Self::ChatGpt => Some("https://chatgpt.com/"),
-            Self::Claude => Some("https://claude.ai/new"),
-            Self::Gemini => Some("https://gemini.google.com/app"),
-        }
-    }
-
-    /// Whether `url` is a page of its.
-    pub fn is_at(self, url: &str) -> bool {
-        self.url().and_then(site_key).is_some_and(|own| site_key(url) == Some(own))
-    }
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SearchEngine {
     #[default]
@@ -823,8 +781,10 @@ pub struct SonariSettings {
     /// ([`SonariSettings::wear_comet`]).
     #[serde(default)]
     pub comet_look: bool,
+    /// 1.3.0 had the toolbar keep its own colour: since then it has the page's, put on once.
+    #[serde(default)]
+    pub glass_top: bool,
     pub colours: Colours,
-    pub assistant: Assistant,
     pub pages_in_tabs: PagesInTabs,
     pub ctrl_click_opens_tab: bool,
     pub new_tab_comes_forward: bool,
@@ -985,6 +945,7 @@ impl SonariSettings {
     /// colour, and the favorites in their button and not on the Start Page.
     pub fn wear_comet(&mut self) {
         self.comet_look = true;
+        self.glass_top = true;
         self.tab_layout = TabLayout::Top;
         self.window_buttons = WindowButtons::Windows;
         self.colours = Colours::Comet;
@@ -1140,8 +1101,8 @@ impl Default for SonariSettings {
             drops_offered: false,
             glass_tabs: true,
             comet_look: true,
+            glass_top: true,
             colours: Colours::default(),
-            assistant: Assistant::default(),
             pages_in_tabs: PagesInTabs::Automatically,
             ctrl_click_opens_tab: true,
             new_tab_comes_forward: false,

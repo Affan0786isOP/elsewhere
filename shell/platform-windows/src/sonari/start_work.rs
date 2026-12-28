@@ -287,7 +287,9 @@ impl SonariApp {
             Some((had, _)) if had.cover.source.is_of(&behind) && (had.cover.width, had.cover.height) == (width, height) => had.cover.source.clone(),
             _ => self.source_key(&behind, width, height, shown),
         };
-        let cover = CoverKey { source, width, height, page, dark, deeper: self.settings().deeper_dark, blur: behind.blur, dim: behind.dim };
+        // A profile's colour is the toolbar's already.
+        let over = if self.layout.on_top() && !self.private && source.colors.is_none() { super::tab_top::most_over(self.scale) } else { 0 };
+        let cover = CoverKey { source, width, height, page, over, dark, deeper: self.settings().deeper_dark, blur: behind.blur, dim: behind.dim };
         let key = BackdropKey { cover, glass };
         // What was asked for and came: the one with the glass, or on another picture.
         let came = self.start_wanted.as_ref() == Some(&key);

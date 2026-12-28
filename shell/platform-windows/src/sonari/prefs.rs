@@ -12,7 +12,7 @@ use shell_core::sonari::downloads::format_size;
 use shell_core::sonari::groups::GroupId;
 use shell_core::sonari::profiles::{Symbol, Tint};
 use shell_core::sonari::settings::{
-    Assistant, AutoPlay, CaptureKeys, CapturePaper, CapturePlace, CloseTabs, Colours, DownloadsKept, FONT_SIZES, HistoryKept, MemorySaver, NewPage, OpensWith, PAGE_LANGUAGES,
+    AutoPlay, CaptureKeys, CapturePaper, CapturePlace, CloseTabs, Colours, DownloadsKept, FONT_SIZES, HistoryKept, MemorySaver, NewPage, OpensWith, PAGE_LANGUAGES,
     PagesInTabs, Permission, PermissionKind, PopUps, SearchEngine, SonariSettings, StartBackground, TabLayout, ThemeChoice, WindowButtons,
     ThirdPartyCookies, TrackingLevel, UserAgent, ZOOM_STEPS,
 };
@@ -295,7 +295,6 @@ pub(super) enum Key {
     StartMonitor,
     StartFavorites,
     Colours,
-    Assistant,
     ReduceMotion,
     /// The next step with a newer Sonari: look, bring, give up, start again.
     UpdateNow,
@@ -615,6 +614,14 @@ fn restarts(row: Row, waiting: bool, t: &SonariStrings) -> Vec<Row> {
     }
 }
 
+impl About {
+    /// GitHub showed no release: with no token, or with one that no longer works. While updates
+    /// come, nobody is asked for one.
+    pub(super) fn needs_token(&self) -> bool {
+        self.update == Stage::Failed(Trouble::Token)
+    }
+}
+
 /// The row of Sonari itself in the updates: what is known, and the button for what comes next.
 fn update_row(t: &SonariStrings, about: &About) -> Row {
     let mark = t.decimal_mark.chars().next().unwrap_or('.');
@@ -880,7 +887,6 @@ pub(super) fn groups(
                 group(
                     t.form_toolbar,
                     vec![
-                        choice(Key::Assistant, t.assistant, &Assistant::ALL.map(|a| if a == Assistant::Off { t.assistant_off } else { a.name() }), index_of(&Assistant::ALL, set.assistant)),
                         toggle(Key::ShowHome, t.show_home_button, set.show_home_button),
                         toggle(Key::FavoritesBar, t.show_favorites_bar, set.favorites_bar),
                         toggle(Key::FavoritesButton, t.show_favorites_button, set.favorites_button),
@@ -1099,7 +1105,14 @@ pub(super) fn groups(
             let mut auto = group("", vec![toggle(Key::AutoUpdate, t.update_auto, set.auto_update)]);
             auto.note = t.update_auto_note.to_string();
             vec![
-                group("", vec![update_row(t, about), button(Key::TokenPage, t.update_token_make, t.update_token_page), button(Key::UpdateToken, t.update_token, t.update_token_paste).noted(&about.token_status)]),
+                group("", {
+                    let mut rows = vec![update_row(t, about)];
+                    if about.needs_token() {
+                        rows.push(button(Key::TokenPage, t.update_token_make, t.update_token_page));
+                        rows.push(button(Key::UpdateToken, t.update_token, t.update_token_paste).noted(&about.token_status));
+                    }
+                    rows
+                }),
                 auto,
                 group(
                     "",
@@ -1227,7 +1240,6 @@ pub(super) fn set_choice(set: &mut SonariSettings, key: Key, index: usize) {
         Key::WindowButtons => set.window_buttons = pick(&BUTTONS, index).unwrap_or_default(),
         Key::StartBackground => set.start_background = pick(&StartBackground::ALL, index).unwrap_or_default(),
         Key::Colours => set.colours = pick(&COLOURS, index).unwrap_or_default(),
-        Key::Assistant => set.assistant = pick(&Assistant::ALL, index).unwrap_or_default(),
         Key::TabLayout => set.tab_layout = pick(&LAYOUTS, index).unwrap_or_default(),
         Key::PagesInTabs => set.pages_in_tabs = pick(&IN_TABS, index).unwrap_or_default(),
         Key::SearchEngine => match index.checked_sub(SearchEngine::ALL.len()) {
@@ -1411,10 +1423,23 @@ pub(super) mod tests {
             Key::EngineSuggestions, Key::SonariSuggestions, Key::ShowStartPage, Key::SavePasswords, Key::AutofillForms, Key::ClearData, Key::Tracking, Key::ThirdPartyCookies,
             Key::BlockTrackers, Key::BlockAds, Key::CloseNotices, Key::PrivacyReport, Key::SafeBrowsing, Key::HttpsFirst, Key::JavaScript, Key::Certificates, Key::Import, Key::MemorySaver,
             Key::DownloadsShowDone, Key::DownloadsInParts, Key::DownloadsKept, Key::OpenSafe, Key::AppLanguage, Key::PageLanguage, Key::HardwareAcceleration, Key::Proxy,
-            Key::Develop, Key::UserAgent, Key::Reset, Key::StartBackground, Key::StartSoft, Key::StartMonitor, Key::StartFavorites, Key::Colours, Key::Assistant, Key::ReduceMotion, Key::UpdateNow, Key::AutoUpdate, Key::UpdateNotes,
-            Key::BrowserSync, Key::SyncFolder, Key::UpdateToken, Key::TokenPage,
+            Key::Develop, Key::UserAgent, Key::Reset, Key::StartBackground, Key::StartSoft, Key::StartMonitor, Key::StartFavorites, Key::Colours, Key::ReduceMotion, Key::UpdateNow, Key::AutoUpdate, Key::UpdateNotes,
+            Key::BrowserSync, Key::SyncFolder,
         ] {
             assert!(keys.contains(&key), "{key:?} is nowhere");
+        }
+    }
+
+    #[test]
+    fn a_token_is_asked_for_only_when_updates_need_one() {
+        let (t, set) = (sonari_strings_in(Language::PtBr), SonariSettings::default());
+        let asks = |update| {
+            let about = About { update, ..About::default() };
+            groups(Pane::About, &set, t, &about).iter().flat_map(|g| &g.rows).any(|row| matches!(row.key, Key::UpdateToken | Key::TokenPage))
+        };
+        assert!(asks(Stage::Failed(Trouble::Token)));
+        for fine in [Stage::Unknown, Stage::Looking, Stage::Newest, Stage::Failed(Trouble::Offline)] {
+            assert!(!asks(fine), "{fine:?}");
         }
     }
 

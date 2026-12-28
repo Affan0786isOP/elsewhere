@@ -90,13 +90,17 @@ impl Source {
     }
 
     /// Asks GitHub for `path`: what it knows of something, or with `file` the file itself.
-    fn ask(&self, path: &str, file: bool, part: impl FnMut(&[u8]) -> bool) -> Streamed {
+    fn ask(&self, path: &str, file: bool, mut part: impl FnMut(&[u8]) -> bool) -> Streamed {
         let kind = if file { "application/octet-stream" } else { "application/vnd.github+json" };
-        let mut headers = format!("Accept: {kind}\r\n");
+        let plain = format!("Accept: {kind}\r\n");
         if let Some(token) = (self.token)() {
-            headers.push_str(&format!("Authorization: Bearer {token}\r\n"));
+            let asked = stream_with(&self.server, path, &format!("{plain}Authorization: Bearer {token}\r\n"), &mut part);
+            // An old token is refused even where none is needed: a public repository.
+            if asked != Streamed::Nothing {
+                return asked;
+            }
         }
-        stream_with(&self.server, path, &headers, part)
+        stream_with(&self.server, path, &plain, part)
     }
 
     /// The same, for a few lines of text.

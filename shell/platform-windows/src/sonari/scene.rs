@@ -100,6 +100,8 @@ pub(super) struct View<'a> {
     pub app: Option<&'a str>,
     /// The page's own colour, which the toolbar and the tab bar take.
     pub tint: Option<u32>,
+    /// The Start Page's picture, where it goes on over the page.
+    pub sky: Option<Sky<'a>>,
     /// The toolbar buttons' springs: hover, press and the swell of the glass.
     pub buttons: &'a ButtonPhysics<Hit>,
     pub glass: GlassProfile,
@@ -117,6 +119,25 @@ pub(super) struct View<'a> {
     pub bar: super::tab_bar::Shown,
     /// The sidebar's button and what is beside it.
     pub start: super::start_buttons::StartView<'a>,
+}
+
+/// What of the Start Page's picture is over the page: the toolbar and the tabs are on it.
+#[derive(Clone, Copy)]
+pub(super) struct Sky<'a> {
+    pub picture: &'a IconBitmap,
+    /// Goes up with every other picture.
+    pub round: u64,
+    /// Where it starts, across, and where the page is, which it ends at.
+    pub x: f32,
+    pub foot: f32,
+}
+
+impl Sky<'_> {
+    /// Puts what of it is at `area` there.
+    fn lay(&self, canvas: &mut Canvas<'_>, area: RectF) {
+        let at = (self.x, self.foot.round() - self.picture.height as f32);
+        super::start_slide::copy(canvas, area, &self.picture.bgra_premul, self.picture.width as usize, at);
+    }
 }
 
 /// `a` toward `b` by `t`.
@@ -253,6 +274,8 @@ struct BaseKey {
     nav: bool,
     /// The sidebar slides: the Home button's capsule moves too.
     sliding: bool,
+    /// Which picture is behind it all, and where.
+    sky: Option<(u64, i32, i32)>,
 }
 
 struct Base {
@@ -266,21 +289,21 @@ struct Base {
 }
 
 /// The toolbar's still part for `key`: its colour and the glass of the capsules in it.
-fn base_pixels(layout: &Layout, key: &BaseKey, palette: &Palette) -> Vec<u32> {
+fn base_pixels(layout: &Layout, key: &BaseKey, palette: &Palette, sky: Option<Sky<'_>>) -> Vec<u32> {
     let s = layout.scale;
     let (w, h) = (key.width.max(1.0) as usize, key.height.max(1.0) as usize);
     let mut pixels = vec![0u32; w * h];
     let mut c = Canvas::new(&mut pixels, w, h);
     let band = RectF::new(key.toolbar_x, 0.0, key.width - key.toolbar_x, key.height);
     c.fill_rounded_gradient(band, 0.0, key.colours.0, key.colours.1);
-    let mut shells = vec![layout.actions_group];
-    if layout.on_top() {
-        // Flat: the field alone has a face of its own, which goes with being typed in.
-        return pixels;
+    if let Some(sky) = sky {
+        sky.lay(&mut c, band);
     }
+    let mut shells = vec![layout.actions_group];
     if layout.app.is_none() {
         shells.push(layout.lead);
-        shells.extend(layout.extensions_more);
+        // On top it is in the capsule of the others.
+        shells.extend(layout.extensions_more.filter(|_| !layout.on_top()));
     }
     if key.nav {
         shells.push(layout.nav_group);
@@ -364,9 +387,10 @@ impl Scene {
 
     /// Copies the toolbar's still part into `canvas`, drawing it first when what it depends on
     /// changed. A change of its colour alone (it fades from page to page) draws no glass.
-    fn draw_base(&mut self, canvas: &mut Canvas<'_>, layout: &Layout, key: BaseKey, palette: &Palette, from_x: f32) {
+    fn draw_base(&mut self, canvas: &mut Canvas<'_>, layout: &Layout, key: BaseKey, palette: &Palette, from_x: f32, sky: Option<Sky<'_>>) {
         if let Some(base) = self.base.as_mut()
             && base.key != key
+            && sky.is_none()
             && (BaseKey { colours: key.colours, ..base.key }) == key
             && key.colours.0 == key.colours.1
             && base.key.colours.0 == base.key.colours.1
@@ -374,14 +398,14 @@ impl Scene {
             let tones = base.tones.get_or_insert_with(|| {
                 let from = base.key.colours.0;
                 let far = far_from(from);
-                [(from, std::mem::take(&mut base.pixels)), (far, base_pixels(layout, &BaseKey { colours: (far, far), ..key }, palette))]
+                [(from, std::mem::take(&mut base.pixels)), (far, base_pixels(layout, &BaseKey { colours: (far, far), ..key }, palette, None))]
             });
             between(tones, key.colours.0, &mut base.pixels);
             base.key = key;
         }
         if self.base.as_ref().is_none_or(|b| b.key != key) {
             let (w, h) = (key.width.max(1.0) as usize, key.height.max(1.0) as usize);
-            let pixels = base_pixels(layout, &key, palette);
+            let pixels = base_pixels(layout, &key, palette, sky);
             self.base = Some(Base {
                 key,
                 pixels,
@@ -423,8 +447,9 @@ impl Scene {
             sidebar_button: false,
             nav: true,
             sliding: false,
+            sky: None,
         };
-        self.draw_base(canvas, layout, key, palette, 0.0);
+        self.draw_base(canvas, layout, key, palette, 0.0, None);
     }
 
     /// The window's own buttons, where there is no toolbar round them.
@@ -489,21 +514,30 @@ impl Scene {
             sidebar_button: sidebar_still,
             nav: !view.sliding && arrows,
             sliding: view.sliding,
+            sky: view.sky.map(|sky| (sky.round, sky.x.round() as i32, sky.foot.round() as i32)),
         };
-        self.draw_base(canvas, layout, key, palette, layout.toolbar.x);
+        self.draw_base(canvas, layout, key, palette, layout.toolbar.x, view.sky);
         let flat = layout.on_top();
-        if view.sliding && arrows && !flat {
+        if view.sky.is_some() {
+            // Over a picture a copy would have another part of it behind.
+            for rect in [layout.home, Some(layout.nav_group).filter(|_| arrows)].into_iter().flatten().filter(|_| view.sliding) {
+                shell(canvas, rect, palette, glass, s);
+            }
+        } else if view.sliding && arrows {
             self.moving_capsule(canvas, 1, layout.nav_group, layout.toolbar.height, (top, bottom), glass, palette, s, 1.0);
         }
-        if let Some(home) = layout.home.filter(|_| view.sliding && !flat) {
+        if let Some(home) = layout.home.filter(|_| view.sliding && view.sky.is_none()) {
             self.moving_capsule(canvas, 3, home, layout.toolbar.height, (top, bottom), glass, palette, s, 1.0);
         }
         if band.height > layout.toolbar.height {
             let below = RectF::new(band.x, layout.toolbar.height, band.width, band.height - layout.toolbar.height);
             canvas.fill_rounded_gradient(below, 0.0, bottom, bottom);
+            if let Some(sky) = view.sky {
+                sky.lay(canvas, below);
+            }
         }
-        // A profile's Start Page and the toolbar are one, with no line between them.
-        if !view.start.face.is_some_and(|face| face.over_page) {
+        // A profile's Start Page and the toolbar are one, with no line between them; nor with the sky over both.
+        if view.sky.is_none() && !view.start.face.is_some_and(|face| face.over_page) {
             let line = s.round().max(1.0);
             canvas.fill_rect(
                 RectF::new(band.x, layout.chrome.bottom() - line, band.width, line),
@@ -520,7 +554,7 @@ impl Scene {
             // The sidebar button and the Tab Groups' arrow: at rest their glass is in the cached
             // part, and as the sidebar opens it goes.
             let glassy = super::start_buttons::left_of(layout.start.open);
-            if !sidebar_still && glassy > 0.0 && !flat {
+            if !sidebar_still && glassy > 0.0 {
                 // Swells a little while pressed, the Finder's capsule all the same.
                 let shared = layout.start.group.is_none();
                 let press = |hit| view.buttons.motion(hit).press.clamp(-0.3, 1.2);
@@ -530,17 +564,17 @@ impl Scene {
                         continue;
                     };
                     let grow = press * 1.5 * s;
-                    if grow.abs() < 0.01 {
+                    if view.sky.is_some() && glassy < 0.5 {
+                        continue;
+                    }
+                    if grow.abs() < 0.01 && view.sky.is_none() {
                         self.moving_capsule(canvas, n, rect, layout.toolbar.height, (top, bottom), glass, palette, s, glassy);
                     } else {
                         shell(canvas, inflate(rect, grow), palette, glass, s);
                     }
                 }
             }
-            let ink = |weight: Weight, enabled: bool| {
-                let ink = super::glass::ink(palette.dark, weight, enabled, front);
-                if flat { with_alpha(ink, super::tab_top::QUIET) } else { ink }
-            };
+            let ink = |weight: Weight, enabled: bool| super::glass::ink(palette.dark, weight, enabled, front);
             self.draw_start_buttons(canvas, layout, view, palette);
             let (back, forward) = view.history;
             // The Finder's `< >` pill: a line between its halves while neither is lit.
@@ -549,7 +583,7 @@ impl Scene {
                 let motion = view.buttons.motion(hit);
                 motion.hover + motion.press > 0.001
             };
-            if arrows && !flat && !lit(Hit::Back) && !lit(Hit::Forward) {
+            if arrows && !lit(Hit::Back) && !lit(Hit::Forward) {
                 super::glass::divider(canvas, layout.back.right(), pill.center_y(), palette.dark, s);
             }
             if arrows {
@@ -830,9 +864,6 @@ impl Scene {
             canvas.stroke_rounded_rect_specular(field, radius, palette.search_rim, palette.search_rim_low);
         }
         let flat = layout.on_top();
-        if flat && !view.private {
-            super::tab_top::draw_field(canvas, field, palette, band_colours(view, palette).0, view.field_focused, s);
-        }
         // Otherwise the Smart Search field's fill is in the cached part.
         let _ = (top, bottom);
         // No ring around the Smart Search field while typing, as in Safari 26: the caret says it.
@@ -1401,7 +1432,6 @@ mod bench {
                 home: false,
                 favorites_button: false,
                 privacy_button: false,
-                assistant: false,
                 buttons: Default::default(),
                 drops: &drops,
             });
@@ -1459,6 +1489,7 @@ mod bench {
                         overview: false,
                         downloads: None,
                         tint,
+                        sky: None,
                         buttons: &buttons,
                         glass: shell_core::GlassProfile::default(),
                         asleep: &asleep,
@@ -1601,7 +1632,6 @@ mod bench {
                 home: false,
                 favorites_button: false,
                 privacy_button: false,
-                assistant: false,
                 buttons: Default::default(),
                 drops: &[],
             });
@@ -1696,6 +1726,7 @@ mod bench {
                         overview: false,
                         downloads: None,
                         tint,
+                        sky: None,
                         buttons: &buttons,
                         glass: shell_core::GlassProfile::default(),
                         asleep: &asleep,
@@ -1775,7 +1806,6 @@ mod bench {
             home: false,
             favorites_button: false,
             privacy_button: false,
-            assistant: false,
             buttons: Default::default(),
             drops: &[],
         });
@@ -1797,13 +1827,14 @@ mod bench {
                 sidebar_button: true,
                 nav: true,
                 sliding: false,
+                sky: None,
             };
             let far = far_from(from);
-            let tones = [(from, base_pixels(&layout, &key(from), &palette)), (far, base_pixels(&layout, &key(far), &palette))];
+            let tones = [(from, base_pixels(&layout, &key(from), &palette, None)), (far, base_pixels(&layout, &key(far), &palette, None))];
             let mut shown = Vec::new();
             for colour in others.into_iter().chain([from]) {
                 between(&tones, colour, &mut shown);
-                let drawn = base_pixels(&layout, &key(colour), &palette);
+                let drawn = base_pixels(&layout, &key(colour), &palette, None);
                 // Rounding alone: by a level or two of 255, and on almost no pixel by more.
                 let off: Vec<u32> = shown.iter().zip(&drawn).map(|(&a, &b)| [24, 16, 8, 0].map(|at| (a >> at & 0xFF).abs_diff(b >> at & 0xFF)).into_iter().max().unwrap_or(0)).collect();
                 let over = |level: u32| off.iter().filter(|&&d| d > level).count();
@@ -1855,7 +1886,6 @@ mod bench {
                     home: false,
                     favorites_button: false,
                     privacy_button: false,
-                    assistant: false,
                     buttons: Default::default(),
                     drops: &[],
                 });
@@ -1898,6 +1928,7 @@ mod bench {
                     overview: false,
                     downloads: None,
                     tint: None,
+                    sky: None,
                     buttons: &buttons,
                     glass: shell_core::GlassProfile::default(),
                     asleep: &asleep,
@@ -1953,7 +1984,6 @@ mod bench {
                 home: false,
                 favorites_button: false,
                 privacy_button: false,
-                assistant: false,
                 buttons: Default::default(),
                 drops: &[],
             });
@@ -2007,6 +2037,7 @@ mod bench {
                 sliding: false,
                 bar: Default::default(),
                 start: Default::default(),
+                sky: None,
             };
             let palette = Palette::from_appearance(&shell_core::Appearance::default(), true);
             let mut px = vec![0u32; (w * h) as usize];

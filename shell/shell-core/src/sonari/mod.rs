@@ -759,6 +759,8 @@ impl SonariPreferences {
         }
         if !prefs.settings.comet_look {
             prefs.settings.wear_comet();
+        } else if !prefs.settings.glass_top {
+            (prefs.settings.glass_top, prefs.settings.color_in_tab_bar) = (true, true);
         }
         Some(prefs)
     }
