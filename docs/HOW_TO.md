@@ -16,6 +16,10 @@ Add the key to the list in `shell/shell-core/src/i18n/mod.rs` and its words to a
 
 `browser_sync` is a good one to copy: search for it.
 
+## A button in the toolbar
+
+`Item` in `shell-core/src/sonari/toolbar.rs` (its name in the file, its place, whether the presets have it); the compiler then asks for its place (`Pieces` and `place_pieces` in `tab_top.rs`) and its name (`prefs_toolbar.rs`). It is drawn in `draw_chrome` (`scene.rs`). What it does must be in the page's menu too when it is hidden (`Gone` in `menus.rs`).
+
 ## A command with keys
 
 `enum Command` in `platform-windows/src/sonari/mod.rs`, its keys in `usual_command`, what it does where the commands are carried out in the same file, its name in `shortcuts.rs` (that puts it in Settings → Keys, where the keys can be changed). A menu entry goes in `menus.rs`.

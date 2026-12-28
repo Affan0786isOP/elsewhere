@@ -124,6 +124,9 @@ impl StartButtons {
     }
 
     pub(super) fn hit(&self, x: f32, y: f32) -> Option<Hit> {
+        if self.button.width <= 0.0 {
+            return None;
+        }
         if self.add.is_some_and(|r| r.contains(x, y)) {
             return Some(Hit::AddGroup);
         }
@@ -198,6 +201,9 @@ impl Scene {
     pub(super) fn draw_start_buttons(&mut self, canvas: &mut Canvas<'_>, layout: &Layout, view: &View<'_>, palette: &Palette) {
         let s = layout.scale;
         let at = layout.start;
+        if at.button.width <= 0.0 {
+            return;
+        }
         let start = view.start;
         let front = view.lights.state.focused;
         let dark = start.side_dark.filter(|_| at.open >= 0.5).unwrap_or(palette.dark);

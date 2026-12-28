@@ -7,9 +7,10 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use mako_ui::geom::RectF;
+use shell_core::sonari::toolbar::Item;
 use shell_core::sonari::reader::{ReaderFont, ReaderPlace, ReaderSettings, ReaderTheme};
 
-use super::menus::{self, Page, PageNow};
+use super::menus::{self, Gone, Page, PageNow};
 use super::tells::{News, Telling, Tells};
 use super::web::{ReaderAsk, Reading};
 use super::{Command, SonariApp, Surface, command_for};
@@ -405,6 +406,22 @@ impl SonariApp {
         self.menu_below(button, menus::page_menu(self.strings(), &now, film, &self.apps_here()));
     }
 
+    /// The buttons the page's menu has in the place of the toolbar. Home only when it is wanted
+    /// there and has no room: most have none.
+    fn gone_buttons(&self) -> Gone {
+        if !self.layout.on_top() {
+            return Gone::default();
+        }
+        Gone::of(|item| {
+            let there = match item {
+                Item::Home => !self.settings().show_home_button,
+                Item::Extensions => self.ext_buttons.count() == 0,
+                _ => false,
+            };
+            !there && !self.layout.has_button(item)
+        })
+    }
+
     fn page_now(&self) -> PageNow {
         let set = self.settings();
         let front = self.page_in_front();
@@ -437,6 +454,7 @@ impl SonariApp {
             hides: self.hides(),
             capture: set.captures.keys,
             listens: front.is_some_and(|id| self.listens_to(id)),
+            gone: self.gone_buttons(),
         }
     }
 }

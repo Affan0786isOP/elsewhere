@@ -52,6 +52,8 @@ pub(super) enum ExtAction {
     Manage(String),
     /// Its button goes; the extension stays on.
     TakeOut(String),
+    /// The menu of those with no room in the toolbar.
+    Rest,
     /// The settings' section with all of them.
     All,
 }
@@ -345,9 +347,8 @@ impl SonariApp {
 
     /// The "»": those with no room, each as its button would be.
     pub(super) fn open_more_extensions(&mut self) {
-        let Some(from) = self.layout.extensions_more else {
-            return;
-        };
+        // Hidden from the toolbar, they are in the page's menu.
+        let from = self.layout.extensions_more.unwrap_or(self.layout.page_menu);
         let mut menu = menus::Builder::default();
         for id in self.ext_buttons.rest(self.layout.extensions.len()) {
             if let Some(ext) = self.engine_extensions.iter().find(|e| e.id == *id) {
@@ -362,6 +363,7 @@ impl SonariApp {
             ExtAction::Open(id) => self.click_extension(window, &id),
             ExtAction::Manage(id) => self.open_settings_at(window, Some(Place::Extension(id))),
             ExtAction::TakeOut(id) => self.show_extension(window, &id, false),
+            ExtAction::Rest => self.open_more_extensions(),
             ExtAction::All => self.open_settings(window, super::prefs::Pane::Extensions),
         }
     }
@@ -384,9 +386,8 @@ impl SonariApp {
     fn click_extension(&mut self, window: &mut MakoAppWindow, id: &str) {
         let place = self.ext_buttons.row.iter().position(|r| r == id);
         let shown = place.and_then(|n| Some((Hit::Extension(n), *self.layout.extensions.get(n)?)));
-        let Some((from, button)) = shown.or_else(|| Some((Hit::MoreExtensions, self.layout.extensions_more?))) else {
-            return;
-        };
+        let more = self.layout.extensions_more.map(|more| (Hit::MoreExtensions, more));
+        let (from, button) = shown.or(more).unwrap_or((Hit::PageMenu, self.layout.page_menu));
         let Some(known) = self.ext_buttons.known.get(id).cloned() else {
             return;
         };

@@ -31,6 +31,7 @@ pub mod start;
 pub mod suggest;
 pub mod sync;
 pub mod sync_door;
+pub mod toolbar;
 pub mod trackers;
 pub mod translate;
 pub mod update;

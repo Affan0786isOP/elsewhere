@@ -243,6 +243,7 @@ mod tests {
             home: true,
             favorites_button: true,
             privacy_button: true,
+            items: Vec::new(),
             buttons,
             slide: None,
             drops: &[],

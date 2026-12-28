@@ -15,6 +15,7 @@ use shell_core::i18n::sonari_strings_in;
 use shell_core::sonari::extension_bar::Face;
 use shell_core::sonari::Tabs;
 use shell_core::sonari::settings::TabLayout;
+use shell_core::sonari::toolbar::Item;
 use shell_core::{Appearance, GlassProfile, Language};
 use shell_ports::FontSourcePort;
 
@@ -152,6 +153,7 @@ fn sonari_toolbar_snapshot() {
                     home: row.all,
                     favorites_button: row.all,
                     privacy_button: row.all,
+                    items: Item::ALL.into(),
                     buttons: Default::default(),
                     drops: &[],
                 });
@@ -263,6 +265,125 @@ fn sonari_toolbar_snapshot() {
     }
 }
 
+/// The top of a window with its tabs on top, and `items` in the toolbar.
+fn top_of(scene: &mut Scene, (width, scale): (f32, f32), items: Vec<Item>, dark: bool) -> (Layout, Vec<u32>) {
+    let (w, h) = ((width * scale).round() as u32, (120.0 * scale).round() as u32);
+    let palette = ThemeTokens::from_appearance(&Appearance::default(), dark);
+    let mut tabs = Tabs::new();
+    tabs.open("https://example.com/", true);
+    let has = |item| items.contains(&item);
+    let layout = Layout::compute(LayoutInput {
+        width: w,
+        height: h,
+        scale,
+        mode: TabLayout::Top,
+        tabs: 1,
+        pinned: 0,
+        active: 0,
+        favorites: None,
+        sidebar: false,
+        full_screen: false,
+        close_right: false,
+        downloads: has(Item::Downloads),
+        slide: None,
+        extensions: if has(Item::Extensions) { 3 } else { 0 },
+        home: has(Item::Home),
+        favorites_button: has(Item::Favorites),
+        privacy_button: has(Item::Privacy),
+        items,
+        buttons: Default::default(),
+        drops: &[],
+    });
+    let (field, buttons) = (TextField::new("", 100), ButtonPhysics::default());
+    let (icons, site_icons, asleep) = (HashMap::new(), HashMap::new(), HashSet::new());
+    let made = pictures(scale);
+    let row = Row { layout: TabLayout::Top, all: true, on: true, ..ROWS[0] };
+    let mut lights = Lights::default();
+    lights.state.focused = true;
+    let view = View {
+        lights,
+        strings: sonari_strings_in(Language::EnUs),
+        tabs: &tabs,
+        field: &field,
+        field_focused: false,
+        completion: None,
+        hovered: None,
+        progress: None,
+        spin: 0.0,
+        reload_turn: 0.0,
+        private: false,
+        icons: &icons,
+        show_icons: true,
+        always_titles: false,
+        full_address: false,
+        add_extension: false,
+        site_panel_open: false,
+        translate_open: false,
+        permits: Vec::new(),
+        star: Some(false),
+        star_pop: 0.0,
+        translate: Translated::None,
+        history: (true, true),
+        favorites_menu: None,
+        fav_drop: None,
+        landing: None,
+        extensions: super::extension_buttons::Shown { buttons: faces(&row, &made), behind: false, more: false },
+        privacy: (false, true),
+        drag: None,
+        favorites: &[],
+        site_icons: &site_icons,
+        notice: None,
+        reader: Default::default(),
+        adder: Default::default(),
+        bar: Default::default(),
+        overview: false,
+        downloads: Some((true, Some(0.4), 1)),
+        tint: None,
+        sky: None,
+        buttons: &buttons,
+        glass: GlassProfile::default(),
+        asleep: &asleep,
+        drop_list: &[],
+        lens: None,
+        drop_drag: None,
+        drag_torn: false,
+        sliding: false,
+        start: Default::default(),
+        app: None,
+    };
+    let mut px = vec![palette.background | 0xFF00_0000; (w * h) as usize];
+    scene.draw_chrome(&mut Canvas::new(&mut px, w as usize, h as usize), &layout, &view, &palette, dark);
+    (layout, px)
+}
+
+/// A button hidden is drawn nowhere: where its sign would go without a place, at the corner, all is
+/// as it is with every button there. With `MAKO_SETTINGS_SNAPSHOT_DIR` they are there to look at.
+#[test]
+fn a_hidden_button_leaves_no_ink() {
+    let mut scene = Scene::new(&Win32FontSource.load_ui_fonts());
+    for (scale, dark) in [(1.0f32, false), (1.5, true)] {
+        let wide = 900.0;
+        let corner = |px: &[u32]| {
+            // Above the shadow of the first capsule.
+            let side = (30.0 * scale) as usize;
+            px.chunks((wide * scale) as usize).take(side).flat_map(|row| row[..side].to_vec()).collect::<Vec<u32>>()
+        };
+        let mut sets: Vec<Vec<Item>> = vec![Item::ALL.into()];
+        sets.extend(Item::ALL.into_iter().filter(|&gone| gone != Item::Address).map(|gone| Item::ALL.into_iter().filter(|&item| item != gone).collect()));
+        sets.push(vec![Item::Back, Item::Forward, Item::Reload, Item::Address, Item::Extensions]);
+        sets.push(vec![Item::Share, Item::Forward, Item::Back, Item::Address, Item::Reload, Item::Extensions]);
+        let shots: Vec<(Layout, Vec<u32>)> = sets.into_iter().map(|items| top_of(&mut scene, (wide, scale), items, dark)).collect();
+        if let Some(dir) = std::env::var_os("MAKO_SETTINGS_SNAPSHOT_DIR") {
+            let rgb: Vec<u8> = shots.iter().flat_map(|shot| &shot.1).flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
+            let (w, h) = ((wide * scale) as u32, (120.0 * scale) as u32 * shots.len() as u32);
+            std::fs::write(PathBuf::from(dir).join(format!("sonari-top-{scale}.png")), crate::test_png::encode_png(w, h, &rgb)).unwrap();
+        }
+        for (n, (layout, px)) in shots.iter().enumerate() {
+            assert!(corner(px) == corner(&shots[0].1), "something is at the corner in {n} at {scale}: {:?}", layout.capsules);
+        }
+    }
+}
+
 /// The bar of a site's app: at rest, with everything it can have, behind another window, and gone:
 /// `MAKO_SETTINGS_SNAPSHOT_DIR=<dir> cargo test -p platform-windows --lib sonari_app_bar_snapshot -- --ignored`
 #[test]
@@ -301,6 +422,7 @@ fn sonari_app_bar_snapshot() {
                     home: false,
                     favorites_button: false,
                     privacy_button: false,
+                    items: Item::ALL.into(),
                     buttons: Default::default(),
                     drops: &[],
                 };

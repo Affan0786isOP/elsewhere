@@ -219,7 +219,7 @@ pub(super) struct Scene {
     pub(super) island: Option<IslandGlass>,
     /// The sidebar button's, Back and Forward's and the Tab Group's capsules, kept to be moved while
     /// the sidebar slides.
-    moving: [Option<MovingCapsule>; 4],
+    moving: [Option<MovingCapsule>; 4 + MOST_RUNS],
 }
 
 /// What a toolbar capsule is made of: its glass, and what that is full of when it is not itself.
@@ -253,6 +253,9 @@ pub(super) fn band_colours(view: &View<'_>, palette: &Palette) -> (u32, u32) {
     }
 }
 
+/// The most capsules the toolbar has with the tabs on top, however its buttons are ordered.
+const MOST_RUNS: usize = 10;
+
 /// What the toolbar's still part depends on.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct BaseKey {
@@ -260,6 +263,8 @@ struct BaseKey {
     height: f32,
     toolbar_x: f32,
     capsules: [RectF; 8],
+    /// Those of the toolbar with the tabs on top, but for the ones that move.
+    runs: [RectF; MOST_RUNS],
     colours: (u32, u32),
     /// What its capsules are full of in the place of glass, over a profile's Start Page.
     full: Option<u32>,
@@ -299,17 +304,19 @@ fn base_pixels(layout: &Layout, key: &BaseKey, palette: &Palette, sky: Option<Sk
     if let Some(sky) = sky {
         sky.lay(&mut c, band);
     }
-    let mut shells = vec![layout.actions_group];
-    if layout.app.is_none() {
-        shells.push(layout.lead);
-        // On top it is in the capsule of the others.
-        shells.extend(layout.extensions_more.filter(|_| !layout.on_top()));
-    }
-    if key.nav {
-        shells.push(layout.nav_group);
-    }
-    if !key.sliding {
-        shells.extend(layout.home);
+    let mut shells = key.runs.to_vec();
+    if !layout.on_top() {
+        shells.push(layout.actions_group);
+        if layout.app.is_none() {
+            shells.push(layout.lead);
+            shells.extend(layout.extensions_more);
+        }
+        if key.nav {
+            shells.push(layout.nav_group);
+        }
+        if !key.sliding {
+            shells.extend(layout.home);
+        }
     }
     if key.sidebar_button {
         shells.push(layout.sidebar_button);
@@ -381,7 +388,7 @@ impl Scene {
             permit_hover: None,
             base: None,
             island: None,
-            moving: [None, None, None, None],
+            moving: Default::default(),
         }
     }
 
@@ -439,6 +446,7 @@ impl Scene {
             height: layout.toolbar.height,
             toolbar_x: 0.0,
             capsules: [none, none, layout.nav_group, none, none, none, layout.actions_group, none],
+            runs: Default::default(),
             colours: band_colours(view, palette),
             full: None,
             glass: view.glass,
@@ -497,6 +505,22 @@ impl Scene {
         let field = if layout.compact_row.is_some() { RectF::default() } else { layout.address };
         let arrows = layout.nav_group.width > 0.0;
         let home = layout.home.unwrap_or_default();
+        // The capsules that go with the sidebar's edge, each with its place among the kept copies.
+        let flat = layout.on_top();
+        let mut moves: Vec<(usize, RectF)> = Vec::new();
+        let mut runs = [RectF::default(); MOST_RUNS];
+        if flat {
+            for ((n, &run), still) in layout.capsules.iter().enumerate().zip(&mut runs) {
+                if view.sliding && run.x < layout.address.x {
+                    moves.push((4 + n, run));
+                } else {
+                    *still = run;
+                }
+            }
+        } else if view.sliding {
+            moves.extend(Some((1, layout.nav_group)).filter(|_| arrows));
+            moves.extend(layout.home.map(|home| (3, home)));
+        }
         let key = BaseKey {
             width: layout.width,
             height: layout.toolbar.height,
@@ -506,6 +530,7 @@ impl Scene {
             } else {
                 [layout.sidebar_button, group.unwrap_or_default(), layout.nav_group, home, layout.lead, field, layout.actions_group, more]
             },
+            runs,
             colours: (top, bottom),
             full,
             glass: view.glass,
@@ -517,17 +542,13 @@ impl Scene {
             sky: view.sky.map(|sky| (sky.round, sky.x.round() as i32, sky.foot.round() as i32)),
         };
         self.draw_base(canvas, layout, key, palette, layout.toolbar.x, view.sky);
-        let flat = layout.on_top();
-        if view.sky.is_some() {
-            // Over a picture a copy would have another part of it behind.
-            for rect in [layout.home, Some(layout.nav_group).filter(|_| arrows)].into_iter().flatten().filter(|_| view.sliding) {
+        for (n, rect) in moves {
+            if view.sky.is_some() {
+                // Over a picture a copy would have another part of it behind.
                 shell(canvas, rect, palette, glass, s);
+            } else {
+                self.moving_capsule(canvas, n, rect, layout.toolbar.height, (top, bottom), glass, palette, s, 1.0);
             }
-        } else if view.sliding && arrows {
-            self.moving_capsule(canvas, 1, layout.nav_group, layout.toolbar.height, (top, bottom), glass, palette, s, 1.0);
-        }
-        if let Some(home) = layout.home.filter(|_| view.sliding && view.sky.is_none()) {
-            self.moving_capsule(canvas, 3, home, layout.toolbar.height, (top, bottom), glass, palette, s, 1.0);
         }
         if band.height > layout.toolbar.height {
             let below = RectF::new(band.x, layout.toolbar.height, band.width, band.height - layout.toolbar.height);
@@ -554,7 +575,7 @@ impl Scene {
             // The sidebar button and the Tab Groups' arrow: at rest their glass is in the cached
             // part, and as the sidebar opens it goes.
             let glassy = super::start_buttons::left_of(layout.start.open);
-            if !sidebar_still && glassy > 0.0 {
+            if !sidebar_still && glassy > 0.0 && layout.sidebar_button.width > 0.0 {
                 // Swells a little while pressed, the Finder's capsule all the same.
                 let shared = layout.start.group.is_none();
                 let press = |hit| view.buttons.motion(hit).press.clamp(-0.3, 1.2);
@@ -586,10 +607,11 @@ impl Scene {
                 let motion = view.buttons.motion(hit);
                 motion.hover + motion.press > 0.001
             };
-            if arrows && !lit(Hit::Back) && !lit(Hit::Forward) {
+            let beside = layout.back.width > 0.0 && layout.forward.x == layout.back.right();
+            if arrows && beside && !lit(Hit::Back) && !lit(Hit::Forward) {
                 super::glass::divider(canvas, layout.back.right(), pill.center_y(), palette.dark, s);
             }
-            if arrows {
+            if arrows || flat {
                 self.glass_group(canvas, view, palette, s, &[
                     (layout.back, Icon::Back, Hit::Back, ink(Weight::Soft, back), back),
                     (layout.forward, Icon::Forward, Hit::Forward, ink(Weight::Soft, forward), forward),
@@ -771,7 +793,8 @@ impl Scene {
         s: f32,
         items: &[(RectF, Icon, Hit, u32, bool)],
     ) {
-        for &(rect, icon, hit, color, enabled) in items {
+        // One that is hidden has no place.
+        for &(rect, icon, hit, color, enabled) in items.iter().filter(|item| item.0.width > 0.0) {
             if enabled {
                 let motion = view.buttons.motion(hit);
                 super::glass::well(canvas, rect, motion.hover, motion.press, palette.dark, s);
@@ -1027,7 +1050,9 @@ impl Scene {
         }
 
         let loading = tab.is_some_and(|tab| tab.loading);
-        if tab.is_some_and(|t| !is_own_page(&t.url)) && (!view.field_focused || loading || flat) {
+        if layout.reload.width <= 0.0 {
+            // Hidden from the toolbar.
+        } else if tab.is_some_and(|t| !is_own_page(&t.url)) && (!view.field_focused || loading || flat) {
             let motion = view.buttons.motion(Hit::Reload);
             let glow = motion.hover.clamp(0.0, 1.0) * 0.10 + motion.press.clamp(0.0, 1.0) * 0.06;
             let r = layout.reload;
@@ -1446,6 +1471,7 @@ mod bench {
                 home: false,
                 favorites_button: false,
                 privacy_button: false,
+                items: shell_core::sonari::toolbar::Item::ALL.into(),
                 buttons: Default::default(),
                 drops: &drops,
             });
@@ -1646,6 +1672,7 @@ mod bench {
                 home: false,
                 favorites_button: false,
                 privacy_button: false,
+                items: shell_core::sonari::toolbar::Item::ALL.into(),
                 buttons: Default::default(),
                 drops: &[],
             });
@@ -1820,6 +1847,7 @@ mod bench {
             home: false,
             favorites_button: false,
             privacy_button: false,
+            items: shell_core::sonari::toolbar::Item::ALL.into(),
             buttons: Default::default(),
             drops: &[],
         });
@@ -1832,6 +1860,7 @@ mod bench {
                 width: layout.width,
                 height: layout.toolbar.height,
                 toolbar_x: 0.0,
+                runs: Default::default(),
                 capsules: [layout.sidebar_button, RectF::default(), layout.nav_group, RectF::default(), RectF::default(), layout.address, layout.actions_group, RectF::default()],
                 colours: (colour, colour),
                 glass: GlassProfile::default(),
@@ -1900,6 +1929,7 @@ mod bench {
                     home: false,
                     favorites_button: false,
                     privacy_button: false,
+                    items: shell_core::sonari::toolbar::Item::ALL.into(),
                     buttons: Default::default(),
                     drops: &[],
                 });
@@ -1998,6 +2028,7 @@ mod bench {
                 home: false,
                 favorites_button: false,
                 privacy_button: false,
+                items: shell_core::sonari::toolbar::Item::ALL.into(),
                 buttons: Default::default(),
                 drops: &[],
             });

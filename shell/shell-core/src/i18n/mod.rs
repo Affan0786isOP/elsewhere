@@ -2754,6 +2754,13 @@ catalog! {
         privacy_block_ads_here,
         privacy_show_report,
         privacy_button_row,
+        // The toolbar's buttons, and which of them to start from.
+        bar_sidebar,
+        bar_share,
+        bar_buttons,
+        bar_usual,
+        bar_minimal,
+        bar_own,
         // Tooltips.
         tip_sidebar_show,
         tip_sidebar_hide,

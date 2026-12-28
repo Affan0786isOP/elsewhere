@@ -35,6 +35,7 @@ Keep this file true: it is what a fresh start knows of the state of things.
 ## Decided, and why
 
 - **It looks like Comet and Chrome** (since 1.3.0): tabs on top and every control where they have it, but of glass; Windows' buttons, teal, a centred search field on the Start Page. The top is part of what is under it: the page's colour and what scrolled out of it, or the sky's own picture on the Start Page (`Backdrop::above`, `scene::Sky`). `SonariSettings::wear_comet` put it once on settings from before; Safari's look is still there (Settings: Tabs, Colours, Window buttons).
+- **Every button of the toolbar can be hidden** (Settings, Toolbar), all at once with Usual or Minimal; what is hidden, or has no room in a narrow window, is in the page's menu. Downloads still comes while a file does. The settings' file has an order for them too (`toolbar.order`) and the toolbar goes by it, but nothing in the browser changes it yet.
 - **Favorites are in the toolbar's button, not on the Start Page.** One without a name shows its icon alone, as in Comet's bar.
 - **Quiet, as Comet is** (since 1.3.2): faint signs, no lines between tabs, a × under the pointer only, a site's own icon in place of the lock. Settings and Customize on the Start Page come when its top right edge is touched (`corner.rs`). The page's menu is one menu, with no More Options.
 - **No assistant.** One was tried in 1.3.0 and taken out at once.

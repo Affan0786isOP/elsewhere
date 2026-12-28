@@ -112,6 +112,7 @@ mod prefs_place;
 mod prefs_places;
 mod prefs_press;
 mod prefs_sites;
+mod prefs_toolbar;
 mod prefs_translate;
 mod prefs_window;
 mod prefs_work;
@@ -238,6 +239,7 @@ use mako_ui::cupertino as cup;
 use shell_core::i18n::{counted, fill};
 use shell_core::sonari::is_dark_color;
 use shell_core::sonari::profiles::FIRST;
+use shell_core::sonari::toolbar::Item;
 use self::prefs::{Pane, PrefHit};
 use self::prefs_form::PrefsGeom;
 use self::profile_work::own_file;
@@ -1529,15 +1531,24 @@ impl SonariApp {
             sidebar: settings.sidebar && !app,
             full_screen: self.full_screen.is_some() || self.whole.hides_bar() || self.is_bare(),
             close_right: settings.close_at_end,
-            downloads: !self.library.downloads.is_empty(),
+            downloads: self.has_downloads_button(),
             extensions: self.ext_buttons.count(),
             home: settings.show_home_button,
             favorites_button: settings.favorites_button,
             privacy_button: settings.privacy_button,
+            items: settings.toolbar.order().into_iter().filter(|&item| item == Item::Downloads || settings.shows(item)).collect(),
             buttons: settings.window_buttons,
             slide,
             drops: if settings.tab_layout == TabLayout::Drops { &self.drop_list } else { &[] },
         }
+    }
+
+    /// Whether the Downloads button shows: there are files, or while one comes when it is hidden
+    /// from the toolbar of the tabs on top.
+    fn has_downloads_button(&self) -> bool {
+        let files = &self.library.downloads;
+        let hidden = self.settings().tab_layout == TabLayout::Top && !self.is_app() && !self.settings().shows(Item::Downloads);
+        !files.is_empty() && (!hidden || self.downloads_open || files.any_active())
     }
 
     /// Whether the sidebar has the tabs in Vertical: it is open, and so are the lines of the set in
@@ -5632,6 +5643,11 @@ impl SonariApp {
             self.relayout();
             self.mark_chrome();
         }
+        // What hangs from the Downloads button came or went, and with it a hidden button.
+        if self.layout.has_chrome() && self.layout.downloads.is_some() != self.has_downloads_button() {
+            self.relayout();
+            self.mark_chrome();
+        }
         // The overview came or went, or what fills the display: a page of two has the window, or its half.
         if self.layout.cut.is_some() != self.pair_shown().is_some() {
             self.relayout();
@@ -5950,6 +5966,7 @@ fn open_window(
             home: false,
             favorites_button: false,
             privacy_button: false,
+            items: Vec::new(),
             buttons: Default::default(),
             drops: &[],
         }, start_buttons::Beside::Arrow),

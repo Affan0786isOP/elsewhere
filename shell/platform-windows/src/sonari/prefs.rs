@@ -301,6 +301,8 @@ pub(super) enum Key {
     AutoUpdate,
     /// What each version brought, on the page of the releases.
     UpdateNotes,
+    /// Of the toolbar.
+    Bar(super::prefs_toolbar::BarKey),
     /// Of the app whose page is shown.
     App(AppKey),
     /// The language pages in others are read in; whether they are translated by themselves, and
@@ -433,7 +435,7 @@ pub(super) fn leads(row: Row, place: Place, said: String) -> Row {
     Row { page: Some((place, said)), ..row }
 }
 
-fn choice(key: Key, label: &str, choices: &[&str], index: usize) -> Row {
+pub(super) fn choice(key: Key, label: &str, choices: &[&str], index: usize) -> Row {
     Row::new(key, label, Control::Choice(choices.iter().map(|c| c.to_string()).collect(), index))
 }
 
@@ -884,16 +886,7 @@ pub(super) fn groups(
             vec![
                 group("", first),
                 group(t.translation, vec![leads(translated, Place::Translation, t.tr_settings.to_string())]),
-                group(
-                    t.form_toolbar,
-                    vec![
-                        toggle(Key::ShowHome, t.show_home_button, set.show_home_button),
-                        toggle(Key::FavoritesBar, t.show_favorites_bar, set.favorites_bar),
-                        toggle(Key::FavoritesButton, t.show_favorites_button, set.favorites_button),
-                        toggle(Key::PrivacyButton, t.privacy_button_row, set.privacy_button),
-                        toggle(Key::StatusBar, t.show_status_bar, set.status_bar),
-                    ],
-                ),
+                super::prefs_toolbar::toolbar(set, t),
                 group("", start),
                 group(t.sec_accessibility, vec![toggle(Key::ReduceMotion, t.reduce_motion_row, set.reduce_motion).noted(t.reduce_motion_note)]),
             ]
@@ -1167,6 +1160,7 @@ pub(super) fn search(
 pub(super) fn set_toggle(set: &mut SonariSettings, key: Key, on: bool) {
     match key {
         Key::ShowHome => set.show_home_button = on,
+        Key::Bar(key) => super::prefs_toolbar::turn(set, key, on),
         Key::ColorInTabBar => set.color_in_tab_bar = on,
         Key::PageUnderToolbar => set.page_under_toolbar = on,
         Key::FavoritesBar => set.favorites_bar = on,
@@ -1236,6 +1230,7 @@ pub(super) fn set_choice(set: &mut SonariSettings, key: Key, index: usize) {
         Key::DownloadsKept => {
             set.downloads_kept = pick(&DownloadsKept::ALL, index).unwrap_or_default();
         }
+        Key::Bar(key) => super::prefs_toolbar::choose(set, key, index),
         Key::Theme => set.theme = pick(&THEMES, index).unwrap_or_default(),
         Key::WindowButtons => set.window_buttons = pick(&BUTTONS, index).unwrap_or_default(),
         Key::StartBackground => set.start_background = pick(&StartBackground::ALL, index).unwrap_or_default(),

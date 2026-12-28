@@ -885,6 +885,8 @@ pub struct SonariSettings {
     pub privacy_button: bool,
     /// Which extensions have their button in the toolbar, and in what order.
     pub extension_bar: super::extension_bar::ExtensionBar,
+    /// Which of the toolbar's other buttons show with the tabs on top, and in what order.
+    pub toolbar: super::toolbar::Toolbar,
     pub status_bar: bool,
     pub sidebar: bool,
     // Start Page
@@ -1169,6 +1171,7 @@ impl Default for SonariSettings {
             favorites_button: true,
             privacy_button: true,
             extension_bar: Default::default(),
+            toolbar: Default::default(),
             status_bar: false,
             sidebar: false,
             start_background: StartBackground::Sky,
@@ -1243,6 +1246,7 @@ impl SonariSettings {
         self.profiles.sanitize();
         self.translate.sanitize();
         self.extension_bar.sanitize();
+        self.toolbar.sanitize();
         self.captures.sanitize();
         self.listen.sanitize();
         self.keys.retain(|_, keys| keys.is_none_or(CallKeys::is_fit_inside));
