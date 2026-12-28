@@ -401,7 +401,7 @@ impl SonariApp {
                 None => self.menu_below(self.layout.page_menu, menu),
             };
         }
-        let button = if now.page == Page::Open { segment(self.layout.address) } else { self.layout.page_menu };
+        let button = self.layout.page_spot(now.page == Page::Open);
         self.menu_below(button, menus::page_menu(self.strings(), &now, film, &self.apps_here()));
     }
 

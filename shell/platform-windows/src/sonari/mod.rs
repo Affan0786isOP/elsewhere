@@ -153,6 +153,8 @@ mod sync_work;
 mod tab_bar;
 mod tab_card;
 mod tab_compact;
+mod tab_top;
+mod colours;
 mod tab_groups;
 mod tab_weight;
 mod taskbar_tasks;
@@ -399,7 +401,8 @@ fn tokens(appearance: &Appearance, dark: bool) -> ThemeTokens {
     } else {
         shell_core::InterfaceTheme::Light
     };
-    night::dressed(ThemeTokens::from_appearance(&look, dark))
+    let own = look.accent != shell_core::AccentColor::Multicolor;
+    night::dressed(colours::dressed(ThemeTokens::from_appearance(&look, dark), own))
 }
 
 /// Blurs opaque `pixels` with a box of `radius` across, then down (twice of it is close to a
@@ -1467,10 +1470,14 @@ impl SonariApp {
         self.drop_list = shell_core::sonari::drops::drops(self.tabs.all());
         let size = (Typography::FOOTNOTE * self.scale).round();
         // More than any bar holds: the rest are under its "»" whatever their widths are.
-        let shown: Vec<(String, bool)> = self.library.favorites.iter().take(MOST_IN_BAR).map(|b| (b.label(), b.is_folder())).collect();
+        let shown: Vec<(String, bool)> = self.library.favorites.iter().take(MOST_IN_BAR).map(|b| (b.title.trim().to_string(), b.is_folder())).collect();
         self.favorite_widths = shown
             .iter()
             .map(|(title, folder)| {
+                // One with no name of its own is its icon alone.
+                if title.is_empty() && !*folder {
+                    return 2.0 * self.scale;
+                }
                 let mark = if *folder { 24.0 } else { 18.0 };
                 self.scene.text.measure_width(title, FontFace::Regular, size) + mark * self.scale
             })
@@ -1519,6 +1526,7 @@ impl SonariApp {
             home: settings.show_home_button,
             favorites_button: settings.favorites_button,
             privacy_button: settings.privacy_button,
+            assistant: tab_top::has_assistant(settings.assistant, self.private),
             buttons: settings.window_buttons,
             slide,
             drops: if settings.tab_layout == TabLayout::Drops { &self.drop_list } else { &[] },
@@ -3218,6 +3226,7 @@ impl SonariApp {
     fn take_up_settings(&mut self) {
         self.animate_next = true;
         night::set(self.prefs.settings.deeper_dark);
+        colours::set(self.prefs.settings.colours == shell_core::sonari::settings::Colours::Comet);
         shortcuts::set(&self.prefs.settings.keys);
         if self.editing.is_some() {
             // Its panel tells two of them.
@@ -5788,6 +5797,7 @@ fn open_window(
     let dark = private || chosen_dark(prefs.settings.theme, appearance.interface.dark(os_dark));
     let prefs_deeper = prefs.settings.deeper_dark;
     night::set(prefs_deeper);
+    colours::set(prefs.settings.colours == shell_core::sonari::settings::Colours::Comet);
     shortcuts::set(&prefs.settings.keys);
     let work_areas: Vec<ScreenRect> = all_monitors_metrics()
         .iter()
@@ -5912,6 +5922,7 @@ fn open_window(
             home: false,
             favorites_button: false,
             privacy_button: false,
+            assistant: false,
             buttons: Default::default(),
             drops: &[],
         }, start_buttons::Beside::Arrow),

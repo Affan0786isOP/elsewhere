@@ -32,6 +32,8 @@ pub(super) struct Entry {
     pub favorite: u64,
     /// A folder of Favorites, with the first pages in it (address and title) for its tile.
     pub folder: Option<Vec<(String, String)>>,
+    /// A favorite kept with no name: its icon alone says what it is, as in Comet's bar.
+    pub unnamed: bool,
 }
 
 impl Entry {

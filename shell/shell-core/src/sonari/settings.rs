@@ -424,16 +424,18 @@ pub enum PagesInTabs {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WindowButtons {
     /// Mako's Marbles, on the left.
-    #[default]
     Marbles,
     /// As in any other window of Windows, on the right.
+    #[default]
     Windows,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TabLayout {
-    /// The address field over its own row of tabs.
+    /// The tabs at the very top and a flat toolbar under them, as Comet and Chrome have them.
     #[default]
+    Top,
+    /// The address field over its own row of tabs.
     Separate,
     /// The tabs and the address field in one row: the tab in front is the address field.
     Compact,
@@ -442,6 +444,58 @@ pub enum TabLayout {
     /// The tabs one under the other on the sidebar. With it closed they are in their row, as in
     /// Separate.
     Vertical,
+}
+
+/// The colours of the windows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Colours {
+    /// Warm paper or near black, with teal for what stands out.
+    #[default]
+    Comet,
+    /// Mako's own greys and blue.
+    Classic,
+}
+
+/// What the toolbar's Assistant button opens beside the page.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Assistant {
+    /// No button.
+    Off,
+    #[default]
+    Perplexity,
+    ChatGpt,
+    Claude,
+    Gemini,
+}
+
+impl Assistant {
+    pub const ALL: [Self; 5] = [Self::Off, Self::Perplexity, Self::ChatGpt, Self::Claude, Self::Gemini];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Off => "",
+            Self::Perplexity => "Perplexity",
+            Self::ChatGpt => "ChatGPT",
+            Self::Claude => "Claude",
+            Self::Gemini => "Gemini",
+        }
+    }
+
+    /// Its page; none is no button.
+    pub const fn url(self) -> Option<&'static str> {
+        match self {
+            Self::Off => None,
+            Self::Perplexity => Some("https://www.perplexity.ai/"),
+            Self::ChatGpt => Some("https://chatgpt.com/"),
+            Self::Claude => Some("https://claude.ai/new"),
+            Self::Gemini => Some("https://gemini.google.com/app"),
+        }
+    }
+
+    /// Whether `url` is a page of its.
+    pub fn is_at(self, url: &str) -> bool {
+        self.url().and_then(site_key).is_some_and(|own| site_key(url) == Some(own))
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -765,6 +819,12 @@ pub struct SonariSettings {
     /// The glass tab row was shown: a file moved to Drops by that Sonari comes back to it once.
     #[serde(default)]
     pub glass_tabs: bool,
+    /// The look of Comet and Chrome was put on: a file of before it gets it once
+    /// ([`SonariSettings::wear_comet`]).
+    #[serde(default)]
+    pub comet_look: bool,
+    pub colours: Colours,
+    pub assistant: Assistant,
     pub pages_in_tabs: PagesInTabs,
     pub ctrl_click_opens_tab: bool,
     pub new_tab_comes_forward: bool,
@@ -875,6 +935,8 @@ pub struct SonariSettings {
     pub start_soft: bool,
     /// The Start Page shows what Sonari takes of the computer.
     pub start_monitor: bool,
+    /// It lists the favorites, which the toolbar's button has anyway.
+    pub start_favorites: bool,
     /// Its pages of widgets, once the user has moved something there.
     #[serde(deserialize_with = "super::start::read_pages")]
     pub start_pages: super::start::StartPages,
@@ -919,6 +981,21 @@ pub struct SonariSettings {
 }
 
 impl SonariSettings {
+    /// Dresses as Comet and Chrome: the tabs on top, Windows' own buttons, a toolbar that keeps its
+    /// colour, and the favorites in their button and not on the Start Page.
+    pub fn wear_comet(&mut self) {
+        self.comet_look = true;
+        self.tab_layout = TabLayout::Top;
+        self.window_buttons = WindowButtons::Windows;
+        self.colours = Colours::Comet;
+        self.color_in_tab_bar = false;
+        self.favorites_button = true;
+        self.start_favorites = false;
+        for page in &mut self.start_pages.pages {
+            page.widgets.retain(|w| w.kind.kind() != super::start::Kind::Favorites);
+        }
+    }
+
     /// Whether the Start Page has Sonari Now: the page in front, for who has pages of their own.
     pub fn shows_start_monitor(&self) -> bool {
         self.start_pages.page().map_or(self.start_monitor, |page| page.has(super::start::Kind::Monitor))
@@ -1059,9 +1136,12 @@ impl Default for SonariSettings {
             download_folder: String::new(),
             downloads_kept: DownloadsKept::AfterOneDay,
             open_safe_downloads: true,
-            tab_layout: TabLayout::Separate,
+            tab_layout: TabLayout::Top,
             drops_offered: false,
             glass_tabs: true,
+            comet_look: true,
+            colours: Colours::default(),
+            assistant: Assistant::default(),
             pages_in_tabs: PagesInTabs::Automatically,
             ctrl_click_opens_tab: true,
             new_tab_comes_forward: false,
@@ -1087,7 +1167,7 @@ impl Default for SonariSettings {
             https_first: false,
             theme: ThemeChoice::Device,
             deeper_dark: false,
-            window_buttons: WindowButtons::Marbles,
+            window_buttons: WindowButtons::Windows,
             show_home_button: false,
             memory_saver: MemorySaver::Balanced,
             downloads_ask: false,
@@ -1118,7 +1198,7 @@ impl Default for SonariSettings {
             reader: ReaderSettings::default(),
             sites: BTreeMap::new(),
             show_full_address: false,
-            color_in_tab_bar: true,
+            color_in_tab_bar: false,
             page_under_toolbar: true,
             show_develop: false,
             keys: BTreeMap::new(),
@@ -1134,6 +1214,7 @@ impl Default for SonariSettings {
             start_picture: String::new(),
             start_soft: false,
             start_monitor: true,
+            start_favorites: false,
             start_pages: super::start::StartPages::default(),
             reduce_motion: false,
             welcomed: true,
@@ -1578,7 +1659,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<SonariSettings>(&json).unwrap(), s);
         let old: SonariSettings = serde_json::from_str(r#"{"javascript":false}"#).unwrap();
         assert!(!old.javascript);
-        assert_eq!(old.window_buttons, WindowButtons::Marbles, "the Marbles, till Windows' are asked for");
+        assert_eq!(old.window_buttons, WindowButtons::Windows, "Windows' own, till the Marbles are asked for");
         assert_eq!(old.tracking, TrackingLevel::Balanced, "what the file does not say keeps its default");
         assert_eq!(MemorySaver::Maximum.minutes(), Some(5));
         assert!(UserAgent::Default.string().is_none() && UserAgent::Safari.string().is_some());

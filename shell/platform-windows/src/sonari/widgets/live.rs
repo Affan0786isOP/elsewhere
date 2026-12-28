@@ -446,7 +446,7 @@ impl SonariApp {
                     (WidgetKind::Search, true),
                     (WidgetKind::Monitor, self.settings().start_monitor),
                     (WidgetKind::Reading, self.private),
-                    (WidgetKind::Favorites, true),
+                    (WidgetKind::Favorites, self.settings().start_favorites),
                     (WidgetKind::Frequent, !data.frequent.is_empty()),
                     (WidgetKind::Reading, !data.reading.is_empty()),
                     (WidgetKind::Closed, !data.closed.is_empty()),

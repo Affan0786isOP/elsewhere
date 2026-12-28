@@ -12,7 +12,7 @@ use shell_core::sonari::downloads::format_size;
 use shell_core::sonari::groups::GroupId;
 use shell_core::sonari::profiles::{Symbol, Tint};
 use shell_core::sonari::settings::{
-    AutoPlay, CaptureKeys, CapturePaper, CapturePlace, CloseTabs, DownloadsKept, FONT_SIZES, HistoryKept, MemorySaver, NewPage, OpensWith, PAGE_LANGUAGES,
+    Assistant, AutoPlay, CaptureKeys, CapturePaper, CapturePlace, CloseTabs, Colours, DownloadsKept, FONT_SIZES, HistoryKept, MemorySaver, NewPage, OpensWith, PAGE_LANGUAGES,
     PagesInTabs, Permission, PermissionKind, PopUps, SearchEngine, SonariSettings, StartBackground, TabLayout, ThemeChoice, WindowButtons,
     ThirdPartyCookies, TrackingLevel, UserAgent, ZOOM_STEPS,
 };
@@ -293,6 +293,9 @@ pub(super) enum Key {
     StartPicture,
     StartSoft,
     StartMonitor,
+    StartFavorites,
+    Colours,
+    Assistant,
     ReduceMotion,
     /// The next step with a newer Sonari: look, bring, give up, start again.
     UpdateNow,
@@ -473,12 +476,13 @@ pub(super) fn new_page_names(t: &SonariStrings) -> [&'static str; 4] {
     [t.page_start, t.page_homepage, t.page_empty, t.page_same]
 }
 
-const LAYOUTS: [TabLayout; 4] = [TabLayout::Separate, TabLayout::Compact, TabLayout::Vertical, TabLayout::Drops];
+const LAYOUTS: [TabLayout; 5] = [TabLayout::Top, TabLayout::Separate, TabLayout::Compact, TabLayout::Vertical, TabLayout::Drops];
 const IN_TABS: [PagesInTabs; 3] = [
     PagesInTabs::Never,
     PagesInTabs::Automatically,
     PagesInTabs::Always,
 ];
+const COLOURS: [Colours; 2] = [Colours::Comet, Colours::Classic];
 const BUTTONS: [WindowButtons; 2] = [WindowButtons::Marbles, WindowButtons::Windows];
 const THEMES: [ThemeChoice; 3] = [ThemeChoice::Device, ThemeChoice::Light, ThemeChoice::Dark];
 const TRACKING: [TrackingLevel; 4] = [
@@ -851,6 +855,7 @@ pub(super) fn groups(
             let mut first = vec![
                 choice(Key::Theme, t.theme_mode, &[t.theme_device, t.theme_light, t.theme_dark], index_of(&THEMES, set.theme)),
                 toggle(Key::DeeperDark, t.deeper_dark, set.deeper_dark).noted(t.deeper_dark_note),
+                choice(Key::Colours, t.colours_row, &[t.colours_comet, t.colours_classic], index_of(&COLOURS, set.colours)),
                 named(Key::WindowButtons, t.caption_buttons, window_buttons(set, t)),
                 choice(Key::AppLanguage, t.app_language, &said, index_of(&spoken, set.language)),
             ];
@@ -864,6 +869,10 @@ pub(super) fn groups(
             start.push(button(Key::StartPicture, t.start_picture_row, t.ext_choose));
             start.push(toggle(Key::StartSoft, t.start_soft_row, set.start_soft));
             start.push(toggle(Key::StartMonitor, t.start_monitor_row, set.shows_start_monitor()));
+            // Pages of the user's own have what was put on them.
+            if set.start_pages.pages.is_empty() {
+                start.push(toggle(Key::StartFavorites, t.start_favorites_row, set.start_favorites));
+            }
             let translated = toggle(Key::TranslateOffer, t.translate, !set.translate.quiet).noted(t.tr_offer_detail);
             vec![
                 group("", first),
@@ -871,6 +880,7 @@ pub(super) fn groups(
                 group(
                     t.form_toolbar,
                     vec![
+                        choice(Key::Assistant, t.assistant, &Assistant::ALL.map(|a| if a == Assistant::Off { t.assistant_off } else { a.name() }), index_of(&Assistant::ALL, set.assistant)),
                         toggle(Key::ShowHome, t.show_home_button, set.show_home_button),
                         toggle(Key::FavoritesBar, t.show_favorites_bar, set.favorites_bar),
                         toggle(Key::FavoritesButton, t.show_favorites_button, set.favorites_button),
@@ -900,7 +910,7 @@ pub(super) fn groups(
                 group(
                     "",
                     vec![
-                        Row::new(Key::TabLayout, t.tab_layout, Control::Pictures([t.layout_separate, t.layout_compact, t.layout_vertical, t.layout_drops].map(str::to_string).into(), index_of(&LAYOUTS, set.tab_layout))),
+                        Row::new(Key::TabLayout, t.tab_layout, Control::Pictures([t.layout_top, t.layout_separate, t.layout_compact, t.layout_vertical, t.layout_drops].map(str::to_string).into(), index_of(&LAYOUTS, set.tab_layout))),
                         toggle(Key::ColorInTabBar, t.color_in_tab_bar, set.color_in_tab_bar),
                         toggle(Key::PageUnderToolbar, t.page_under_toolbar, set.page_under_toolbar),
                         toggle(Key::AlwaysTitles, t.always_show_titles, set.always_show_titles),
@@ -1154,6 +1164,7 @@ pub(super) fn set_toggle(set: &mut SonariSettings, key: Key, on: bool) {
         Key::CloseNotices => set.close_notices = on,
         Key::StartSoft => set.start_soft = on,
         Key::StartMonitor => set.show_start_monitor(on),
+        Key::StartFavorites => set.start_favorites = on,
         Key::ReduceMotion => set.reduce_motion = on,
         Key::StatusBar => set.status_bar = on,
         Key::WindowButtons => set.window_buttons = BUTTONS[usize::from(on)],
@@ -1215,6 +1226,8 @@ pub(super) fn set_choice(set: &mut SonariSettings, key: Key, index: usize) {
         Key::Theme => set.theme = pick(&THEMES, index).unwrap_or_default(),
         Key::WindowButtons => set.window_buttons = pick(&BUTTONS, index).unwrap_or_default(),
         Key::StartBackground => set.start_background = pick(&StartBackground::ALL, index).unwrap_or_default(),
+        Key::Colours => set.colours = pick(&COLOURS, index).unwrap_or_default(),
+        Key::Assistant => set.assistant = pick(&Assistant::ALL, index).unwrap_or_default(),
         Key::TabLayout => set.tab_layout = pick(&LAYOUTS, index).unwrap_or_default(),
         Key::PagesInTabs => set.pages_in_tabs = pick(&IN_TABS, index).unwrap_or_default(),
         Key::SearchEngine => match index.checked_sub(SearchEngine::ALL.len()) {
@@ -1398,7 +1411,7 @@ pub(super) mod tests {
             Key::EngineSuggestions, Key::SonariSuggestions, Key::ShowStartPage, Key::SavePasswords, Key::AutofillForms, Key::ClearData, Key::Tracking, Key::ThirdPartyCookies,
             Key::BlockTrackers, Key::BlockAds, Key::CloseNotices, Key::PrivacyReport, Key::SafeBrowsing, Key::HttpsFirst, Key::JavaScript, Key::Certificates, Key::Import, Key::MemorySaver,
             Key::DownloadsShowDone, Key::DownloadsInParts, Key::DownloadsKept, Key::OpenSafe, Key::AppLanguage, Key::PageLanguage, Key::HardwareAcceleration, Key::Proxy,
-            Key::Develop, Key::UserAgent, Key::Reset, Key::StartBackground, Key::StartSoft, Key::StartMonitor, Key::ReduceMotion, Key::UpdateNow, Key::AutoUpdate, Key::UpdateNotes,
+            Key::Develop, Key::UserAgent, Key::Reset, Key::StartBackground, Key::StartSoft, Key::StartMonitor, Key::StartFavorites, Key::Colours, Key::Assistant, Key::ReduceMotion, Key::UpdateNow, Key::AutoUpdate, Key::UpdateNotes,
             Key::BrowserSync, Key::SyncFolder, Key::UpdateToken, Key::TokenPage,
         ] {
             assert!(keys.contains(&key), "{key:?} is nowhere");

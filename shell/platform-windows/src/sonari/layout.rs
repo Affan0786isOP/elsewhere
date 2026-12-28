@@ -83,6 +83,8 @@ pub(super) enum Hit {
     Favorite(usize),
     /// The Favorites bar's "»": what does not fit in it.
     FavoritesMore,
+    /// What opens the Assistant beside the page (the tabs on top only).
+    Assistant,
     /// The toolbar's Favorites button.
     Favorites,
     /// The shield before the address field: the Privacy Report of the page.
@@ -150,6 +152,8 @@ pub(super) struct LayoutInput<'a> {
     pub favorites_button: bool,
     /// The shield shows before the address field.
     pub privacy_button: bool,
+    /// The toolbar of the tabs on top has the Assistant's button.
+    pub assistant: bool,
     /// Whose the window's own buttons are, and so at which end of the toolbar.
     pub buttons: WindowButtons,
     /// How far open the sliding parts are while they move; None when they are where they go.
@@ -191,6 +195,7 @@ pub(super) struct Layout {
     pub home: Option<RectF>,
     /// The Privacy Report's shield.
     pub privacy: Option<RectF>,
+    pub assistant: Option<RectF>,
     /// The capsule right before the field: the shield's, and the extensions'. Empty without them.
     pub lead: RectF,
     pub new_tab: RectF,
@@ -247,6 +252,9 @@ impl Layout {
 
     /// `beside` is what stands beside the sidebar's button.
     pub(super) fn compute_with(input: LayoutInput<'_>, beside: Beside) -> Self {
+        if input.mode == TabLayout::Top {
+            return Self::topped(&input, beside);
+        }
         let all = Self::arranged(&input, beside, None);
         if all.extensions.len() == input.extensions {
             return all;
@@ -256,7 +264,7 @@ impl Layout {
     }
 
     /// `most` is how many extensions have their button when a "»" holds the others.
-    fn arranged(input: &LayoutInput<'_>, beside: Beside, most: Option<usize>) -> Self {
+    pub(super) fn arranged(input: &LayoutInput<'_>, beside: Beside, most: Option<usize>) -> Self {
         let s = input.scale.max(0.5);
         let w = input.width.max(1) as f32;
         let h = input.height.max(1) as f32;
@@ -333,7 +341,7 @@ impl Layout {
         let mut compact_row = None;
         let mut track = None;
         let address = match input.mode {
-            TabLayout::Separate | TabLayout::Vertical | TabLayout::Drops => {
+            TabLayout::Top | TabLayout::Separate | TabLayout::Vertical | TabLayout::Drops => {
                 let field_w = (room_right - room_left).min(FIELD_MOST_W * s).max(0.0);
                 let field_x = (w * 0.5 - field_w * 0.5)
                     .min(room_right - field_w)
@@ -467,6 +475,7 @@ impl Layout {
             favorites_button,
             home,
             privacy,
+            assistant: None,
             lead,
             new_tab,
             overview,
@@ -513,7 +522,7 @@ impl Layout {
         let width = (88.0 * s).round();
         let inset = (4.0 * s).round();
         RectF::new(
-            self.reload.x - width - inset,
+            self.field_end() - width - inset,
             self.address.y + inset,
             width,
             self.address.height - inset * 2.0,
@@ -557,6 +566,9 @@ impl Layout {
 
     /// Where the page menu answers: from the very start of the field, all its height.
     fn page_button(&self) -> RectF {
+        if self.on_top() {
+            return self.page_menu;
+        }
         RectF::new(self.address.x, self.address.y, self.page_menu.right() - self.address.x, self.address.height)
     }
 
@@ -585,6 +597,9 @@ impl Layout {
             if rect.contains(x, y) {
                 return Some(hit);
             }
+        }
+        if self.assistant.is_some_and(|r| r.contains(x, y)) {
+            return Some(Hit::Assistant);
         }
         if self.home.is_some_and(|r| r.contains(x, y)) {
             return Some(Hit::Home);
@@ -675,7 +690,7 @@ impl LayoutInput<'_> {
         let open = |b: bool| if b { 1.0 } else { 0.0 };
         Slide {
             sidebar: open(self.sidebar && !self.full_screen),
-            strip: open(!matches!(self.mode, TabLayout::Compact | TabLayout::Vertical) && self.tabs >= 2),
+            strip: open(!matches!(self.mode, TabLayout::Compact | TabLayout::Vertical | TabLayout::Top) && self.tabs >= 2),
             favorites: open(self.favorites.is_some()),
         }
     }
@@ -854,6 +869,7 @@ mod tests {
             home: false,
             favorites_button: false,
             privacy_button: false,
+            assistant: false,
             buttons: Default::default(),
             drops: &[],
         }
@@ -889,6 +905,7 @@ mod tests {
             home: false,
             favorites_button: false,
             privacy_button: false,
+            assistant: false,
             buttons: Default::default(),
             drops: &drops,
         });
@@ -1059,6 +1076,7 @@ mod tests {
                     home: false,
                     favorites_button: false,
                     privacy_button: false,
+                    assistant: false,
                     buttons: Default::default(),
                     drops: &[],
                 });
@@ -1203,6 +1221,7 @@ mod tests {
                     home: false,
                     favorites_button: false,
                     privacy_button: false,
+                    assistant: false,
                     buttons: Default::default(),
                     drops: &[],
                 });
@@ -1239,6 +1258,7 @@ mod tests {
             home: false,
             favorites_button: false,
             privacy_button: false,
+            assistant: false,
             buttons: Default::default(),
             drops: &[],
         });
@@ -1270,6 +1290,7 @@ mod tests {
                 home: false,
                 favorites_button: true,
                 privacy_button: false,
+                assistant: false,
                 buttons: Default::default(),
                 drops: &[],
             });
@@ -1336,6 +1357,7 @@ mod tests {
             home: false,
             favorites_button: false,
             privacy_button: false,
+            assistant: false,
             buttons: Default::default(),
             drops: &[],
         });
@@ -1365,6 +1387,7 @@ mod tests {
                         home: false,
                         favorites_button: false,
                         privacy_button,
+                        assistant: false,
                         buttons: Default::default(),
                         slide: None,
                         drops: &[],
@@ -1430,6 +1453,7 @@ mod tests {
                         home: false,
                         favorites_button: true,
                         privacy_button,
+                        assistant: false,
                         buttons: Default::default(),
                         slide: None,
                         drops: &[],

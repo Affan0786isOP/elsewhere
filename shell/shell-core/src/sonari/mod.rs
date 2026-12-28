@@ -26,6 +26,7 @@ pub mod reader;
 pub mod responsive;
 pub mod settings;
 pub mod site_list;
+pub mod site_names;
 pub mod start;
 pub mod suggest;
 pub mod sync;
@@ -756,6 +757,9 @@ impl SonariPreferences {
             }
             prefs.settings.glass_tabs = true;
         }
+        if !prefs.settings.comet_look {
+            prefs.settings.wear_comet();
+        }
         Some(prefs)
     }
 
@@ -847,22 +851,17 @@ mod tests {
     }
 
     #[test]
-    fn the_tab_row_is_the_default_and_a_file_moved_to_drops_comes_back_once() {
-        use settings::TabLayout;
-        assert_eq!(SonariPreferences::default().settings.tab_layout, TabLayout::Separate);
-        // A file of before Drops keeps its choice.
-        let old = SonariPreferences::from_json(r#"{"settings":{"tab_layout":"Compact"}}"#).unwrap();
-        assert_eq!(old.settings.tab_layout, TabLayout::Compact);
-        // One moved to Drops by the Sonari of Drops-by-default comes back to the row, once.
-        let moved = SonariPreferences::from_json(r#"{"settings":{"tab_layout":"Drops","drops_offered":true}}"#).unwrap();
-        assert_eq!(moved.settings.tab_layout, TabLayout::Separate);
-        assert!(moved.settings.glass_tabs);
-        let mut chosen = moved.clone();
-        chosen.settings.tab_layout = TabLayout::Drops;
-        let again = SonariPreferences::from_json(&chosen.to_json_pretty().unwrap()).unwrap();
-        assert_eq!(again.settings.tab_layout, TabLayout::Drops, "Drops chosen in Settings stays");
-        chosen.settings.tab_layout = TabLayout::Vertical;
-        let again = SonariPreferences::from_json(&chosen.to_json_pretty().unwrap()).unwrap();
+    fn a_file_of_before_gets_the_look_of_comet_once() {
+        use settings::{TabLayout, WindowButtons};
+        assert_eq!(SonariPreferences::default().settings.tab_layout, TabLayout::Top);
+        let old = r#"{"settings":{"tab_layout":"Compact","window_buttons":"Marbles","glass_tabs":true,"start_pages":{"pages":[{"widgets":[{"id":1,"kind":"Favorites"},{"id":2,"kind":"Search"}]}]}}}"#;
+        let mut worn = SonariPreferences::from_json(old).unwrap();
+        assert_eq!((worn.settings.tab_layout, worn.settings.window_buttons), (TabLayout::Top, WindowButtons::Windows));
+        assert!(worn.settings.favorites_button && !worn.settings.start_favorites && !worn.settings.color_in_tab_bar);
+        assert!(worn.settings.start_pages.pages.iter().all(|page| !page.has(start::Kind::Favorites)));
+        // What is chosen after that stays.
+        worn.settings.tab_layout = TabLayout::Vertical;
+        let again = SonariPreferences::from_json(&worn.to_json_pretty().unwrap()).unwrap();
         assert_eq!(again.settings.tab_layout, TabLayout::Vertical);
     }
 

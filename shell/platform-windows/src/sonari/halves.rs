@@ -229,6 +229,13 @@ impl Halves {
         self.pairs.push(Pair { left, right, share });
     }
 
+    /// The left one of the two of tab `id` has `share` of the width.
+    pub(super) fn set_share(&mut self, id: u64, share: f32) {
+        if let Some(pair) = self.pairs.iter_mut().find(|pair| pair.other(id).is_some()) {
+            pair.share = share;
+        }
+    }
+
     fn part(&mut self, id: u64) -> bool {
         let before = self.pairs.len();
         self.pairs.retain(|pair| pair.other(id).is_none());

@@ -235,6 +235,8 @@ pub(super) struct StartGeom {
     pub over: Vec<Piece>,
     /// The whole content's height, for how far it scrolls.
     pub height: f32,
+    /// Where the browser's name goes over the search field, on the page nobody arranged.
+    pub word: Option<RectF>,
 }
 
 pub(super) const TILE_W: f32 = 92.0;
@@ -304,19 +306,28 @@ pub(super) fn heading(rect: RectF, s: f32) -> RectF {
     RectF::new(rect.x + PAD * s, rect.y + PAD * s, rect.width - PAD * s * 2.0, (HEADING * s).round())
 }
 
+/// The search field of the page nobody arranged.
+const SEARCH_H: f32 = 54.0;
+
+/// How far down the search field is: under the browser's name, as Comet and Chrome have it, where
+/// the window is tall enough for that.
+fn hero(area: RectF, s: f32) -> f32 {
+    if area.height < 480.0 * s { 56.0 * s } else { (area.height * 0.23).clamp(150.0 * s, 240.0 * s).round() }
+}
+
 /// The page as Sonari lays it out: one widget under the other, in a column.
 fn by_sonari(area: RectF, s: f32, data: &StartData, scroll: f32) -> Vec<RectF> {
     let column = (COLUMN * s).min(area.width - 96.0 * s).max(200.0 * s);
     let left = (area.x + (area.width - column) * 0.5).round();
     let pad = PAD * s;
-    let mut y = area.y + 56.0 * s - scroll;
+    let mut y = area.y + hero(area, s) - scroll;
     let mut foot = y;
     data.items
         .iter()
         .map(|item| match (&item.view, item.kind) {
             (_, Kind::Search) => {
                 let wide = (600.0 * s).min(column);
-                let rect = RectF::new((area.x + (area.width - wide) * 0.5).round(), y, wide, (46.0 * s).round());
+                let rect = RectF::new((area.x + (area.width - wide) * 0.5).round(), y, wide, (SEARCH_H * s).round());
                 foot = rect.bottom();
                 y = foot + 48.0 * s;
                 rect
@@ -404,6 +415,12 @@ pub(super) fn start_geometry(area: RectF, s: f32, data: &StartData, scroll: f32)
         };
         geom.panels.push(Panel { id: item.id, rect, radius: radius.round(), inside: rect, over: 0.0 });
         lay(&mut geom, n, item, data, s);
+    }
+    if data.laid == Laid::BySonari
+        && hero(area, s) >= 150.0 * s
+        && let Some((_, search)) = data.items.iter().zip(&geom.panels).find(|(item, _)| item.kind == Kind::Search)
+    {
+        geom.word = Some(RectF::new(area.x, search.rect.y - 86.0 * s, area.width, 62.0 * s));
     }
     let below = if data.laid == Laid::BySonari { 48.0 * s } else { 40.0 * s };
     geom.height = foot + scroll - area.y + below;
@@ -728,12 +745,13 @@ pub(super) mod tests {
         // Measured on Sonari's page as it was before it had widgets, 1920 by 994 pixels.
         let data = page(2, 12, 0, 0);
         let geom = start_geometry(RectF::new(0.0, 86.0, 1920.0, 994.0), 1.0, &data, 0.0);
-        assert_eq!(panel(&geom, &data, Kind::Search), RectF::new(660.0, 142.0, 600.0, 46.0));
-        assert_eq!(panel(&geom, &data, Kind::Monitor), RectF::new(562.0, 214.0, 796.0, 80.0));
-        assert_eq!(panel(&geom, &data, Kind::Favorites), RectF::new(562.0, 316.0, 796.0, 168.0));
-        assert_eq!(panel(&geom, &data, Kind::Frequent), RectF::new(562.0, 494.0, 796.0, 266.0));
+        // The search field was 56 down and 46 tall; it is 229 down, and 54 tall.
+        assert_eq!(panel(&geom, &data, Kind::Search), RectF::new(660.0, 315.0, 600.0, 54.0));
+        assert_eq!(panel(&geom, &data, Kind::Monitor), RectF::new(562.0, 395.0, 796.0, 80.0));
+        assert_eq!(panel(&geom, &data, Kind::Favorites), RectF::new(562.0, 497.0, 796.0, 168.0));
+        assert_eq!(panel(&geom, &data, Kind::Frequent), RectF::new(562.0, 675.0, 796.0, 266.0));
         let tile = geom.rect_of(PageHit::Start(Section::Frequent, 8)).expect("in the second row");
-        assert_eq!(tile, RectF::new(580.0, 644.0, 92.0, 98.0));
+        assert_eq!(tile, RectF::new(580.0, 825.0, 92.0, 98.0));
     }
 
     #[test]

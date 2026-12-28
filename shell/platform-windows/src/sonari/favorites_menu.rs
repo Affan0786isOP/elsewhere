@@ -253,6 +253,9 @@ fn draw(canvas: &mut Canvas<'_>, scene: &mut Scene, t: &SonariStrings, geom: &Ge
             }
             let x = text_x(row);
             let end = row.right() - pad - if folder { 16.0 * s } else { 0.0 };
+            if entry.unnamed {
+                continue;
+            }
             scene.text.draw_text_in_rect(&mut inside, &entry.title, RectF::new(x, row.y, (end - x).max(4.0), row.height), FontFace::Regular, body, pill.ink(row, palette.primary));
         }
         if let Some(over) = look.over {

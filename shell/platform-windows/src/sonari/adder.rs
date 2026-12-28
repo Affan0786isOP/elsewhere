@@ -146,7 +146,7 @@ impl SonariApp {
     }
 
     fn adder_at(&self) -> RectF {
-        place(self.layout.page_menu, self.layout.address, self.scale)
+        place(self.layout.first_sign(), self.layout.address, self.scale)
     }
 
     /// What is to be drawn of it.

@@ -52,6 +52,7 @@ impl Layout {
             home: false,
             favorites_button: false,
             privacy_button: false,
+            assistant: false,
             slide: None,
             drops: &[],
             ..input
@@ -243,6 +244,7 @@ mod tests {
             home: true,
             favorites_button: true,
             privacy_button: true,
+            assistant: false,
             buttons,
             slide: None,
             drops: &[],

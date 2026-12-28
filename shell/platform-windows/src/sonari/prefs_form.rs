@@ -970,7 +970,7 @@ impl Scene {
                 canvas.fill_circle(left + (5.0 + n as f32 * 4.0) * s, top + 5.0 * s, 1.35 * s, argb);
             }
             // The page under the bars, or beside the sidebar.
-            let (x, y) = [(8.0, 27.0), (8.0, 19.0), (30.0, 19.0), (8.0, 28.0)][n.min(3)];
+            let (x, y) = [(8.0, 28.0), (8.0, 27.0), (8.0, 19.0), (30.0, 19.0), (8.0, 28.0)][n.min(4)];
             let under = RectF::new(cell.x + px(x), cell.y + px(y), cell.right() - cell.x - px(x), cell.bottom() - cell.y - px(y));
             canvas.fill_rounded_rect(under, radius, page);
             canvas.fill_rect(RectF::new(under.x, under.y, under.width, under.height - radius), page);
@@ -980,20 +980,26 @@ impl Scene {
             };
             let accent = palette.blue;
             match n {
-                // The address over the tabs, on lines apart.
+                // The tabs on top, and the address all the way under them.
                 0 => {
+                    bar(26.0, 11.0, 18.0, 5.0, accent);
+                    bar(46.0, 11.0, 14.0, 5.0, piece);
+                    bar(12.0, 20.0, 54.0, 5.0, piece);
+                }
+                // The address over the tabs, on lines apart.
+                1 => {
                     bar(29.0, 12.0, 28.0, 4.0, piece);
                     bar(12.0, 20.0, 26.0, 4.0, accent);
                     bar(41.0, 20.0, 26.0, 4.0, piece);
                 }
                 // All on one line.
-                1 => {
+                2 => {
                     bar(26.0, 12.0, 20.0, 4.0, accent);
                     bar(48.0, 12.0, 9.0, 4.0, piece);
                     bar(59.0, 12.0, 9.0, 4.0, piece);
                 }
                 // Down the sidebar.
-                2 => {
+                3 => {
                     bar(35.0, 12.0, 28.0, 4.0, piece);
                     bar(12.0, 21.0, 14.0, 4.0, accent);
                     bar(12.0, 28.0, 14.0, 4.0, piece);

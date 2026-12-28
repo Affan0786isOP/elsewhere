@@ -8,7 +8,6 @@ use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
-use super::display_address;
 use super::library::{Library, is_remembered, page_key};
 
 /// The first level, where a folder's number is asked for.
@@ -63,7 +62,7 @@ impl Bookmark {
     /// Its name: the title, else the site.
     pub fn label(&self) -> String {
         if self.title.trim().is_empty() && !self.is_folder() {
-            display_address(&self.url)
+            super::site_names::site_name(&self.url)
         } else {
             self.title.trim().to_string()
         }
@@ -528,11 +527,11 @@ mod tests {
         assert!(!lib.move_favorite(github, Place { folder: TOP, at: 0 }), "before itself: nothing");
         assert!(!lib.move_favorite(github, Place { folder: TOP, at: 1 }), "after itself: nothing");
         assert!(lib.move_favorite(github, Place { folder: TOP, at: 3 }));
-        assert_eq!(names(&lib, TOP), ["Dev", "news.com", "GitHub"]);
+        assert_eq!(names(&lib, TOP), ["Dev", "News", "GitHub"]);
         assert!(lib.move_favorite(news, Place { folder: dev, at: 0 }));
-        assert_eq!(names(&lib, dev), ["news.com", "Rust", "Docs"]);
+        assert_eq!(names(&lib, dev), ["News", "Rust", "Docs"]);
         assert!(lib.move_favorite(news, Place { folder: TOP, at: 0 }), "and out again");
-        assert_eq!(names(&lib, TOP), ["news.com", "Dev", "GitHub"]);
+        assert_eq!(names(&lib, TOP), ["News", "Dev", "GitHub"]);
         assert!(!lib.move_favorite(999, Place::default()));
         assert!(!lib.move_favorite(news, Place { folder: 999, at: 0 }), "a folder that is gone");
         assert!(!lib.move_favorite(news, Place { folder: github, at: 0 }), "a page is no folder");
@@ -571,7 +570,7 @@ mod tests {
         let page = lib.remove_favorite(docs).unwrap();
         lib.remove_favorite(dev);
         lib.restore_favorite(page);
-        assert_eq!(names(&lib, TOP), ["GitHub", "news.com", "Docs"], "its folder went: at the end");
+        assert_eq!(names(&lib, TOP), ["GitHub", "News", "Docs"], "its folder went: at the end");
         assert_eq!(lib.remove_favorite(999), None);
         assert_eq!(lib.remove_favorite(TOP), None);
     }
@@ -593,7 +592,7 @@ mod tests {
     fn sorting_puts_folders_first() {
         let mut lib = library();
         assert!(lib.sort_favorites(TOP));
-        assert_eq!(names(&lib, TOP), ["Dev", "GitHub", "news.com"]);
+        assert_eq!(names(&lib, TOP), ["Dev", "GitHub", "News"]);
         assert!(!lib.sort_favorites(TOP), "already in order");
         let dev = id(&lib, "dev");
         assert!(lib.sort_favorites(dev));
@@ -615,7 +614,7 @@ mod tests {
             ]
         };
         assert_eq!(lib.take_favorites(theirs()), 2);
-        assert_eq!(names(&lib, TOP), ["GitHub", "Dev", "news.com", "Games"]);
+        assert_eq!(names(&lib, TOP), ["GitHub", "Dev", "News", "Games"]);
         assert_eq!(names(&lib, id(&lib, "dev")), ["Rust", "Docs", "Crates"]);
         assert_eq!(lib.take_favorites(theirs()), 0, "a second time brings nothing");
         assert!(lib.favorite(id(&lib, "doom")).is_some(), "each has its number");
