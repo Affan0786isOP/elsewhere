@@ -10,13 +10,15 @@ Keep this file true: it is what a fresh start knows of the state of things.
 - The Chrome Web Store's own button adds the Claude extension, and its button opens its side panel as far as signing in (`store-*`).
 - F11 gives the page the whole display and back (`whole-*`).
 - uBlock Origin Lite is added from the Chrome Web Store with **Add** in the address field, and is there after a restart.
+- PDFs in our own viewer, from a server and from the disk: opening, find, Back and Forward with the place kept, a form, marking up, arranging, and the question before changes are lost (`pdf-*`).
 - Updates: each release job sees the release before update itself with a token.
 - Measured on the slow machine of Actions, which has no graphics card: a window after 0.9 s (1.6 s the first time ever), 0.0 to 0.4% of a processor at rest, about 110 MB for Elsewhere itself and 550 MB with the engine and 6 tabs. Compare with the `MEASURED` lines of a run before and after a change.
 
-## Being worked on (28 December 2026)
+## The latest versions
 
-- 1.3.4 is small things: dragging the toolbar's buttons, names in Recently Closed Tabs, the browser's own pages with their signs in lists, and `elsewhere://` in the address field (kept and stored as `mako://`, `shown` in `shell-core/src/sonari/mod.rs`).
-- 1.3.3 has the toolbar whose buttons can be hidden and the new settings screen (`toolbar-*` and `*-settings-*` screenshots). Not tried: sizing the settings by hand, and changing between a window and a tab while they are open.
+- **1.4.0**: PDFs open in Elsewhere's own viewer ([PDF_VIEWER.md](PDF_VIEWER.md)), and the interface is English only.
+- 1.3.4: the toolbar's buttons are dragged into order, names in Recently Closed Tabs, and `elsewhere://` in the address field (kept and stored as `mako://`, `shown` in `shell-core/src/sonari/mod.rs`).
+- 1.3.3: the toolbar whose buttons can be hidden and the new settings screen (`toolbar-*` and `*-settings-*` screenshots). Not tried: sizing the settings by hand, and changing between a window and a tab while they are open.
 
 ## Never tried
 
@@ -25,8 +27,13 @@ Keep this file true: it is what a fresh start knows of the state of things.
 - Scrolling, videos and animations: a machine without a graphics card says nothing about how smooth they are.
 - Comet's folder for the import (`%LOCALAPPDATA%\Perplexity\Comet\User Data`) comes from public guides, not from a look at a PC.
 
+- In the PDF viewer on Windows: the print dialog to the end, a screen reader, touch, the Web Inspector on a PDF, PDFs on network paths, a tab with a PDF moved to another window.
+
 ## Known limits
 
+- PDFs in frames, ones a form's answer brings, and ones ours cannot open are shown by the engine's viewer. A PDF is asked for twice, once for the tab and once by the viewer: one whose address works only once cannot be read by ours.
+- Arranging the pages of a PDF drops its layers (it says so) and some of its properties. There are no sticky notes: pdf.js has none that are saved.
+- An update that starts Elsewhere again does not ask about a PDF's changes.
 - WebView2 does not give extensions everything Chrome does. Most work; ones that need `chrome.identity`, `chrome.tabGroups` or native programs may not. A side panel is opened by Elsewhere itself, as a popup that stays at the page's end; the extension's own `chrome.sidePanel` calls are the engine's to answer.
 - Extensions cannot read or write the other browsers' passwords; they come once, by a CSV file.
 - Elsewhere's history does not go to Comet and Chrome.
@@ -40,6 +47,8 @@ Keep this file true: it is what a fresh start knows of the state of things.
 - **The settings are laid out as Chrome's and Comet's**: the sections down the left (their icons alone in a window under 820 DIPs), a search over the page, and glass cards with a switch, a pop-up or a button at the end of each row. The window can be sized and comes back as it was left; or they open in a tab (Settings: General, *Settings open in*), and what is asked for from a private window or an app then opens in one that browses. Old addresses (`chrome://settings/passwords`, `/security`…) lead to where their settings are now.
 - **Favorites are in the toolbar's button, not on the Start Page.** One without a name shows its icon alone, as in Comet's bar.
 - **Quiet, as Comet is** (since 1.3.2): faint signs, no lines between tabs, a × under the pointer only, a site's own icon in place of the lock. Settings and Customize on the Start Page come when its top right edge is touched (`corner.rs`). The page's menu is one menu, with no More Options.
+- **English only** (since 1.4): the owner uses no other language. Translating web pages stays. A language kept in an old settings file is read as English.
+- **PDFs in a viewer of our own** (since 1.4), over Mozilla's pdf.js, with PdfCraft as the model: its engine is far too large to take in, and pdf.js keeps a hostile file inside the page.
 - **No assistant.** One was tried in 1.3.0 and taken out at once.
 - **WebView2, not a Chromium of our own.** Building Chromium takes hours and 100 GB, and its security fixes every week. Windows does that for us.
 - **Based on Sonari**, instead of from nothing: it had the tabs, settings, blocking and AutoFill already.

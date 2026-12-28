@@ -401,29 +401,29 @@ mod tests {
 
     #[test]
     fn a_line_says_how_far_and_how_long_in_the_language() {
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let mut list = Downloads::default();
         let id = list.start("u", r"C:\D\mix.wav", Some(124_000_000), 0);
         let d = list.get_mut(id).unwrap();
         d.sample(10_000_000, 0.0);
         d.sample(20_600_000, 1.0);
-        let speed = fill(t.download_speed, &[&format_size(d.speed as u64, ',')]);
-        assert_eq!(status(d, t), format!("{speed} \u{00B7} 20,6 MB de 124 MB \u{2014} 10 s restantes"), "how fast, then how far");
+        let speed = fill(t.download_speed, &[&format_size(d.speed as u64, '.')]);
+        assert_eq!(status(d, t), format!("{speed} \u{00B7} 20.6 MB of 124 MB \u{2014} 10 s remaining"), "how fast, then how far");
         d.state = DownloadState::Interrupted;
         d.why = Stopped::Connection;
-        assert_eq!(status(d, t), "Conexão perdida \u{2014} 20,6 MB de 124 MB");
+        assert_eq!(status(d, t), "Connection lost — 20.6 MB of 124 MB");
         assert!(is_failed(d));
         d.live = false;
-        assert_eq!(status(d, t), "Conexão perdida");
+        assert_eq!(status(d, t), "Connection lost");
         assert_eq!(parts_of(d), [Part::Remove], "no address to ask again");
         // In parts, it goes on another day, and nothing went wrong when Sonari only closed.
         (d.kept, d.why) = (true, Stopped::Closed);
-        assert_eq!(status(d, t), "Parou quando o Elsewhere fechou \u{2014} 20,6 MB de 124 MB");
+        assert_eq!(status(d, t), "Stopped when Elsewhere closed — 20.6 MB of 124 MB");
         assert_eq!((parts_of(d), is_failed(d)), (vec![Part::Resume, Part::Remove], false));
         d.kept = false;
         assert!(is_failed(d));
         d.state = DownloadState::Paused;
-        assert_eq!(status(d, t), "Pausado \u{2014} 20,6 MB de 124 MB");
+        assert_eq!(status(d, t), "Paused \u{2014} 20.6 MB of 124 MB");
         d.state = DownloadState::Completed;
         assert_eq!(status(d, t), "124 MB");
         assert_eq!(duration(3_700, t), "1 h 1 min");
@@ -440,7 +440,7 @@ mod tests {
         let dir = std::env::var_os("MAKO_SETTINGS_SNAPSHOT_DIR")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(std::env::temp_dir);
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let mut list = Downloads::default();
         let done = list.start("u", r"C:\D\relatorio-final.pdf", Some(2_400_000), 0);
         list.finish(done, DownloadState::Completed, 1, DownloadsKept::Manually);

@@ -421,8 +421,8 @@ mod tests {
         for (name, dark, lang, s, count) in [
             ("light", false, Language::EnUs, 1.0, 12usize),
             ("light2x", false, Language::EnUs, 2.0, 12),
-            ("dark2x", true, Language::PtBr, 2.0, 7),
-            ("one2x", false, Language::PtBr, 2.0, 1),
+            ("dark2x", true, Language::EnUs, 2.0, 7),
+            ("one2x", false, Language::EnUs, 2.0, 1),
             ("none2x", false, Language::EnUs, 2.0, 0),
             ("many2x", true, Language::EnUs, 2.0, 128),
         ] {

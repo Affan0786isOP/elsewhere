@@ -8,7 +8,7 @@
 | `shell/platform-windows/src/sonari` | The browser: windows, drawing, WebView2, updates |
 | `shell/platform-windows/src` | What it stands on: `app_window.rs` (a window and its message loop), `app_kit/` (clipboard, menus), `web.rs` (HTTPS requests), `default_apps.rs` (default browser) |
 | `shell/shell-core/src/sonari` | The logic, with tests that run anywhere: tabs, library, settings, sync, versions |
-| `shell/shell-core/src/i18n` | All texts, one file per language |
+| `shell/shell-core/src/i18n` | All texts, in English (`en_us.rs`), the only language |
 | `crates/mako-ui`, `mako-chrome`, `tidal-glass` | Drawing on the CPU canvas, text fields, springs, the glass |
 
 The other crates (`finder-*`, `notes-*`, `shell-bin`, `space-*`…) are Mako's other programs. They compile, are not shipped, and can be left alone.
@@ -28,6 +28,7 @@ Each file starts with `//!` lines that say what it is for; `head -5 *.rs` is a g
 | Sync with other browsers | `sync_work.rs`, `companion/` (the extension) → [SYNC.md](SYNC.md) |
 | Import | `import.rs` (the other browsers' files), `import_icons.rs`, `welcome*.rs` |
 | Passwords and forms | `autofill.rs`, `autofill.js`; the choosing and matching in `shell-core/src/sonari/autofill.rs` |
+| PDF viewer (1.4) | `pdf/` (`mod.rs`: takes PDFs over, serves `ui.zip` and local files, hears the page), `web_pdf.rs`; what is taken over, the messages and the places in `shell-core/src/sonari/pdf.rs`, its texts in `shell-core/src/i18n/pdf/en.json` → [PDF_VIEWER.md](PDF_VIEWER.md) |
 | Extensions | `extensions.rs` (getting one), `extensions_ui.rs`, `extension_buttons.rs`, `store.rs` + `store.js` (the Chrome Web Store's own button); a side panel is the popup that stays (`panel` in `web.rs`) |
 | Blocking | `guard.rs`, `block_lists.rs`, `blocklists/`, `hide_*.rs`, `consent.js` (cookie notices) |
 | Updates | `update.rs`, `update_ui.rs`, `github_token.rs` → [RELEASES.md](RELEASES.md) |
@@ -44,6 +45,7 @@ Each file starts with `//!` lines that say what it is for; `head -5 *.rs` is a g
 | --- | --- |
 | `%APPDATA%\Elsewhere\sonari.json` | settings and windows |
 | `%APPDATA%\Elsewhere\sonari-library.json` | bookmarks, history, reading list |
+| `%APPDATA%\Elsewhere\sonari-pdf.json` | where PDFs were left (at most 200) |
 | `%APPDATA%\Elsewhere\sonari-autofill.dat` | passwords and form entries, encrypted by the Windows account (DPAPI) |
 | `%APPDATA%\Elsewhere\github-token.dat` | the GitHub token, encrypted the same way |
 | `%APPDATA%\Elsewhere\elsewhere-sync.json` | the sync secret and what was last had in common with each browser |

@@ -1,4 +1,4 @@
-use crate::i18n::{Language, LanguagePreference, ui_strings};
+use crate::i18n::{Language, ui_strings};
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::Path;
@@ -538,11 +538,6 @@ impl DockConfig {
                 .any(|pin| pin.id.eq_ignore_ascii_case(CALENDAR_APP_ID))
         {
             self.pinned.push(calendar_pin());
-        }
-        // Until version 7 Mako followed Windows' language unasked, and only in part. Now all of
-        // it is in English unless another language is chosen in Settings.
-        if self.version < 7 && self.menu_bar.language == LanguagePreference::Auto {
-            self.menu_bar.language = LanguagePreference::EnUs;
         }
         // Version 8 brought the launcher's icon, which sticks out of the Dock once taken out too.
         if self.version < 8 {
@@ -1833,7 +1828,7 @@ mod tests {
         appearance.menu_bar.show_battery = crate::menu_bar::BatteryDisplayMode::Always;
         appearance.menu_bar.show_battery_percentage = true;
         appearance.menu_bar.clock_24h = Some(true);
-        appearance.menu_bar.language = LanguagePreference::PtBr;
+        appearance.menu_bar.language = Language::EnUs;
         appearance.menu_bar.search_hotkey_enabled = false;
         config.set_appearance(appearance, config.theme);
         assert_eq!(config.menu_bar, appearance.menu_bar);
@@ -2207,26 +2202,6 @@ mod tests {
     }
 
     #[test]
-    fn an_older_dock_comes_to_english_once_and_a_choice_made_since_stays() {
-        let mut cfg = DockConfig::default_windows_pins();
-        cfg.version = 6;
-        cfg.menu_bar.language = LanguagePreference::Auto;
-        assert!(cfg.migrate());
-        assert_eq!(cfg.menu_bar.language, LanguagePreference::EnUs);
-
-        // Asked to follow Windows afterwards, it does.
-        cfg.menu_bar.language = LanguagePreference::Auto;
-        assert!(!cfg.migrate());
-        assert_eq!(cfg.menu_bar.language, LanguagePreference::Auto);
-
-        // A language someone had chosen is kept.
-        cfg.version = 6;
-        cfg.menu_bar.language = LanguagePreference::PtBr;
-        assert!(cfg.migrate());
-        assert_eq!(cfg.menu_bar.language, LanguagePreference::PtBr);
-    }
-
-    #[test]
     fn migrating_never_pins_the_calendar_twice() {
         let mut cfg = DockConfig::default_windows_pins();
         let before = cfg.pinned.clone();
@@ -2504,8 +2479,8 @@ mod tests {
             }
         );
 
-        model.set_trash_label(ui_strings(Language::PtBr).dock_trash);
-        assert_eq!(model.utilities()[0].display_name, "Lixeira");
+        model.set_trash_label(ui_strings(Language::EnUs).dock_trash);
+        assert_eq!(model.utilities()[0].display_name, "Trash");
 
         // Hiding Trash removes the utility slot and round-trips through JSON.
         assert!(model.set_show_trash(false));

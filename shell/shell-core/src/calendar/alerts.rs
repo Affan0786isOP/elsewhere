@@ -326,7 +326,7 @@ mod tests {
     }
 
     fn pt() -> AlertWords<'static> {
-        words_for(Language::PtBr, true)
+        words_for(Language::EnUs, true)
     }
 
     fn alarm(id: ItemId, ring: DateTime) -> Due {
@@ -355,7 +355,7 @@ mod tests {
         let ring = at(7, 6, 30);
         let plain = alert_for(alarm(2, ring), ms(ring), &data, now(7, 6, 30), false, pt());
         let plain = plain.unwrap();
-        assert_eq!(plain.title, "Alarme");
+        assert_eq!(plain.title, "Alarm");
         assert_eq!(plain.actions, [AlertAction::Stop]);
         // A snooze says so.
         let again = Due {
@@ -363,7 +363,7 @@ mod tests {
             time: DueTime::Instant(ms(at(7, 7, 9))),
         };
         let again = alert_for(again, ms(at(7, 7, 9)), &data, now(7, 7, 9), false, pt()).unwrap();
-        assert_eq!(again.detail, "07:00 · Soneca");
+        assert_eq!(again.detail, "07:00 · Snoozed");
     }
 
     #[test]
@@ -376,7 +376,7 @@ mod tests {
         let late = alert_for(due, ms(at(7, 7, 0)), &data, now(7, 7, 11), false, pt()).unwrap();
         assert!(late.late);
         assert_eq!(late.sound, AlertSound::Silent);
-        assert_eq!(late.detail, "Perdido · 07:00");
+        assert_eq!(late.detail, "Missed · 07:00");
         assert_eq!(late.actions, [AlertAction::Close]);
     }
 
@@ -403,10 +403,10 @@ mod tests {
         assert!(alert.closes_itself());
         let quiet = alert_for(due, ms(at(7, 14, 45)), &data, now(7, 14, 45), true, pt()).unwrap();
         assert_eq!(quiet.sound, AlertSound::Silent);
-        assert_eq!(quiet.detail, "Em 15 min · 15:00 – 16:00");
+        assert_eq!(quiet.detail, "In 15 min · 15:00 – 16:00");
         // At the start, "now"; once the event is over, nothing.
         let start = alert_for(due, ms(at(7, 15, 0)), &data, now(7, 15, 0), false, pt()).unwrap();
-        assert!(start.detail.starts_with("Agora"));
+        assert!(start.detail.starts_with("Now"));
         assert_eq!(alert_for(due, 0, &data, now(7, 16, 0), false, pt()), None);
     }
 
@@ -419,7 +419,7 @@ mod tests {
         };
         let alert = alert_for(due, ms(at(7, 9, 0)), &data, now(7, 9, 0), false, pt()).unwrap();
         assert_eq!(alert.title, "Timer");
-        assert_eq!(alert.detail, "Terminou · 5 min");
+        assert_eq!(alert.detail, "Done · 5 min");
         assert_eq!(alert.sound, AlertSound::Ring(2));
         assert_eq!(alert.actions, [AlertAction::Restart, AlertAction::Stop]);
         // Something deleted since is not announced.
@@ -431,10 +431,10 @@ mod tests {
     #[test]
     fn spans_and_sounds_read_as_people_say_them() {
         let strings = pt().strings;
-        assert_eq!(rings_in(0, strings), "Toca em menos de 1 min");
-        assert_eq!(rings_in(432, strings), "Toca em 7 h 12 min");
-        assert_eq!(rings_in(60, strings), "Toca em 1 h");
-        assert_eq!(rings_in(3 * 24 * 60 + 125, strings), "Toca em 3 d 2 h");
+        assert_eq!(rings_in(0, strings), "Rings in under 1 min");
+        assert_eq!(rings_in(432, strings), "Rings in 7 hr 12 min");
+        assert_eq!(rings_in(60, strings), "Rings in 1 hr");
+        assert_eq!(rings_in(3 * 24 * 60 + 125, strings), "Rings in 3 d 2 hr");
         assert_eq!(
             rings_in(432, words_for(Language::EnUs, true).strings),
             "Rings in 7 hr 12 min"
@@ -442,6 +442,6 @@ mod tests {
         assert_eq!(alarm_sound_file(3), "Alarm03.wav");
         assert_eq!(alarm_sound_file(0), "Alarm01.wav");
         assert_eq!(alarm_sound_file(12), "Alarm10.wav");
-        assert_eq!(alarm_sound_name(10, strings), "Alarme 10");
+        assert_eq!(alarm_sound_name(10, strings), "Alarm 10");
     }
 }

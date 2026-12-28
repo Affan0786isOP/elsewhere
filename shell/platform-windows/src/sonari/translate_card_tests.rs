@@ -34,7 +34,7 @@ pub(in super::super) fn every(from: &'static str, into: &'static str) -> Vec<Say
 
 fn lay(text: &mut TextEngine, say: &Say, s: f32) -> Geom {
     let button = RectF::new(FIELD.x * s, FIELD.y * s, FIELD.width * s, FIELD.height * s);
-    geometry(text, sonari_strings_in(Language::PtBr), true, say, button, 40.0 * s, 1200.0 * s, s)
+    geometry(text, sonari_strings_in(Language::EnUs), say, button, 40.0 * s, 1200.0 * s, s)
 }
 
 #[test]
@@ -76,7 +76,7 @@ fn it_is_as_tall_while_a_page_goes_over_and_stays_in_the_window() {
                 let places: Vec<(f32, RectF)> = all
                     .iter()
                     .map(|say| {
-                        let geom = geometry(&mut text, sonari_strings_in(lang), true, say, FIELD, 40.0, 1200.0, 1.0);
+                        let geom = geometry(&mut text, sonari_strings_in(lang), say, FIELD, 40.0, 1200.0, 1.0);
                         (geom.panel.height, geom.plate)
                     })
                     .collect();
@@ -84,9 +84,9 @@ fn it_is_as_tall_while_a_page_goes_over_and_stays_in_the_window() {
             }
         }
     }
-    let t = sonari_strings_in(Language::PtBr);
+    let t = sonari_strings_in(Language::EnUs);
     for (x, width) in [(4.0, 1200.0), (1180.0, 1200.0), (300.0, 480.0)] {
-        let at = geometry(&mut text, t, true, &say(Stage::Written), RectF::new(x, 10.0, 24.0, 20.0), 40.0, width, 1.0).in_window();
+        let at = geometry(&mut text, t, &say(Stage::Written), RectF::new(x, 10.0, 24.0, 20.0), 40.0, width, 1.0).in_window();
         assert!(at.x >= MARGIN && at.right() <= width - MARGIN, "{at:?}");
     }
     // In the middle of its button where there is room.
@@ -235,7 +235,7 @@ fn translate_card_snapshot() {
             let mut canvas = Canvas::new(&mut layer, w, h);
             super::super::glass::panel_body(&mut canvas, geom.panel, super::super::menu_look::radii(s).0, dark, s);
             let mut pens = Pens { text: &mut text, symbols: &mut symbols, palette: &palette, glass: Default::default() };
-            draw(&mut canvas, &mut pens, sonari_strings_in(Language::PtBr), say, card, &geom, s);
+            draw(&mut canvas, &mut pens, sonari_strings_in(Language::EnUs), say, card, &geom, s);
             let behind = if dark { 0xFF_303034u32 } else { 0xFF_DCE6E4 };
             let rgb: Vec<u8> = layer
                 .iter()

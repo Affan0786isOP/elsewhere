@@ -241,7 +241,7 @@ pub use dock_launch_log::{DockLaunchTrace, trace_dock_frame, tracing};
 pub use dpi::{
     DisplayInfo, MonitorEntry, all_monitors_metrics, display_metrics, display_rect_of_window,
     displays, displays_changed, enable_per_monitor_v2, pointer_monitor, primary_monitor_metrics,
-    system_prefers_24h_clock, system_ui_language, trim_process_working_set,
+    system_prefers_24h_clock, trim_process_working_set,
     windows_display_language,
 };
 #[cfg(windows)]

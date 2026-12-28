@@ -609,7 +609,6 @@ mod tests {
         assert_eq!(said(ctrl(0xBB)), "Ctrl++");
         assert_eq!(said(ctrl(PAGE_DOWN)), "Ctrl+Page Down");
         assert_eq!(said(bare(vk::F5)), "F5");
-        assert_eq!(written(ctrl_shift(b'S'), sonari_strings_in(Language::DeDe), "+"), "Strg+Umschalt+S");
     }
 
     #[test]

@@ -46,14 +46,13 @@ mod windows_finder {
         SingleInstanceGuard, WallpaperProbe, Win32DirWatcher, Win32FileIconProvider,
         allow_foreground_handoff, chosen_dock_config,
         Win32Filesystem, Win32FontSource, WinCursor, WinModifiers, enable_per_monitor_v2,
-        finder_vk, local_utc_offset_secs, primary_monitor_metrics, system_ui_language,
+        finder_vk, local_utc_offset_secs, primary_monitor_metrics,
         windows_apps_use_dark_theme,
     };
     use shell_core::i18n::{fill, finder_strings};
     use shell_core::{
-        Appearance, DockConfig, GlassProfile, IconBitmap, Language, LanguagePreference, ScreenRect,
-        set_active_language,
-    };
+        Appearance, DockConfig, GlassProfile, IconBitmap, ScreenRect,
+            };
     use shell_ipc::{
         DesktopMessage, DockMessage, IpcThemeMode, default_desktop_pipe_name, default_pipe_name,
         once_it_listens, send_desktop_message, send_dock_message,
@@ -244,15 +243,6 @@ mod windows_finder {
         let raw = std::fs::read_to_string(path).ok()?;
         let dock_cfg = DockConfig::from_json_str(&raw).ok()?;
         Some((dock_cfg.appearance(), windows_apps_use_dark_theme()))
-    }
-
-    /// The language chosen for Mako in Settings (`dock.json`).
-    fn chosen_language(base_dir: &Path) -> Language {
-        load_global_dock_glass(base_dir)
-            .map_or_else(LanguagePreference::default, |(appearance, _)| {
-                appearance.menu_bar.language
-            })
-            .resolve(system_ui_language())
     }
 
     fn window_title(model: &FinderModel) -> String {
@@ -2704,11 +2694,8 @@ mod windows_finder {
                         let os_dark = self.controller.model.os_dark;
                         self.apply_appearance(appearance, os_dark, window);
                     }
-                    DockMessage::LanguageChanged { language } => {
-                        if set_active_language(language) {
-                            self.speak_again(window);
-                        }
-                    }
+                    // There is only one.
+                    DockMessage::LanguageChanged { .. } => {}
                     DockMessage::FocusWindow => {
                         window.focus_and_restore();
                     }
@@ -2756,21 +2743,6 @@ mod windows_finder {
             if !ipc_effects.is_empty() {
                 self.dispatch_effects(window, ipc_effects);
             }
-        }
-
-        /// Says everything again after the language changed: what is drawn reads the new texts
-        /// by itself, and the names kept in the model are made anew. Drives are named by a
-        /// worker, and take their names when it answers.
-        fn speak_again(&mut self, window: &mut FinderWindowCtx<'_>) {
-            self.known_folders = discover_known_folders(&self.fs);
-            let model = &mut self.controller.model;
-            let drives = std::mem::take(&mut model.drives);
-            model.rebuild_sidebar(&self.known_folders, drives);
-            model.relabel_entries();
-            let _ = self.fs_tx.send(FsJob::LoadSidebarDrives);
-            window.set_title(&window_title(&self.controller.model));
-            self.controller.recompute_layout();
-            self.controller.mark_dirty(DirtyRegion::FULL);
         }
 
         fn ensure_animation_timer(&mut self, window: &mut MakoAppWindow) {
@@ -3132,7 +3104,6 @@ mod windows_finder {
         perf::init(cli.perf_trace, cli.perf_trace_file.clone());
 
         let base_dir = appdata_dir();
-        set_active_language(chosen_language(&base_dir));
         let config_path = base_dir.join("finder.json");
         let tags_path = base_dir.join("finder_tags.json");
 

@@ -124,11 +124,11 @@ fn panel_for(opening: &LauncherOpening, side: DockSide) -> LauncherPanel {
 }
 
 fn panel() -> LauncherPanel {
-    panel_for(&opening(DISPLAY, 1.0, Language::PtBr), DockSide::Bottom)
+    panel_for(&opening(DISPLAY, 1.0, Language::EnUs), DockSide::Bottom)
 }
 
 fn panel_with(preferences: LauncherPreferences) -> LauncherPanel {
-    let mut opening = opening(DISPLAY, 1.0, Language::PtBr);
+    let mut opening = opening(DISPLAY, 1.0, Language::EnUs);
     opening.preferences = preferences;
     panel_for(&opening, DockSide::Bottom)
 }
@@ -257,7 +257,7 @@ fn it_fits_every_display_beside_its_dock_however_it_is_set_up() {
 fn what_can_be_pressed_is_inside_the_panel_and_never_overlaps() {
     for (display, scale, side) in places() {
         for preferences in choices() {
-            let mut opening = opening(display, scale, Language::PtBr);
+            let mut opening = opening(display, scale, Language::EnUs);
             opening.preferences = preferences;
             let mut panel = panel_for(&opening, side);
             panel.side.play(side::playing(None));
@@ -583,7 +583,7 @@ fn the_keyboard_stays_among_the_drops_until_escape() {
 
 #[test]
 fn without_animations_the_bar_changes_at_once() {
-    let mut opening = opening(DISPLAY, 1.0, Language::PtBr);
+    let mut opening = opening(DISPLAY, 1.0, Language::EnUs);
     opening.animated = false;
     let mut panel = panel_for(&opening, DockSide::Bottom);
     settle(&mut panel);
@@ -1576,7 +1576,7 @@ fn a_folder_shows_its_newest_files() {
 /// An app's 32 bit twin is not on the pages, only in the search.
 #[test]
 fn an_app_and_its_twin_are_one() {
-    let mut opening = opening(DISPLAY, 1.0, Language::PtBr);
+    let mut opening = opening(DISPLAY, 1.0, Language::EnUs);
     let names = ["Windows PowerShell", "Windows PowerShell (x86)", "Outro (x86)"];
     opening.catalog = names
         .map(|name| SpotlightItem {
@@ -1620,7 +1620,7 @@ fn launcher_home_snapshot() {
     for (look, theme) in [("light", DockTheme::light()), ("dark", DockTheme::dark())] {
         for column in [false, true] {
             for kind in [0, 2, 3] {
-                let mut opening = opening(DISPLAY, 1.0, Language::PtBr);
+                let mut opening = opening(DISPLAY, 1.0, Language::EnUs);
                 opening.catalog = Arc::clone(&catalog);
                 opening.preferences.show_column = column;
                 let mut p = panel_for(&opening, DockSide::Bottom);
@@ -1690,7 +1690,7 @@ fn launcher_split_snapshot() {
     for (look, theme) in [("light", DockTheme::light()), ("dark", DockTheme::dark())] {
         for (kind, scale) in [(0, 2.0), (2, 1.0), (3, 1.5)] {
             let display = ScreenRect::new(-9000, 0, 3840, 2160);
-            let mut p = panel_for(&opening(display, scale, Language::PtBr), DockSide::Bottom);
+            let mut p = panel_for(&opening(display, scale, Language::EnUs), DockSide::Bottom);
             p.side.mode = theme.mode;
             settle(&mut p);
             // The first close enough to one another to be played.
@@ -1738,7 +1738,7 @@ fn launcher_split_snapshot() {
 #[ignore = "measures, for --release"]
 fn split_frame_times() {
     let display = ScreenRect::new(-9000, 0, 3840, 2160);
-    let mut p = panel_for(&opening(display, 2.0, Language::PtBr), DockSide::Bottom);
+    let mut p = panel_for(&opening(display, 2.0, Language::EnUs), DockSide::Bottom);
     settle(&mut p);
     dress(&mut p);
     let (w, h) = (p.card.width as usize, p.card.height as usize);
@@ -1928,7 +1928,7 @@ fn launcher_pages_snapshot() {
         p.dock_until = Instant::now();
         save(format!("{look}-grown"), &mut p, &theme, 3);
     }
-    let mut narrow = panel_for(&opening(ScreenRect::new(-9000, 0, 600, 760), 1.0, Language::PtBr), DockSide::Bottom);
+    let mut narrow = panel_for(&opening(ScreenRect::new(-9000, 0, 600, 760), 1.0, Language::EnUs), DockSide::Bottom);
     narrow.go(tab(LauncherTab::Actions));
     save("light-narrow-actions".into(), &mut narrow, &light, 0);
     let mut small = panel_with(LauncherPreferences {
@@ -1963,9 +1963,9 @@ fn launcher_pages_snapshot() {
         save(format!("light-{scale}x"), &mut p, &light, 0);
     }
     let small = ScreenRect::new(-9000, 0, 1280, 620);
-    let mut p = panel_for(&opening(small, 1.0, Language::PtBr), DockSide::Bottom);
+    let mut p = panel_for(&opening(small, 1.0, Language::EnUs), DockSide::Bottom);
     save("light-small".into(), &mut p, &light, 0);
-    let mut none = opening(DISPLAY, 1.0, Language::PtBr);
+    let mut none = opening(DISPLAY, 1.0, Language::EnUs);
     none.catalog = Arc::from(Vec::new());
     none.control_center = ControlCenterState::default();
     save("light-empty".into(), &mut panel_for(&none, DockSide::Bottom), &light, 0);

@@ -724,7 +724,7 @@ mod tests {
             return;
         };
         std::fs::create_dir_all(&dir).unwrap();
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let mut set = SonariSettings::default();
         set.edit_site("https://roblox.com/", |site| {
             site.set_permission(PermissionKind::Microphone, Some(Permission::Allow));

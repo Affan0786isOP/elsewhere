@@ -829,7 +829,7 @@ mod tests {
     fn dock_messages_round_trip_json() {
         let cases = [
             DockMessage::LanguageChanged {
-                language: Language::PtBr,
+                language: Language::EnUs,
             },
             DockMessage::OpenAt {
                 path: PathBuf::from(r"C:\Users\Daniel\Downloads"),

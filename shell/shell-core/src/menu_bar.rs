@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::appearance::AccentColor;
-use crate::i18n::{Language, LanguagePreference, ui_strings};
+use crate::i18n::{Language, ui_strings};
 use crate::window::{IconBitmap, WindowId};
 
 /// Controls visibility of the battery indicator in the top menu bar.
@@ -270,7 +270,7 @@ pub struct MenuBarConfig {
     pub clock_24h: Option<bool>,
     /// What all of Mako speaks, not only the menu bar.
     #[serde(default)]
-    pub language: LanguagePreference,
+    pub language: Language,
     /// Whether it hides over an app in full screen: all there was to choose before `hide`, which
     /// a file of then still says.
     #[serde(default = "default_true")]
@@ -349,7 +349,7 @@ impl Default for MenuBarConfig {
             show_battery_percentage: false,
             show_tray: TrayDisplayMode::Auto,
             clock_24h: None,
-            language: LanguagePreference::default(),
+            language: Language::default(),
             auto_hide_fullscreen: true,
             hide: MenuBarHideMode::default(),
             reveal_delay_ms: Self::default_reveal_delay(),
@@ -1386,8 +1386,8 @@ mod tests {
     #[test]
     fn clock_formats_localized_date_and_time() {
         assert_eq!(
-            format_menu_bar_clock(4, 1, 3, 9, 41, Language::PtBr, true),
-            "Qua 1 Abr  09:41"
+            format_menu_bar_clock(4, 1, 3, 9, 41, Language::EnUs, true),
+            "Wed Apr 1  09:41"
         );
         assert_eq!(
             format_menu_bar_clock(4, 1, 3, 9, 41, Language::EnUs, false),

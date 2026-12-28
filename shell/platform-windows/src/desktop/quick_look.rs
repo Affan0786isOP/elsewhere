@@ -31,7 +31,7 @@ use mako_ui::widgets::button::{ButtonLook, ButtonVariant, draw_button};
 use mako_ui::{Canvas, FontFace, RectF, TextEngine, ThemeTokens};
 use shell_core::i18n::{desktop_strings, fill, finder_strings};
 use shell_core::{
-    Appearance, DockConfig, GlassProfile, IconBitmap, ScreenRect, set_active_language,
+    Appearance, DockConfig, GlassProfile, IconBitmap, ScreenRect,
 };
 use shell_ports::{FileIconPort, FilesystemPort, FontSourcePort, FsEntryRaw};
 use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
@@ -41,7 +41,7 @@ use crate::app_window::{
     AppWakeHandle, AppWindowConfig, AppWindowEvent, AppWindowHandler, MakoAppWindow, WinCursor,
     windows_apps_use_dark_theme,
 };
-use crate::dpi::{pointer_monitor_metrics, system_ui_language};
+use crate::dpi::{pointer_monitor_metrics};
 use crate::finder_fonts::Win32FontSource;
 use crate::finder_fs::{Win32FileIconProvider, Win32Filesystem, local_utc_offset_secs};
 use crate::tracker::ComStaGuard;
@@ -934,7 +934,6 @@ pub(super) fn run(args: &[OsString]) -> bool {
         .ok()
         .and_then(|text| DockConfig::from_json_str(&text).ok())
         .map_or_else(Appearance::default, |config| config.appearance());
-    set_active_language(appearance.menu_bar.language.resolve(system_ui_language()));
     let os_dark = windows_apps_use_dark_theme();
 
     let monitor = pointer_monitor_metrics();

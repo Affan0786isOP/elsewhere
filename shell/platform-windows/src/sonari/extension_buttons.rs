@@ -669,7 +669,7 @@ mod tests {
 
     #[test]
     fn a_buttons_menu_manages_it_or_takes_it_out() {
-        let t = super::super::sonari_strings_in(shell_core::i18n::Language::PtBr);
+        let t = super::super::sonari_strings_in(shell_core::i18n::Language::EnUs);
         let menu = button_menu(t, "abc").pending((0.0, 0.0), crate::glass_menu::AnchorPlacement::Cursor);
         let actions: Vec<_> = menu.actions.iter().map(|(_, a)| a.clone()).collect();
         assert_eq!(actions, [Action::Extension(ExtAction::Manage("abc".into())), Action::Extension(ExtAction::TakeOut("abc".into()))]);

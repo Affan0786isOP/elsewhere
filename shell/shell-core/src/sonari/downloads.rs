@@ -4,7 +4,6 @@
 use serde::{Deserialize, Serialize};
 
 use super::settings::DownloadsKept;
-use crate::i18n::Language;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DownloadState {
@@ -388,7 +387,7 @@ impl Downloads {
 
 /// A size as people read it: `124 MB`, `20,6 MB` (with the language's own decimal mark).
 pub fn format_size(bytes: u64, decimal: char) -> String {
-    let units = size_units(crate::i18n::active_language());
+    let units = SIZE_UNITS;
     if bytes < 1000 {
         return format!("{bytes} {}", units[0]);
     }
@@ -407,13 +406,7 @@ pub fn format_size(bytes: u64, decimal: char) -> String {
 }
 
 /// What a size is counted in, from bytes up.
-const fn size_units(lang: Language) -> [&'static str; 5] {
-    match lang {
-        Language::FrFr => ["octets", "Ko", "Mo", "Go", "To"],
-        Language::DeDe => ["Byte", "KB", "MB", "GB", "TB"],
-        _ => ["bytes", "KB", "MB", "GB", "TB"],
-    }
-}
+const SIZE_UNITS: [&str; 5] = ["bytes", "KB", "MB", "GB", "TB"];
 
 #[cfg(test)]
 mod tests {
@@ -581,8 +574,6 @@ mod tests {
         assert_eq!(format_size(20_600_000, ','), "20,6 MB");
         assert_eq!(format_size(124_000_000, ','), "124 MB");
         assert_eq!(format_size(1_500_000_000, '.'), "1.5 GB");
-        let french = crate::i18n::with_language(Language::FrFr, || format_size(20_600_000, ','));
-        assert_eq!(french, "20,6 Mo");
         assert_eq!(file_name(r"C:\Users\me\Downloads\song.wav"), "song.wav");
         assert_eq!(file_name("a/b/c.zip"), "c.zip");
     }

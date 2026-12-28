@@ -191,7 +191,7 @@ fn say(line: &IShellLinkW, key: &PROPERTYKEY, value: &PROPVARIANT) -> windows::c
 #[cfg(test)]
 mod tests {
     use super::*;
-    use shell_core::i18n::pt_br;
+    use shell_core::i18n::en_us;
 
     fn with(names: &[(&str, &str)]) -> Profiles {
         let others = names.iter().map(|(id, name)| Profile { id: id.to_string(), name: name.to_string(), ..Profile::default() }).collect();
@@ -210,20 +210,19 @@ mod tests {
 
     #[test]
     fn a_window_a_private_one_a_tab_and_then_the_other_profiles() {
-        let t = &pt_br::SONARI;
-        let own = [("Nova Janela", "--new-window"), ("Nova Janela Privada", "--private"), ("Nova Aba", "--new-tab")];
+        let t = &en_us::SONARI;
+        let own = [("New Window", "--new-window"), ("New Private Window", "--private"), ("New Tab", "--new-tab")];
         assert_eq!(said(&lines(&with(&[]), t)), own);
-        let all = lines(&with(&[("p1", "Trabalho"), ("p3", "Escola")]), t);
+        let all = lines(&with(&[("p1", "Work"), ("p3", "School")]), t);
         assert_eq!(said(&all)[..3], own);
-        assert_eq!(said(&all)[3..], [("-", ""), ("Nova Janela de Trabalho", "--profile=p1"), ("Nova Janela de Escola", "--profile=p3")]);
+        assert_eq!(said(&all)[3..], [("-", ""), ("New Work Window", "--profile=p1"), ("New School Window", "--profile=p3")]);
     }
 
     #[test]
     fn windows_is_told_again_only_when_something_it_shows_changes() {
         let told = Told::default();
-        assert!(told.changes(Language::PtBr, &with(&[])), "the first time, always");
-        assert!(!told.changes(Language::PtBr, &with(&[])));
-        assert!(told.changes(Language::EnUs, &with(&[])));
+        assert!(told.changes(Language::EnUs, &with(&[])), "the first time, always");
+        assert!(!told.changes(Language::EnUs, &with(&[])));
         assert!(told.changes(Language::EnUs, &with(&[("p1", "Work")])));
         assert!(told.changes(Language::EnUs, &with(&[("p1", "Job")])));
         assert!(!told.changes(Language::EnUs, &with(&[("p1", "Job")])));
@@ -240,11 +239,11 @@ mod tests {
         let files = || -> std::collections::BTreeSet<std::path::PathBuf> { std::fs::read_dir(&folder).unwrap().flatten().map(|file| file.path()).collect() };
         for id in [Some(HSTRING::from(format!("Elsewhere-test-{}", std::process::id()))), None] {
             let before = files();
-            write(&lines(&with(&[("p1", "Trabalho")]), &pt_br::SONARI), Path::new(r"C:\Windows\notepad.exe"), id.as_ref()).unwrap();
+            write(&lines(&with(&[("p1", "Work")]), &en_us::SONARI), Path::new(r"C:\Windows\notepad.exe"), id.as_ref()).unwrap();
             let new: Vec<_> = files().difference(&before).cloned().collect();
             assert_eq!(new.len(), 1, "one list, of its own");
             let kept = std::fs::read(&new[0]).unwrap();
-            for part in ["Nova Janela Privada", "--private", "--new-tab", "Nova Janela de Trabalho", "--profile=p1", r"C:\Windows\notepad.exe"] {
+            for part in ["New Private Window", "--private", "--new-tab", "New Work Window", "--profile=p1", r"C:\Windows\notepad.exe"] {
                 let wide: Vec<u8> = part.encode_utf16().flat_map(u16::to_le_bytes).collect();
                 assert!(kept.windows(wide.len()).any(|bytes| bytes == wide), "{part}");
             }

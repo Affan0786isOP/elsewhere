@@ -186,9 +186,9 @@ mod tests {
         let mut weights = Weights::default();
         weights.by.insert(1, 312_000_000);
         weights.by.insert(2, 1_500_000_000);
-        let t = shell_core::i18n::sonari_strings_in(shell_core::Language::PtBr);
+        let t = shell_core::i18n::sonari_strings_in(shell_core::Language::EnUs);
         assert_eq!(weights.said(1, t).as_deref(), Some("312 MB"));
-        assert_eq!(weights.said(2, t).as_deref(), Some("1,5 GB"));
+        assert_eq!(weights.said(2, t).as_deref(), Some("1.5 GB"));
         assert_eq!(weights.said(3, t), None);
     }
 

@@ -12,7 +12,7 @@ use finder_core::{
 use finder_render::{FinderRenderContext, FinderRenderer};
 use finder_ui::{DirtyRegion, FinderController, Modifiers, UiInput};
 use shell_core::{AccentColor, Appearance, Language};
-use shell_core::i18n::{finder_strings, with_language};
+use shell_core::i18n::{finder_strings};
 use shell_ports::{DriveVolume, FontSourcePort, FsEntryRaw, KnownFolderKind};
 
 use crate::finder_fonts::Win32FontSource;
@@ -49,19 +49,19 @@ fn finder_snapshot() {
             ("columns", ViewMode::Columns, false),
             ("empty", ViewMode::List, true),
         ] {
-            with_language(lang, || {
+            {
                 let entries = if empty { Vec::new() } else { files() };
                 let controller =
                     FinderController::new(model(mode, entries, FinderThemeMode::Dark), w as f32, h as f32, 1.0);
                 write_snap(&mut renderer, &controller, &icons, now_local, w, h, &dir.join(format!("finder-{}-{name}.png", lang.code())));
-            });
+            };
         }
     }
 
     // 2. Finder Pro 2x Light & Dark visual review snapshots
     let (w2, h2) = (2280usize, 1400usize);
     for (theme_name, mode) in [("dark", FinderThemeMode::Dark), ("light", FinderThemeMode::Light)] {
-        with_language(Language::PtBr, || {
+        {
             // Inspector + Path Bar + Pinned Favorite + Tagged Item
             let mut m = model(ViewMode::List, files(), mode);
             m.config.show_path_bar = true;
@@ -143,7 +143,7 @@ fn finder_snapshot() {
             });
             let ctrl_ql = FinderController::new(m_ql, w2 as f32, h2 as f32, 2.0);
             write_snap(&mut renderer, &ctrl_ql, &icons, now_local, w2, h2, &dir.join(format!("finder-pro-quicklook-code-{theme_name}-2x.png")));
-        });
+        };
     }
 }
 
@@ -167,8 +167,8 @@ fn finder_sidebar_snapshot() {
             let mut columns = Vec::new();
             let mut column_w = 0;
             for state in 0..6 {
-                let mut m = with_language(Language::PtBr, || model(ViewMode::List, files(), theme));
-                let t = with_language(Language::PtBr, finder_strings);
+                let mut m = model(ViewMode::List, files(), theme);
+                let t = finder_strings();
                 let folders = [
                     (KnownFolderKind::Home, "Someone", home.clone()),
                     (KnownFolderKind::Desktop, t.desktop, home.join("Desktop")),
@@ -189,7 +189,7 @@ fn finder_sidebar_snapshot() {
                     is_removable: false,
                     is_network: false,
                 };
-                with_language(Language::PtBr, || m.rebuild_sidebar(&folders, vec![drive]));
+                m.rebuild_sidebar(&folders, vec![drive]);
                 let accent = match state {
                     3 => AccentColor::Purple,
                     4 => AccentColor::Yellow,

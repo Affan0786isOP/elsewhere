@@ -10,7 +10,7 @@ use notes_core::{
     Block, BlockKind, Folder, HighlightColor, Note, ParagraphKind, SidebarSelection, Span,
     TextAlign, TextStyle,
 };
-use shell_core::{Appearance, InterfaceTheme, Language, ScreenRect};
+use shell_core::{Appearance, InterfaceTheme, ScreenRect};
 use shell_ports::FontSourcePort;
 
 use super::NotesApp;
@@ -27,9 +27,6 @@ fn sample_app(width: u32, height: u32, scale: f32, dark: bool, sidebar: bool, se
     fonts.bold_italic = source.load_bold_italic_font();
     fonts.mono = source.load_mono_font();
     let db = NotesDb::open_in_memory().unwrap();
-    let lang = std::env::var("MAKO_NOTES_SNAPSHOT_LANG")
-        .ok()
-        .map_or(Language::EnUs, |tag| Language::from_locale_tag(&tag));
     let mut appearance = Appearance {
         interface: if dark {
             InterfaceTheme::Dark
@@ -38,8 +35,8 @@ fn sample_app(width: u32, height: u32, scale: f32, dark: bool, sidebar: bool, se
         },
         ..Appearance::default()
     };
-    appearance.menu_bar.language = lang.into();
-    let mut app = NotesApp::new_for_test(&fonts, appearance, dark, lang, db, width, height, scale);
+    appearance.menu_bar.language = Default::default();
+    let mut app = NotesApp::new_for_test(&fonts, appearance, dark, db, width, height, scale);
     app.prefs.sidebar_visible = sidebar;
 
     let now = 1_797_911_400; // 2026-12-22

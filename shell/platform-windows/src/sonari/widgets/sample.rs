@@ -183,15 +183,15 @@ mod tests {
             let mut shots: Vec<Shot> = Vec::new();
             for (part, kinds) in Kind::ALL.chunks(8).enumerate() {
                 for dark in [true, false] {
-                    shots.push((format!("all{part}-{}", if dark { "dark" } else { "light" }), 1.0, dark, Language::PtBr, WidgetLook::default(), kinds, 1880.0));
+                    shots.push((format!("all{part}-{}", if dark { "dark" } else { "light" }), 1.0, dark, Language::EnUs, WidgetLook::default(), kinds, 1880.0));
                 }
                 shots.push((format!("all{part}-dark-15"), 1.5, true, Language::EnUs, WidgetLook::default(), kinds, 1880.0));
-                shots.push((format!("all{part}-light-20"), 2.0, false, Language::PtBr, WidgetLook::default(), kinds, 1880.0));
+                shots.push((format!("all{part}-light-20"), 2.0, false, Language::EnUs, WidgetLook::default(), kinds, 1880.0));
             }
             let few: &[Kind] = &[Kind::Clock, Kind::Todos, Kind::Weather, Kind::Media, Kind::Computer];
             for (name, look) in [("clear", looks(Material::Clear, None)), ("tinted", looks(Material::Tinted, Some(0xFF_6B5E))), ("frosted", looks(Material::Tinted, None)), ("solid", looks(Material::Solid, None)), ("bare", looks(Material::Bare, None))] {
                 for dark in [true, false] {
-                    shots.push((format!("look-{name}-{}", if dark { "dark" } else { "light" }), 1.0, dark, Language::PtBr, look, few, 1880.0));
+                    shots.push((format!("look-{name}-{}", if dark { "dark" } else { "light" }), 1.0, dark, Language::EnUs, look, few, 1880.0));
                 }
             }
             shots
@@ -234,7 +234,7 @@ mod tests {
             // A page narrower than the least there is makes it narrower too.
             for (w, h) in [(lw, lh), (lw, mh), (mw, lh), (mw, mh), (40, lh), (40, mh)] {
                 let s = if n % 2 == 0 || w * h > 120_000 { 1.0 } else { 2.0 };
-                let mut data = gallery(Language::PtBr, looks[n % 2], &[kind], 1880.0);
+                let mut data = gallery(Language::EnUs, looks[n % 2], &[kind], 1880.0);
                 for mut item in std::mem::take(&mut data.items).into_iter().take(2) {
                     item.place = RectF::new(-(w as f32) * 0.5, 0.0, w as f32, h as f32);
                     data.items = vec![item];
@@ -242,7 +242,7 @@ mod tests {
                     let area = RectF::new(0.0, 0.0, pw as f32, ph as f32);
                     let geom = start_geometry(area, s, &data, 0.0);
                     let palette = Palette::from_appearance(&Appearance::default(), n % 2 == 0);
-                    let look = PageLook { strings: sonari_strings_in(Language::PtBr), palette: &palette, scale: s, icons: &icons, pictures: &pictures, cover: None, credit: None, glassy: false, inks: None, corner: None };
+                    let look = PageLook { strings: sonari_strings_in(Language::EnUs), palette: &palette, scale: s, icons: &icons, pictures: &pictures, cover: None, credit: None, glassy: false, inks: None, corner: None };
                     let mut pixels = vec![0u32; pw * ph];
                     scene.draw_start(&mut Canvas::new(&mut pixels, pw, ph), area, &geom, &data, None, &look, StartLayer::Middle);
                 }
@@ -276,7 +276,7 @@ mod tests {
 
     #[test]
     fn every_kind_has_a_preview_in_both_languages() {
-        for lang in [Language::EnUs, Language::PtBr] {
+        for lang in [Language::EnUs] {
             for kind in Kind::ALL {
                 let listed = matches!(kind, Kind::Favorites | Kind::Folder | Kind::Shortcut | Kind::Frequent | Kind::Closed | Kind::Reading | Kind::Tabs | Kind::Downloads);
                 assert_eq!(view(kind, sonari_strings_in(lang), lang, Date::new(2026, 1, 1)).is_none(), listed, "{kind:?}");

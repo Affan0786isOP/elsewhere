@@ -577,7 +577,7 @@ mod tests {
         for art in Art::ALL {
             let mut of = |at: f32| {
                 let mut pixels = vec![0u32; w * h];
-                let mut pens = Pens { text: &mut text, palette: &palette, lang: Language::PtBr, plates: Some(&plates) };
+                let mut pens = Pens { text: &mut text, palette: &palette, lang: Language::EnUs, plates: Some(&plates) };
                 draw(&mut Canvas::new(&mut pixels, w, h), &mut pens, art, stage, at);
                 pixels
             };

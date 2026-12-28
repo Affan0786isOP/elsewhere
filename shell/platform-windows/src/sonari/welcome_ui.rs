@@ -8,16 +8,15 @@ use mako_ui::canvas::Canvas;
 use mako_ui::geom::RectF;
 use mako_ui::widgets::switch::{SwitchMotion, SwitchPhysics, TRAVEL};
 use shell_core::{Language, SonariStrings};
-use shell_core::i18n::{LanguagePreference, fill, sonari_strings_in};
+use shell_core::i18n::{fill, sonari_strings_in};
 use shell_core::sonari::groups::GroupId;
-use shell_core::sonari::settings::{OpensWith, SearchEngine, SonariSettings, ThemeChoice, WindowButtons};
+use shell_core::sonari::settings::{OpensWith, SearchEngine, ThemeChoice, WindowButtons};
 use shell_core::sonari::translate::{self as tongues, Pack, megabytes};
 use shell_core::sonari::{OwnPage, START_URL};
 
 use super::glass_layer::GlassLayer;
 use super::glide::Scrolls;
 use super::import::{Browser, File, Outcome};
-use super::language::language_name;
 use super::prefs::{self, Key};
 use super::prefs_translate::standing;
 use super::translate_packs::{PackState, together};
@@ -72,7 +71,6 @@ struct Guide {
     /// The languages chosen, to be brought once the way on is taken, and the packs asked for here.
     wanted: Vec<&'static str>,
     asked: Vec<&'static Pack>,
-    languages: Vec<Option<LanguagePreference>>,
     /// The other browsers' programs, for their icons.
     programs: Vec<(Browser, String)>,
     hover: Option<Part>,
@@ -311,8 +309,6 @@ impl SonariApp {
         if !self.importer.busy {
             self.about.import_status.clear();
         }
-        let mako = self.settings().language.is_none();
-        let languages = SonariSettings::languages().into_iter().filter(|choice| mako || choice.is_some()).collect();
         let programs: Vec<(Browser, String)> =
             self.browsers.iter().filter_map(|found| Some((found.browser, program(found.browser)?))).collect();
         let side = |dip: f32| (dip * self.scale).round() as u32;
@@ -334,7 +330,6 @@ impl SonariApp {
             path,
             wanted: Vec::new(),
             asked: Vec::new(),
-            languages,
             programs,
             hover: None,
             pressed: None,
@@ -414,8 +409,6 @@ impl SonariApp {
             path: guide.path,
             asked: !guide.asked.is_empty(),
             news: guide.news(|pack| self.web.packs().state(pack), t),
-            languages: guide.languages.iter().map(|&choice| language_name(choice, t)).collect(),
-            language: guide.languages.iter().position(|&choice| choice == set.language).unwrap_or(0),
             theme: place(true).unwrap_or(0),
             // Vertical is none of those shown there.
             layout: place(false).unwrap_or(3),
@@ -835,13 +828,6 @@ impl SonariApp {
         };
         let (step, path, alone) = (guide.step, guide.path, guide.alone());
         match part {
-            Part::Language(n) => {
-                let Some(&choice) = guide.languages.get(n) else {
-                    return;
-                };
-                self.prefs.settings.language = choice;
-                self.settings_changed(window);
-            }
             Part::Theme(n) => {
                 prefs::set_choice(&mut self.prefs.settings, Key::Theme, n);
                 self.settings_changed(window);
@@ -926,7 +912,6 @@ mod tests {
             path: Path::WHOLE,
             wanted: Vec::new(),
             asked: Vec::new(),
-            languages: Vec::new(),
             programs: Vec::new(),
             hover: None,
             pressed: None,

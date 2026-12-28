@@ -7,8 +7,10 @@ Elsewhere is a personal web browser for Windows 11, written in Rust, for one per
 | [docs/CODE_MAP.md](docs/CODE_MAP.md) | you look for where something is |
 | [docs/HOW_TO.md](docs/HOW_TO.md) | you add a setting, a text, a command, a widget, an extension file |
 | [docs/SYNC.md](docs/SYNC.md) | it is about Comet, Chrome, bookmarks, history or passwords from them |
+| [docs/PDF_VIEWER.md](docs/PDF_VIEWER.md) | it is about PDFs |
 | [docs/RELEASES.md](docs/RELEASES.md) | you build, test, release, or something is wrong with updates |
 | [docs/STATUS.md](docs/STATUS.md) | you want to know what works, what was never tried, what is next |
+| [docs/HANDOFF.md](docs/HANDOFF.md) | you start in a fresh chat: what was just done, what is next, what cost time |
 | [docs/mako/](docs/mako/README.md) | the browser's code leads you into the older code it came from |
 
 ## What it is
@@ -37,6 +39,8 @@ cargo test -p shell-core -p sonari-bin
 cargo xwin check --target x86_64-pc-windows-msvc -p platform-windows --tests
 # The sync extension against the real merge code, in a real Chromium (needs Playwright)
 cargo build -p shell-core --example sync_serve && node tools/sync-test/run.js
+# The PDF viewer's page, in a real Chromium (needs Playwright)
+node tools/pdf-test/run.js /tmp/pdf-shots
 ```
 
 On Windows with the Visual Studio C++ build tools: `cargo build --release -p sonari-bin`.
@@ -49,7 +53,7 @@ To ship: raise `version` in `shell/sonari-bin/Cargo.toml`, run `cargo update -p 
 
 - `shell-core` forbids `unsafe` and knows nothing of Windows. Decisions go there, with tests; `platform-windows` carries them out.
 - Every `unsafe` block has a `// SAFETY:` line.
-- No text of the UI in the code: all in `shell/shell-core/src/i18n/`, six languages, checked by a test.
+- No text of the UI in the code: all in `shell/shell-core/src/i18n/`, in English only, the owner's choice: no other languages.
 - One thread draws all windows. What takes time runs on its own thread and wakes the windows (`AppWakeHandle`). WebView2 may only be touched from the drawing thread.
 - WebView2 objects: hold on to a collection for as long as its iterator is in use. Letting go early crashed the whole browser once (`tab_weight.rs`).
 - Settings are read with `#[serde(default)]`: a new field never breaks an old file.

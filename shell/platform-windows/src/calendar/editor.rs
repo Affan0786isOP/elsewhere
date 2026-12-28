@@ -674,9 +674,9 @@ mod tests {
     #[test]
     fn a_new_event_is_typed_and_saved_with_enter() {
         let mut data = data();
-        let mut editor = Editor::new_event(&data, DAY.at(14, 0), Language::PtBr, true);
+        let mut editor = Editor::new_event(&data, DAY.at(14, 0), Language::EnUs, true);
         assert_eq!(editor.focus, EditorField::Title);
-        assert_eq!(editor.start_date.text(), "07/12/2026");
+        assert_eq!(editor.start_date.text(), "12/07/2026");
         assert_eq!(
             (editor.start_time.text(), editor.end_time.text()),
             ("14:00", "15:00")
@@ -690,7 +690,7 @@ mod tests {
         assert_eq!(event.reminders, [15]);
         assert_eq!(event.calendar, data.calendars[0].id);
         // An empty title takes the stand-in name.
-        let untitled = Editor::new_event(&data, DAY.at(9, 0), Language::PtBr, true);
+        let untitled = Editor::new_event(&data, DAY.at(9, 0), Language::EnUs, true);
         let id = untitled.apply(&mut data, "Novo evento");
         assert_eq!(data.event(id).unwrap().title, "Novo evento");
         assert_eq!(data.events.len(), 2);
@@ -699,14 +699,14 @@ mod tests {
     #[test]
     fn typed_dates_and_times_are_taken_on_leaving_the_field() {
         let data = data();
-        let mut editor = Editor::new_event(&data, DAY.at(14, 0), Language::PtBr, true);
+        let mut editor = Editor::new_event(&data, DAY.at(14, 0), Language::EnUs, true);
         editor.focus_on(EditorField::StartTime);
         type_text(&mut editor, "930");
         press(&mut editor, vk::TAB);
         // The start moved and the hour-long event moved with it.
         assert_eq!((editor.start, editor.end), (DAY.at(9, 30), DAY.at(10, 30)));
         assert_eq!(editor.focus, EditorField::EndDate);
-        type_text(&mut editor, "9/12");
+        type_text(&mut editor, "12/9");
         press(&mut editor, vk::TAB);
         assert_eq!(editor.end, Date::new(2026, 12, 9).at(10, 30));
         assert_eq!(editor.focus, EditorField::EndTime);
@@ -715,7 +715,7 @@ mod tests {
         editor.key(vk::TAB, SHIFT, &mut NoClipboard);
         assert_eq!(editor.end_time.text(), "10:30");
         // An end before the start becomes an hour after it.
-        type_text(&mut editor, "1/12");
+        type_text(&mut editor, "12/1");
         press(&mut editor, vk::TAB);
         assert_eq!(editor.end, DAY.at(10, 30));
     }
@@ -743,7 +743,7 @@ mod tests {
     #[test]
     fn the_focus_walks_only_the_fields_on_show() {
         let data = data();
-        let mut editor = Editor::new_event(&data, DAY.at(9, 0), Language::PtBr, true);
+        let mut editor = Editor::new_event(&data, DAY.at(9, 0), Language::EnUs, true);
         assert!(!editor.fields().contains(&EditorField::Delete));
         editor.focus_on(EditorField::AllDay);
         assert_eq!(press(&mut editor, vk::SPACE), EditorOutcome::Redraw);
@@ -767,7 +767,7 @@ mod tests {
     #[test]
     fn choosers_go_round_with_the_arrows() {
         let data = data();
-        let mut editor = Editor::new_event(&data, DAY.at(9, 0), Language::PtBr, true);
+        let mut editor = Editor::new_event(&data, DAY.at(9, 0), Language::EnUs, true);
         editor.focus_on(EditorField::Repeat);
         press(&mut editor, vk::RIGHT);
         press(&mut editor, vk::RIGHT);
@@ -791,7 +791,7 @@ mod tests {
     #[test]
     fn an_all_day_event_is_stored_from_midnight_to_the_midnight_after_its_last_day() {
         let mut data = data();
-        let mut editor = Editor::new_event(&data, DAY.at(9, 0), Language::PtBr, true);
+        let mut editor = Editor::new_event(&data, DAY.at(9, 0), Language::EnUs, true);
         editor.set_all_day(true);
         editor.focus_on(EditorField::EndDate);
         press(&mut editor, vk::UP);
@@ -802,8 +802,8 @@ mod tests {
         assert_eq!(event.start, DAY.midnight());
         assert_eq!(event.end, Date::new(2026, 12, 10).midnight());
         // Opened again it shows its last day, not the midnight after.
-        let again = Editor::for_event(&data, &event, event.start, Language::PtBr, true);
-        assert_eq!(again.end_date.text(), "09/12/2026");
+        let again = Editor::for_event(&data, &event, event.start, Language::EnUs, true);
+        assert_eq!(again.end_date.text(), "12/09/2026");
         let mut same = data.clone();
         again.apply(&mut same, "Viagem");
         assert_eq!(same.event(id), data.event(id));
@@ -826,8 +826,8 @@ mod tests {
         // Opened on the third week and moved to the day after, half an hour later.
         let third = Date::new(2026, 12, 21).at(19, 0);
         let event = data.event(id).unwrap().clone();
-        let mut editor = Editor::for_event(&data, &event, third, Language::PtBr, true);
-        assert_eq!(editor.start_date.text(), "21/12/2026");
+        let mut editor = Editor::for_event(&data, &event, third, Language::EnUs, true);
+        assert_eq!(editor.start_date.text(), "12/21/2026");
         editor.focus_on(EditorField::StartDate);
         press(&mut editor, vk::UP);
         editor.focus_on(EditorField::StartTime);
@@ -860,7 +860,7 @@ mod tests {
         });
         let second = Date::new(2026, 12, 14).at(19, 0);
         let event = data.event(id).unwrap().clone();
-        let mut editor = Editor::for_event(&data, &event, second, Language::PtBr, true);
+        let mut editor = Editor::for_event(&data, &event, second, Language::EnUs, true);
         assert_eq!(editor.activate(EditorField::Delete), EditorOutcome::Redraw);
         assert!(editor.confirm_delete);
         assert_eq!(
@@ -890,10 +890,10 @@ mod tests {
         assert!(editor.delete(&mut data, DeleteScope::All));
         assert!(data.events.is_empty());
         // One that does not repeat goes at once.
-        let single = Editor::new_event(&data, DAY.at(9, 0), Language::PtBr, true);
+        let single = Editor::new_event(&data, DAY.at(9, 0), Language::EnUs, true);
         let id = single.apply(&mut data, "Único");
         let event = data.event(id).unwrap().clone();
-        let mut editor = Editor::for_event(&data, &event, event.start, Language::PtBr, true);
+        let mut editor = Editor::for_event(&data, &event, event.start, Language::EnUs, true);
         assert_eq!(
             editor.activate(EditorField::Delete),
             EditorOutcome::Delete(DeleteScope::All)

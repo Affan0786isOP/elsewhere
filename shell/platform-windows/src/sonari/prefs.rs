@@ -12,7 +12,7 @@ use shell_core::sonari::downloads::format_size;
 use shell_core::sonari::groups::GroupId;
 use shell_core::sonari::profiles::{self, Profile, Symbol, Tint};
 use shell_core::sonari::settings::{
-    AutoPlay, CaptureKeys, CapturePaper, CapturePlace, CloseTabs, Colours, DownloadsKept, FONT_SIZES, HistoryKept, MemorySaver, NewPage, OpensWith, PAGE_LANGUAGES,
+    AutoPlay, CaptureKeys, CapturePaper, CapturePlace, CloseTabs, Colours, DownloadsKept, FONT_SIZES, HistoryKept, MemorySaver, NewPage, OpensWith, PAGE_LANGUAGES, PdfViewer,
     PagesInTabs, Permission, PermissionKind, PopUps, SearchEngine, SonariSettings, StartBackground, TabLayout, ThemeChoice, WindowButtons,
     ThirdPartyCookies, TrackingLevel, UserAgent, ZOOM_STEPS,
 };
@@ -21,7 +21,6 @@ use shell_core::sonari::translate::{Pack, Reader};
 use shell_core::sonari::update::{Stage, Trouble};
 use shell_core::sonari::web_apps::{self, WebApp};
 
-use super::language::language_name;
 use super::prefs_list::ListHit;
 use super::prefs_lists::{RowMark, of_topic, profile_name, topic_label};
 use super::prefs_places::{Kept, Place};
@@ -236,6 +235,7 @@ pub(super) enum Key {
     Darken,
     Sensors,
     SiteDownloads,
+    PdfViewer,
     FileEditing,
     Clipboard,
     LocalFonts,
@@ -280,7 +280,6 @@ pub(super) enum Key {
     DownloadsInParts,
     DownloadsKept,
     OpenSafe,
-    AppLanguage,
     PageLanguage,
     HardwareAcceleration,
     /// Starts Sonari again, for what was chosen to take effect.
@@ -1050,6 +1049,7 @@ pub(super) fn groups(
                         toggle(Key::OpenSafe, t.open_safe_files, set.open_safe_downloads).noted(t.open_safe_note),
                         toggle(Key::DownloadsShowDone, t.downloads_show_done, set.downloads_show_done),
                         toggle(Key::DownloadsInParts, t.downloads_in_parts, set.downloads_in_parts),
+                        choice(Key::PdfViewer, t.pdf_open, &[t.app_title, t.pdf_engine], index_of(&PdfViewer::ALL, set.pdf_viewer)),
                         choice(
                             Key::DownloadsKept,
                             t.remove_download_items,
@@ -1062,13 +1062,10 @@ pub(super) fn groups(
             ]
         }
         Pane::Languages => {
-            let spoken = SonariSettings::languages();
-            let said: Vec<&str> = spoken.iter().map(|&choice| language_name(choice, t)).collect();
             let mut names: Vec<&str> = vec![t.language_sonari];
             names.extend(PAGE_LANGUAGES.iter().map(|(_, name)| *name));
             let current = PAGE_LANGUAGES.iter().position(|(tag, _)| *tag == set.page_language).map_or(0, |n| n + 1);
-            let mut first = vec![choice(Key::AppLanguage, t.app_language, &said, index_of(&spoken, set.language))];
-            first.extend(restarts(choice(Key::PageLanguage, t.page_language, &names, current), about.waiting.page_language, t));
+            let first = restarts(choice(Key::PageLanguage, t.page_language, &names, current), about.waiting.page_language, t);
             let translated = toggle(Key::TranslateOffer, t.translate, !set.translate.quiet).noted(t.tr_offer_detail);
             vec![group("", first), group(t.translation, vec![opens(translated, Place::Translation)])]
         }
@@ -1297,6 +1294,7 @@ pub(super) fn set_choice(set: &mut SonariSettings, key: Key, index: usize) {
         Key::ThirdPartyCookies => {
             set.third_party_cookies = pick(&COOKIES, index).unwrap_or_default();
         }
+        Key::PdfViewer => set.pdf_viewer = pick(&PdfViewer::ALL, index).unwrap_or_default(),
         // The third is another folder, which is asked for.
         Key::DownloadPlace => set.downloads_ask = index == 1,
         Key::CaptureKeys => set.captures.keys = pick(&CaptureKeys::ALL, index).unwrap_or_default(),
@@ -1329,7 +1327,6 @@ pub(super) fn set_choice(set: &mut SonariSettings, key: Key, index: usize) {
         Key::WindowManagement => set.window_management = perm,
         Key::PopUps => set.pop_ups = pick(&PopUps::ALL, index).unwrap_or_default(),
         Key::MemorySaver => set.memory_saver = pick(&SAVERS, index).unwrap_or_default(),
-        Key::AppLanguage => set.language = SonariSettings::languages().get(index).copied().flatten(),
         Key::PageLanguage => {
             set.page_language = index
                 .checked_sub(1)
@@ -1460,7 +1457,7 @@ pub(super) mod tests {
             Key::TabLayout, Key::AlwaysTitles, Key::CloseAtEnd, Key::PagesInTabs, Key::CtrlClick, Key::NewTabActive, Key::CtrlNumber, Key::WebsiteIcons, Key::SearchEngine,
             Key::EngineSuggestions, Key::SonariSuggestions, Key::ShowStartPage, Key::SavePasswords, Key::AutofillForms, Key::ClearData, Key::Tracking, Key::ThirdPartyCookies,
             Key::BlockTrackers, Key::BlockAds, Key::CloseNotices, Key::PrivacyReport, Key::SafeBrowsing, Key::HttpsFirst, Key::JavaScript, Key::Certificates, Key::Import, Key::MemorySaver,
-            Key::DownloadsShowDone, Key::DownloadsInParts, Key::DownloadsKept, Key::OpenSafe, Key::AppLanguage, Key::PageLanguage, Key::HardwareAcceleration, Key::Proxy,
+            Key::DownloadsShowDone, Key::DownloadsInParts, Key::PdfViewer, Key::DownloadsKept, Key::OpenSafe, Key::PageLanguage, Key::HardwareAcceleration, Key::Proxy,
             Key::Develop, Key::UserAgent, Key::Reset, Key::StartBackground, Key::StartSoft, Key::StartMonitor, Key::StartFavorites, Key::Colours, Key::ReduceMotion, Key::UpdateNow, Key::AutoUpdate, Key::UpdateNotes,
             Key::BrowserSync, Key::SettingsIn, Key::SyncFolder, Key::StartFolder, Key::StartPicture, Key::ProfileStart, Key::OfflineReading, Key::PreloadTop, Key::QuickSearch, Key::PrivateSame,
             Key::PrivateEngine, Key::CloseTabs, Key::ReduceMotion, Key::LeastFontOn, Key::LeastFont, Key::StyleSheet, Key::LockPrivate, Key::BlockCookies, Key::Images, Key::Sound,
@@ -1472,7 +1469,7 @@ pub(super) mod tests {
 
     #[test]
     fn a_token_is_asked_for_only_when_updates_need_one() {
-        let (t, set) = (sonari_strings_in(Language::PtBr), SonariSettings::default());
+        let (t, set) = (sonari_strings_in(Language::EnUs), SonariSettings::default());
         let asks = |update| {
             let about = About { update, ..About::default() };
             groups(Pane::About, &set, t, &about).iter().flat_map(|g| &g.rows).any(|row| matches!(row.key, Key::UpdateToken | Key::TokenPage))
@@ -1485,7 +1482,7 @@ pub(super) mod tests {
 
     #[test]
     fn what_waits_for_a_new_start_has_a_button_for_it() {
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let started = SonariSettings::default();
         assert_eq!(Waiting::between(&started, &started), Waiting::default());
         type Change = fn(&mut SonariSettings);
@@ -1506,7 +1503,7 @@ pub(super) mod tests {
         // Found by the words of the setting, and there only.
         let about = About { waiting: Waiting { graphics: true, ..Waiting::default() }, ..About::default() };
         let found = |words| search(words, &started, t, &about).into_iter().flat_map(|g| g.rows).any(|row| row.key == Key::Relaunch);
-        assert!(found("aceleração") && !found("proxy"));
+        assert!(found("acceleration") && !found("proxy"));
     }
 
     #[test]
@@ -1550,20 +1547,20 @@ pub(super) mod tests {
 
     #[test]
     fn search_finds_rows_in_every_section_by_their_words() {
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let (set, about) = (SonariSettings::default(), About::default());
         let found = search("cookies", &set, t, &about);
         assert!(!found.is_empty());
         assert!(found.iter().all(|g| !g.title.is_empty()), "named after their section");
         assert!(search("", &set, t, &about).is_empty());
         assert!(search("zzzz qqqq", &set, t, &about).is_empty());
-        assert!(!search("câmera", &set, t, &about).is_empty());
+        assert!(!search("camera", &set, t, &about).is_empty());
         // And by what is said under their names.
         assert!(search("easylist", &set, t, &about).iter().flat_map(|g| &g.rows).any(|row| row.key == Key::BlockAds));
         // However the updates stand, they are found by their name.
         for (name, update) in stages() {
             let about = About { update, ..About::default() };
-            let found = search("atualizações", &set, t, &about);
+            let found = search("updates", &set, t, &about);
             assert!(found.iter().flat_map(|g| &g.rows).any(|row| matches!(row.control, Control::Update { .. })), "{name}");
         }
     }

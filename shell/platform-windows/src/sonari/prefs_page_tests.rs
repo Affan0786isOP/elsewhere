@@ -88,7 +88,7 @@ pub(super) fn sample(sites: usize, more: usize) -> Sample {
         sample.about.apps = super::app_prefs::sample();
         sample.about.page_open = true;
         // A language in each of the ways one can be, and one left from another choice.
-        sample.about.reader = shell_core::sonari::translate::Reader::new(Language::PtBr, "pt-BR");
+        sample.about.reader = shell_core::sonari::translate::Reader::new(Language::EnUs, "pt-BR");
         let ways = [("en", "pt", Ready), ("es", "en", Ready), ("fr", "en", Coming(0.62)), ("de", "en", Waiting), ("it", "en", Failed), ("en", "fr", Ready)];
         sample.about.packs = ways.into_iter().filter_map(|(from, into, state)| Some((pack(from, into)?, state))).collect();
         sample.set.translate.leave("ja", true);
@@ -260,7 +260,7 @@ fn sonari_prefs_snapshot() {
     let chosen = with(|state| state.chosen = ["banco.example".to_string(), "escola.example".to_string(), "loja.example".to_string(), "site02.example".to_string()].into());
     let choosing = with(|state| {
         state.choose(true, true);
-        state.pick_all(prefs_lists::page(&Place::Kept(Kept::Entries), &full.facts(sonari_strings_in(Language::PtBr))).list.as_ref().unwrap());
+        state.pick_all(prefs_lists::page(&Place::Kept(Kept::Entries), &full.facts(sonari_strings_in(Language::EnUs))).list.as_ref().unwrap());
     });
     let adding = with(|state| (state.adding, state.add_focused, state.wrong) = (Some(TextField::new("não é um site", 200)), true, true));
     let sought = with(|state| (state.search, state.search_focused) = (TextField::new("loja", 200), true));
@@ -313,7 +313,7 @@ fn sonari_prefs_snapshot() {
         ("links", Shot::of(&full, Place::Topic(Topic::Profile))),
         ("found", Shot { query: "loja", ..Shot::of(&many, Place::default()) }),
     ];
-    let pt = sonari_strings_in(Language::PtBr);
+    let pt = sonari_strings_in(Language::EnUs);
     let mut keep = |name: String, shot: &Shot<'_>, t: &'static SonariStrings, s: f32, dark: bool| {
         let (w, h) = shot.window(&mut scene, t, s);
         let shot = Shot { scroll: shot.scroll * s, state: shot.state.clone(), place: shot.place.clone(), ..*shot };
@@ -359,13 +359,13 @@ fn sonari_new_profile_snapshot() {
     let mut scene = Scene::new(&Win32FontSource.load_ui_fonts());
     let none = Sample::default();
     for (name, lang, out, dark, s) in [
-        ("dark", Language::PtBr, false, true, 1.0f32),
-        ("light", Language::PtBr, false, false, 1.0),
-        ("out-dark", Language::PtBr, true, true, 1.0),
-        ("out-light", Language::PtBr, true, false, 1.0),
-        ("dark-300", Language::PtBr, false, true, 3.0),
-        ("de", Language::DeDe, true, true, 1.0),
-        ("fr", Language::FrFr, false, false, 1.0),
+        ("dark", Language::EnUs, false, true, 1.0f32),
+        ("light", Language::EnUs, false, false, 1.0),
+        ("out-dark", Language::EnUs, true, true, 1.0),
+        ("out-light", Language::EnUs, true, false, 1.0),
+        ("dark-300", Language::EnUs, false, true, 3.0),
+        ("de", Language::EnUs, true, true, 1.0),
+        ("fr", Language::EnUs, false, false, 1.0),
         ("light-150", Language::EnUs, true, false, 1.5),
     ] {
         let t = sonari_strings_in(lang);
@@ -404,7 +404,7 @@ fn sonari_new_profile_snapshot() {
     }
     let full = sample(10, 6);
     for (name, dark, of, s) in [("symbols-dark", true, Of::Symbols, 1.0f32), ("symbols-light", false, Of::Symbols, 1.0), ("tints-dark", true, Of::Tints, 1.0), ("tints-light", false, Of::Tints, 1.0), ("tints-150", true, Of::Tints, 1.5)] {
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let shot = Shot::of(&full, Place::Profile("p2".into()));
         let (w, h) = shot.window(&mut scene, t, s);
         let area = RectF::new(0.0, 0.0, w as f32, h as f32);

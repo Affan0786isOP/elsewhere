@@ -129,7 +129,7 @@ mod tests {
 
     #[test]
     fn every_switch_flips_and_every_choice_is_kept() {
-        for language in [Language::EnUs, Language::PtBr] {
+        for language in [Language::EnUs] {
             let mut prefs = WindowPreferences::default();
             for part in parts(settings_strings(language)) {
                 assert!(!part.title.is_empty());

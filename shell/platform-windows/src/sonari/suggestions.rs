@@ -468,7 +468,7 @@ mod tests {
             let (w, h) = (g.canvas.width as usize, g.canvas.height as usize);
             let mut px = vec![0u32; w * h];
             let palette = super::super::glass_layer::inks(Palette::from_appearance(&shell_core::Appearance::default(), dark));
-            scene.draw_suggestions(&mut px, &g, l, first(l, kind.is_empty()), "Google", sonari_strings_in(Language::PtBr), &Default::default(), &palette, scale);
+            scene.draw_suggestions(&mut px, &g, l, first(l, kind.is_empty()), "Google", sonari_strings_in(Language::EnUs), &Default::default(), &palette, scale);
             let glass = super::super::glass::panel_glass(g.panel, g.canvas, super::super::menu_look::radii(scale).0);
             let rgb = super::super::glass_layer::picture(&px, (w, h), glass, dark, scale);
             let name = format!("sonari-suggestions-{kind}{}-{}x.png", if dark { "dark" } else { "light" }, scale);

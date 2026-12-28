@@ -81,7 +81,7 @@ fn the_words_of_a_page_go_before_what_it_says_of_itself() {
 #[test]
 fn a_page_is_offered_or_left() {
     let mut set = TranslateSettings::default();
-    let pt = Reader::new(Language::PtBr, "pt-BR");
+    let pt = Reader::new(Language::EnUs, "pt-BR");
     assert_eq!(set.plan("en", pt, true), Plan::Offer);
     assert_eq!(set.plan("en", pt, false), Plan::Quiet, "its site is left as it is");
     assert_eq!(set.plan("pt", pt, true), Plan::Quiet);
@@ -97,29 +97,25 @@ fn a_page_is_offered_or_left() {
 fn it_reads_in_sonaris_language_until_another_is_chosen() {
     let mut set = TranslateSettings::default();
     for lang in Language::ALL {
-        // Windows in a language that Sonari speaks does not go before the one it was put in.
-        for windows in ["en-US", "pt-BR", "de-DE", "", "tlh"] {
+        for windows in ["en-US", "en-IN", "", "tlh"] {
             let reader = Reader::new(lang, windows);
             assert_eq!((Some(set.target(reader)), reader.of_windows), (tongue(lang.code()), false), "{lang:?} on {windows}");
         }
     }
     set.into = Some("es".to_string());
-    assert_eq!(set.target(Reader::new(Language::PtBr, "pt-BR")), "es");
+    assert_eq!(set.target(Reader::new(Language::EnUs, "pt-BR")), "es");
 }
 
 #[test]
 fn who_has_windows_in_a_language_sonari_does_not_speak_reads_in_it() {
     let mut set = TranslateSettings::default();
-    for (windows, into) in [("ja-JP", "ja"), ("ko-KR", "ko"), ("zh-TW", "zh_hant"), ("nb-NO", "no"), ("hr-HR", "hr"), ("sr-Latn-RS", "sr"), ("ru", "ru")] {
+    for (windows, into) in [("ja-JP", "ja"), ("de-DE", "de"), ("pt-BR", "pt"), ("ko-KR", "ko"), ("zh-TW", "zh_hant"), ("nb-NO", "no"), ("hr-HR", "hr"), ("sr-Latn-RS", "sr"), ("ru", "ru")] {
         let reader = Reader::new(Language::EnUs, windows);
         assert_eq!((set.target(reader), reader.of_windows), (into, true), "{windows}");
         let own = tongue(windows).expect("known");
         assert_eq!(set.plan(own, reader, true), Plan::Quiet, "{windows}: it is read as it is");
         assert_eq!(set.plan("en", reader, true), Plan::Offer, "{windows}");
         assert!(!set.sources(reader).contains(&own) && set.sources(reader).contains(&"en"), "{windows}");
-        // Sonari put in a language on purpose says what is read.
-        let chosen = Reader::new(Language::PtBr, windows);
-        assert_eq!((set.target(chosen), chosen.of_windows, set.plan(own, chosen, true)), ("pt", false, Plan::Offer), "{windows}");
     }
     // Nothing translates into simplified Chinese: the rest comes in English, and Chinese stays.
     let chinese = Reader::new(Language::EnUs, "zh-CN");
@@ -148,7 +144,7 @@ fn a_button_says_whole_megabytes() {
 }
 
 #[test]
-fn every_language_there_is_has_a_name_in_every_language_of_sonari() {
+fn every_language_there_is_has_a_name() {
     use crate::i18n::{Language, sonari_strings_in};
     let all: std::collections::BTreeSet<&str> = packs().iter().flat_map(|pack| [pack.from, pack.into]).collect();
     for lang in Language::ALL {
@@ -159,8 +155,8 @@ fn every_language_there_is_has_a_name_in_every_language_of_sonari() {
         let named = all.iter().map(|code| name_of(tongues, code)).collect::<std::collections::BTreeSet<_>>();
         assert_eq!(named.len(), all.len(), "{lang:?} calls two languages the same");
     }
-    let t = sonari_strings_in(Language::PtBr).tongues;
-    assert_eq!((name_of(t, "en"), name_alone(t, "en"), name_of(t, "tlh")), ("inglês", "Inglês".to_string(), ""));
+    let t = sonari_strings_in(Language::EnUs).tongues;
+    assert_eq!((name_of(t, "en"), name_alone(t, "en"), name_of(t, "tlh")), ("English", "English".to_string(), ""));
     // An accent does not send a name to the end.
     assert_eq!(by_name(t, &["vi", "ar", "af", "no", "id"]), ["af", "ar", "id", "no", "vi"]);
 }

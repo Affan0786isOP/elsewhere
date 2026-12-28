@@ -1,6 +1,5 @@
-//! Dates and times as people read and type them, in both languages.
+//! Dates and times as people read and type them.
 
-use crate::i18n::format::month_in_a_sentence;
 use crate::{Language, UiStrings};
 
 use super::date::{Date, DateTime, TimeOfDay, Weekday, WeekdaySet};
@@ -60,18 +59,14 @@ pub fn parse_time(text: &str) -> Option<TimeOfDay> {
     (hour < 24 && minute < 60).then(|| TimeOfDay::new(hour as u8, minute as u8))
 }
 
-/// "07/12/2026" in Portuguese, "12/07/2026" in English, "07.12.2026" in German.
-pub fn format_date(date: Date, lang: Language) -> String {
-    match lang {
-        Language::EnUs => format!("{:02}/{:02}/{}", date.month, date.day, date.year),
-        Language::DeDe => format!("{:02}.{:02}.{}", date.day, date.month, date.year),
-        _ => format!("{:02}/{:02}/{}", date.day, date.month, date.year),
-    }
+/// "12/07/2026": the month first.
+pub fn format_date(date: Date, _: Language) -> String {
+    format!("{:02}/{:02}/{}", date.month, date.day, date.year)
 }
 
-/// A date as typed, in the language's order: "7/12/2026", "7/12" (the year of `near`),
-/// "07-12-26", "7.12.2026"; and "2026-12-07" in either language.
-pub fn parse_date(text: &str, lang: Language, near: Date) -> Option<Date> {
+/// A date as typed, the month first: "12/7/2026", "12/7" (the year of `near`),
+/// "12-07-26", "12.7.2026"; and "2026-12-07".
+pub fn parse_date(text: &str, _: Language, near: Date) -> Option<Date> {
     let parts: Vec<&str> = text
         .trim()
         .split(['/', '-', '.', ' '])
@@ -91,10 +86,7 @@ pub fn parse_date(text: &str, lang: Language, near: Date) -> Option<Date> {
                 None => i64::from(near.year),
             };
             let (first, second) = (number(first)?, number(second)?);
-            match lang {
-                Language::EnUs => (year, first, second),
-                _ => (year, second, first),
-            }
+            (year, first, second)
         }
         _ => return None,
     };
@@ -105,7 +97,7 @@ pub fn parse_date(text: &str, lang: Language, near: Date) -> Option<Date> {
     date.is_valid().then_some(date)
 }
 
-/// The month and the year as two words, for a title: ("Dezembro", "2026").
+/// The month and the year as two words, for a title: ("December", "2026").
 pub fn month_title(date: Date, ui: &UiStrings) -> (&'static str, String) {
     (
         ui.months_full[usize::from(date.month.clamp(1, 12)) - 1],
@@ -151,37 +143,23 @@ pub fn period_title(
     }
 }
 
-/// "7 de dezembro" / "December 7".
+/// "December 7".
 pub fn day_and_month(date: Date, ui: &UiStrings, strings: &CalendarStrings) -> String {
     let month = ui.months_full[usize::from(date.month.clamp(1, 12)) - 1];
-    match strings.lang {
-        Language::EnUs => format!("{month}{}{}", strings.day_month_joiner, date.day),
-        lang => format!(
-            "{}{}{}",
-            date.day,
-            strings.day_month_joiner,
-            month_in_a_sentence(month, lang)
-        ),
-    }
+    format!("{month}{}{}", strings.day_month_joiner, date.day)
 }
 
-/// "Segunda-feira, 7 de dezembro" / "Monday, December 7".
+/// "Monday, December 7".
 pub fn long_date(date: Date, ui: &UiStrings, strings: &CalendarStrings) -> String {
     let weekday = ui.weekdays_full[usize::from(date.weekday().index())];
     let day = day_and_month(date, ui, strings);
-    match strings.lang {
-        Language::FrFr | Language::ItIt => format!("{weekday} {day}"),
-        _ => format!("{weekday}, {day}"),
-    }
+    format!("{weekday}, {day}")
 }
 
-/// How long, to the minute: "45 min", "7 h 12 min", "2 d 5 h" (English "7 hr 12 min").
-pub fn format_span(minutes: i64, lang: Language) -> String {
+/// How long, to the minute: "45 min", "7 hr 12 min", "2 d 5 hr".
+pub fn format_span(minutes: i64, _: Language) -> String {
     let minutes = minutes.max(0);
-    let hour = match lang {
-        Language::EnUs => "hr",
-        _ => "h",
-    };
+    let hour = "hr";
     let (days, hours, mins) = (minutes / (24 * 60), minutes / 60 % 24, minutes % 60);
     match (days, hours, mins) {
         (0, 0, mins) => format!("{mins} min"),
@@ -242,7 +220,7 @@ pub fn occurrence_span(
 mod tests {
     use super::*;
     use crate::i18n::en_us::{CALENDAR as CALENDAR_EN_US, SHELL as STRINGS_EN_US};
-    use crate::i18n::pt_br::{CALENDAR as CALENDAR_PT_BR, SHELL as STRINGS_PT_BR};
+    use crate::i18n::en_us::{CALENDAR as CALENDAR_PT_BR, SHELL as STRINGS_PT_BR};
 
     #[test]
     fn each_view_titles_the_period_it_shows() {
@@ -251,18 +229,18 @@ mod tests {
         let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
         let day = Date::new(2026, 12, 7);
 
-        assert_eq!(title(CalendarView::Month, day), pair("Dezembro", "2026"));
+        assert_eq!(title(CalendarView::Month, day), pair("December", "2026"));
         assert_eq!(title(CalendarView::Year, day), pair("2026", ""));
-        assert_eq!(title(CalendarView::Day, day), pair("7 de dezembro", "2026"));
-        assert_eq!(title(CalendarView::Week, day), pair("Dezembro", "2026"));
+        assert_eq!(title(CalendarView::Day, day), pair("December 7", "2026"));
+        assert_eq!(title(CalendarView::Week, day), pair("December", "2026"));
         // The week of 29 November to 5 December, and the one that crosses into 2027.
         assert_eq!(
             title(CalendarView::Week, Date::new(2026, 12, 1)),
-            pair("Nov \u{2013} Dez", "2026")
+            pair("Nov \u{2013} Dec", "2026")
         );
         assert_eq!(
             title(CalendarView::Week, Date::new(2026, 12, 30)),
-            pair("Dez 2026 \u{2013} Jan", "2027")
+            pair("Dec 2026 \u{2013} Jan", "2027")
         );
         assert_eq!(
             period_title(
@@ -310,17 +288,14 @@ mod tests {
     }
 
     #[test]
-    fn typed_dates_follow_the_language() {
+    fn typed_dates_have_the_month_first() {
         let near = Date::new(2026, 12, 7);
-        let pt = |text| parse_date(text, Language::PtBr, near);
         let en = |text| parse_date(text, Language::EnUs, near);
-        assert_eq!(pt("7/12/2026"), Some(Date::new(2026, 12, 7)));
         assert_eq!(en("7/12/2026"), Some(Date::new(2026, 7, 12)));
-        assert_eq!(pt("25/12"), Some(Date::new(2026, 12, 25)));
-        assert_eq!(pt("1-2-27"), Some(Date::new(2027, 2, 1)));
-        assert_eq!(pt("2027-02-01"), Some(Date::new(2027, 2, 1)));
+        assert_eq!(en("12/25"), Some(Date::new(2026, 12, 25)));
+        assert_eq!(en("1-2-27"), Some(Date::new(2027, 1, 2)));
         assert_eq!(en("2027-02-01"), Some(Date::new(2027, 2, 1)));
-        assert_eq!(pt("29/02/2028"), Some(Date::new(2028, 2, 29)));
+        assert_eq!(en("02/29/2028"), Some(Date::new(2028, 2, 29)));
         for bad in [
             "",
             "31/02/2026",
@@ -330,39 +305,29 @@ mod tests {
             "7",
             "1/2/3/4",
         ] {
-            assert_eq!(pt(bad), None, "{bad:?}");
+            assert_eq!(en(bad), None, "{bad:?}");
         }
         for date in [Date::new(2026, 1, 9), Date::new(2028, 2, 29)] {
-            for lang in [Language::PtBr, Language::EnUs] {
+            for lang in [Language::EnUs] {
                 assert_eq!(parse_date(&format_date(date, lang), lang, near), Some(date));
             }
         }
     }
 
     #[test]
-    fn long_dates_read_naturally_in_both_languages() {
+    fn long_dates_read_naturally() {
         let date = Date::new(2026, 12, 7);
         assert_eq!(
             long_date(date, &STRINGS_PT_BR, &CALENDAR_PT_BR),
-            "Segunda-feira, 7 de dezembro"
+            "Monday, December 7"
         );
-        for (lang, said) in [
-            (Language::FrFr, "lundi 7 décembre"),
-            (Language::ItIt, "lunedì 7 dicembre"),
-            (Language::DeDe, "Montag, 7. Dezember"),
-            (Language::EsEs, "lunes, 7 de diciembre"),
-        ] {
-            let ui = crate::i18n::ui_strings(lang);
-            let calendar = super::super::strings::calendar_strings(lang);
-            assert_eq!(long_date(date, ui, calendar).to_lowercase(), said.to_lowercase());
-        }
         assert_eq!(
             long_date(date, &STRINGS_EN_US, &CALENDAR_EN_US),
             "Monday, December 7"
         );
         assert_eq!(
             month_title(date, &STRINGS_PT_BR),
-            ("Dezembro", "2026".into())
+            ("December", "2026".into())
         );
     }
 
@@ -377,11 +342,11 @@ mod tests {
         assert_eq!(span(day.at(9, 0), day.at(9, 0), false), "09:00");
         assert_eq!(
             span(day.midnight(), day.add_days(1).midnight(), true),
-            "Dia inteiro"
+            "All day"
         );
         // A timed event over three days: starts the day before, ends the day after.
         let (start, end) = (day.add_days(-1).at(22, 0), day.add_days(1).at(6, 0));
-        assert_eq!(span(start, end, false), "Dia inteiro");
+        assert_eq!(span(start, end, false), "All day");
         assert_eq!(span(day.at(22, 0), end, false), "22:00");
         assert_eq!(span(start, day.at(6, 0), false), "– 06:00");
     }

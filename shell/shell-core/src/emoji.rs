@@ -209,22 +209,13 @@ impl EmojiNames {
     }
 }
 
-/// The names in `lang`.
-pub fn emoji_names(lang: Language) -> &'static EmojiNames {
-    static NAMES: [OnceLock<EmojiNames>; 6] = [const { OnceLock::new() }; 6];
-    let (slot, text) = match lang {
-        Language::EnUs => (0, include_str!("i18n/emoji/en_us.txt")),
-        Language::PtBr => (1, include_str!("i18n/emoji/pt_br.txt")),
-        Language::EsEs => (2, include_str!("i18n/emoji/es_es.txt")),
-        Language::FrFr => (3, include_str!("i18n/emoji/fr_fr.txt")),
-        Language::DeDe => (4, include_str!("i18n/emoji/de_de.txt")),
-        Language::ItIt => (5, include_str!("i18n/emoji/it_it.txt")),
-    };
-    NAMES[slot].get_or_init(|| EmojiNames::read(text))
+/// The names.
+pub fn emoji_names(_: Language) -> &'static EmojiNames {
+    static NAMES: OnceLock<EmojiNames> = OnceLock::new();
+    NAMES.get_or_init(|| EmojiNames::read(include_str!("i18n/emoji/en_us.txt")))
 }
 
-/// The emojis found by `query`, the best first: by their names in `lang`, then in English, which
-/// many know them by. An emoji asked for by itself is found too.
+/// The emojis found by `query`, the best first: by their names. An emoji asked for by itself is found too.
 pub fn find_emojis(query: &str, lang: Language) -> Vec<usize> {
     if let Some((at, _)) = emoji_at(query.trim()).filter(|_| !query.trim().is_empty()) {
         return vec![at];
@@ -234,12 +225,8 @@ pub fn find_emojis(query: &str, lang: Language) -> Vec<usize> {
     if asked.is_empty() {
         return Vec::new();
     }
-    let (own, english) = (emoji_names(lang), emoji_names(Language::EnUs));
-    let rank = |at| {
-        own.rank(at, &asked)
-            .or_else(|| (lang != Language::EnUs).then(|| english.rank(at, &asked))?.map(|rank| rank + 10))
-    };
-    let mut found: Vec<(u32, usize)> = (0..emojis().len()).filter_map(|at| Some((rank(at)?, at))).collect();
+    let names = emoji_names(lang);
+    let mut found: Vec<(u32, usize)> = (0..emojis().len()).filter_map(|at| Some((names.rank(at, &asked)?, at))).collect();
     found.sort_unstable();
     found.into_iter().map(|(_, at)| at).collect()
 }
@@ -351,20 +338,11 @@ mod tests {
     }
 
     #[test]
-    fn the_search_goes_by_the_language_with_or_without_accents() {
-        assert_eq!(found("caveira", Language::PtBr)[0], "💀");
-        assert_eq!(found("coracao vermelho", Language::PtBr)[0], "❤️");
-        assert_eq!(found("coração vermelho", Language::PtBr)[0], "❤️");
-        assert_eq!(found("brasil", Language::PtBr)[0], "🇧🇷");
+    fn the_search_goes_by_the_names_with_or_without_accents() {
+        assert_eq!(found("red heart", Language::EnUs)[0], "❤️");
+        assert_eq!(found("réd heart", Language::EnUs)[0], "❤️");
+        assert_eq!(found("brazil", Language::EnUs)[0], "🇧🇷");
         assert_eq!(found("skull", Language::EnUs)[0], "💀");
-        assert_eq!(found("totenkopf", Language::DeDe)[0], "💀");
-    }
-
-    #[test]
-    fn english_finds_too_but_after_the_language() {
-        assert_eq!(found("skull", Language::PtBr)[0], "💀");
-        // "pain" is bread in French before it is anything in English.
-        assert_eq!(found("pain", Language::FrFr)[0], "🍞");
     }
 
     #[test]
@@ -375,7 +353,7 @@ mod tests {
         assert!(find_emojis("", Language::EnUs).is_empty());
         assert!(find_emojis("   ", Language::EnUs).is_empty());
         assert!(find_emojis("xqzwv", Language::EnUs).is_empty());
-        assert_eq!(found("👍🏿", Language::PtBr), ["👍"]);
+        assert_eq!(found("👍🏿", Language::EnUs), ["👍"]);
     }
 
     #[test]

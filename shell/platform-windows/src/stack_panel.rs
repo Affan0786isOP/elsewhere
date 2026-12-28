@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 
-use shell_core::i18n::{fill, finder_strings, with_language};
+use shell_core::i18n::{fill, finder_strings};
 use shell_core::{
     EffectiveStackView, IconBitmap, Language, PinnedStack, ScreenRect, StackEntry, StackNavState,
     StackViewMode, format_stack_file_size, ui_strings,
@@ -1207,7 +1207,7 @@ impl GlassPanelController for StackPanel<'_> {
     }
 
     fn on_right_click(&mut self, lx: f32, ly: f32) -> PanelAction {
-        let f = with_language(self.lang, finder_strings);
+        let f = finder_strings();
         let u = ui_strings(self.lang);
         if let Some(StackControl::Item(idx)) = self.hit_control(lx, ly)
             && let Some(entry) = self.entries.get(idx)
@@ -1609,7 +1609,7 @@ mod tests {
                 stack,
                 exists,
                 Vec::new(),
-                Language::PtBr,
+                Language::EnUs,
                 1.5,
                 None,
             );

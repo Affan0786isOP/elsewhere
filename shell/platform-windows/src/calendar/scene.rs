@@ -24,7 +24,7 @@ use shell_core::calendar::{
     ALERT_CHOICES, CalendarData, CalendarStrings, CalendarView, Date, DateTime, ItemId, MonthChip,
     MonthPage, RepeatUnit, Runtime, Section, TimeOfDay, TimedBlock, Weekday,
 };
-use shell_core::{Appearance, Language, ScreenRect, UiStrings};
+use shell_core::{Appearance, ScreenRect, UiStrings};
 use shell_ports::SystemFonts;
 
 use mako_ui::widgets::button::{
@@ -2467,11 +2467,7 @@ impl Scene {
             },
         );
         let date = day_and_month(day, view.ui, view.strings);
-        let date = match view.strings.lang {
-            Language::PtBr | Language::EsEs => format!("{date} de {}", day.year),
-            Language::EnUs => format!("{date}, {}", day.year),
-            _ => format!("{date} {}", day.year),
-        };
+        let date = format!("{date}, {}", day.year);
         self.text.draw_text_in_rect(
             canvas,
             &date,
@@ -3424,6 +3420,7 @@ pub(super) fn card_shadow(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use shell_core::Language;
     use crate::finder_fonts::Win32FontSource;
     use shell_core::calendar::{Event, TimeGrid, calendar_strings, day_agenda, marked_days};
     use shell_core::ui_strings;
@@ -3456,7 +3453,7 @@ mod tests {
         );
         let agenda = day_agenda(&data, DAY);
         let marks = marked_days(&data, page.days[0], page.days[41].add_days(1));
-        let editor = Editor::new_event(&data, DAY.at(9, 0), Language::PtBr, true);
+        let editor = Editor::new_event(&data, DAY.at(9, 0), Language::EnUs, true);
         let mut scene = Scene::new(&Win32FontSource.load_ui_fonts());
         for (dark, with_editor) in [(false, false), (true, false), (false, true), (true, true)] {
             let layout = Layout::new(
@@ -3502,8 +3499,8 @@ mod tests {
             let view = View {
                 state: &state,
                 data: &data,
-                strings: calendar_strings(Language::PtBr),
-                ui: ui_strings(Language::PtBr),
+                strings: calendar_strings(Language::EnUs),
+                ui: ui_strings(Language::EnUs),
                 period: DAY.first_of_month(),
                 page: &page,
                 marks: &marks,
@@ -3665,8 +3662,8 @@ mod tests {
             let view = View {
                 state: &state,
                 data: &data,
-                strings: calendar_strings(Language::PtBr),
-                ui: ui_strings(Language::PtBr),
+                strings: calendar_strings(Language::EnUs),
+                ui: ui_strings(Language::EnUs),
                 period: match view_kind {
                     CalendarView::Week => DAY.add_days(-1),
                     CalendarView::Year => Date::new(2026, 1, 1),

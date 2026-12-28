@@ -900,9 +900,9 @@ mod tests {
         for (name, state, dark, lang, s, w, h) in [
             ("light", &full, false, Language::EnUs, 1.0f32, 838usize, 672usize),
             ("light2x", &full, false, Language::EnUs, 2.0, 1676, 1344),
-            ("dark2x", &open, true, Language::PtBr, 2.0, 1676, 1500),
-            ("small", &open, false, Language::PtBr, 1.0, 480, 700),
-            ("empty", &SheetState::default(), false, Language::PtBr, 1.0, 838, 672),
+            ("dark2x", &open, true, Language::EnUs, 2.0, 1676, 1500),
+            ("small", &open, false, Language::EnUs, 1.0, 480, 700),
+            ("empty", &SheetState::default(), false, Language::EnUs, 1.0, 838, 672),
         ] {
             let t = sonari_strings_in(lang);
             let mut text = engine();

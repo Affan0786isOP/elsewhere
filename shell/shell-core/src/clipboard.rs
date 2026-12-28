@@ -189,10 +189,10 @@ mod tests {
         assert_eq!(h.entries()[0].preview.chars().count(), PREVIEW_MAX_CHARS + 1);
         assert!(h.entries()[0].preview.ends_with('…'));
 
-        let items = h.build_spotlight_items(Language::PtBr);
+        let items = h.build_spotlight_items(Language::EnUs);
         assert_eq!(items.len(), 2);
         assert_eq!(items[0].kind, SpotlightItemKind::Clipboard);
         assert_eq!(items[0].target, long);
-        assert!(items[0].subtitle.contains("Área de Transferência"));
+        assert!(items[0].subtitle.contains("Clipboard"));
     }
 }

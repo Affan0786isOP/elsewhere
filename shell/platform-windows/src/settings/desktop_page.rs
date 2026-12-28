@@ -268,11 +268,11 @@ mod tests {
 
     #[test]
     fn the_page_is_in_the_language_settings_is_in() {
-        let parts = parts(settings_strings(Language::PtBr));
+        let parts = parts(settings_strings(Language::EnUs));
         let Row::Switch(_, label, _) = parts[1].rows[0] else {
             panic!("the stacks' switch");
         };
-        assert_eq!(label, "Usar Conjuntos");
+        assert_eq!(label, "Use Stacks");
     }
 
     #[test]

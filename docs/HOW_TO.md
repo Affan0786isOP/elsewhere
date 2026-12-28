@@ -4,7 +4,7 @@ The compiler leads the way: most lists below are `match`es or structs that do no
 
 ## A text
 
-Add the key to the list in `shell/shell-core/src/i18n/mod.rs` and its words to all of `en_us`, `pt_br`, `es_es`, `fr_fr`, `de_de`, `it_it`. `{0}`, `{1}` are filled in with `fill(t.key, &[...])`. The test `no_loose_text` fails on words written in the code; `fits.rs` (on Windows) on words that do not fit.
+Add the key to the list in `shell/shell-core/src/i18n/mod.rs` and its words to `en_us.rs`. Elsewhere speaks only English. `{0}`, `{1}` are filled in with `fill(t.key, &[...])`. The test `no_loose_text` fails on words written in the code; `fits.rs` (on Windows) on words that do not fit.
 
 ## A setting
 

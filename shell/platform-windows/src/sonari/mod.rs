@@ -79,7 +79,7 @@ mod downloads_view;
 mod drops_view;
 mod image;
 mod key_icon;
-mod language;
+mod first_run;
 mod left;
 mod import;
 mod import_icons;
@@ -99,6 +99,7 @@ mod page_looks;
 mod page_rules;
 mod page_style;
 mod pages;
+mod pdf;
 mod picture;
 mod pane_marks;
 mod popups;
@@ -213,8 +214,7 @@ use shell_core::sonari::{
 };
 use shell_core::{
     Appearance, DockConfig, IconBitmap, Language, MonitorMetrics, ScreenRect, SonariStrings,
-    set_active_language,
-};
+    };
 use shell_ports::{FontSourcePort, PortError};
 use shell_ui::{AnchorPlacement, RectF};
 use windows::Win32::Foundation::HWND;
@@ -226,7 +226,6 @@ use crate::dpi::{all_monitors_metrics, pointer_monitor_metrics};
 use crate::finder_fonts::Win32FontSource;
 use crate::pointer_rest::PointerRest;
 use crate::settings::dock_config_path;
-use crate::system_ui_language;
 
 use self::layout::{Hit, Layout, LayoutInput};
 use self::menus::{Action, PendingMenu};
@@ -244,6 +243,7 @@ use shell_core::sonari::toolbar::Item;
 use self::prefs::{Pane, PrefHit};
 use self::prefs_form::PrefsGeom;
 use self::profile_work::own_file;
+use shell_core::sonari::pdf::{Look, Say};
 use self::scene::{Scene, View};
 use self::shortcuts::command_for;
 use self::downloads_view::DownloadHit;
@@ -721,6 +721,14 @@ fn claims(key: u16, mods: WinModifiers) -> bool {
             )
         );
     leaves_full_screen(key, mods) || command.is_some() && !engines
+}
+
+/// How a key goes over the PDF viewer: whether the app takes it, to hand it to the viewer in place
+/// of the engine's zoom and print, or it is left to the viewer itself.
+fn viewer_keys(key: u16, mods: WinModifiers) -> (bool, bool) {
+    let command = command_for(key, mods);
+    let ours = matches!(command, Some(Command::ZoomIn | Command::ZoomOut | Command::ActualSize | Command::Print));
+    (ours, matches!(command, Some(Command::FindNext | Command::FindPrevious)))
 }
 
 /// The keys Sonari keeps while the Web Inspector has the keyboard: those about tabs and windows. The
@@ -2147,6 +2155,13 @@ impl SonariApp {
         forget_kept(&self.prefs_path, since);
     }
 
+    /// The PDF viewer's places go with the history. A private window leaves both as they are.
+    fn forget_places(&self, since: Option<i64>) {
+        if !self.private {
+            pdf::forget(&own_file(&self.profile, pdf::FILE), since, self.web.wakes());
+        }
+    }
+
     fn write_library(&mut self) {
         if self.private {
             return;
@@ -2474,7 +2489,16 @@ impl SonariApp {
             }
             return;
         }
-        if self.takes_window(id) && self.stays_for_files(window) {
+        if self.web.unsaved_pdf(id) {
+            self.ask_unsaved(window, id, false);
+            return;
+        }
+        self.close_tab_now(window, id);
+    }
+
+    /// [`Self::close_tab`], with nothing asked about a PDF's changes.
+    fn close_tab_now(&mut self, window: &mut MakoAppWindow, id: u64) {
+        if self.takes_window(id) && !self.web.unsaved_pdf(id) && self.stays_for_files(window) {
             return;
         }
         if self.last_of_its_set(window, id) {
@@ -2508,7 +2532,9 @@ impl SonariApp {
         self.after_switch(window);
     }
 
-    fn close_many(&mut self, window: &mut MakoAppWindow, ids: Vec<u64>) {
+    /// Closes the tabs `ids`, but those with changes to a PDF not saved.
+    fn close_many(&mut self, window: &mut MakoAppWindow, mut ids: Vec<u64>) {
+        ids.retain(|&id| !self.web.unsaved_pdf(id));
         let (behind, ids): (Vec<u64>, Vec<u64>) = ids.into_iter().partition(|&id| self.is_behind(id));
         if !behind.is_empty() {
             self.close_behind(behind);
@@ -3168,6 +3194,7 @@ impl SonariApp {
     /// Pages show the interface's colour before they draw.
     fn sync_backdrop(&mut self) {
         let palette = tokens(&self.appearance, self.dark());
+        self.web.set_viewer_look(Look { dark: self.dark(), accent: palette.blue & 0x00FF_FFFF });
         self.web.set_backdrop(palette.background | 0xFF00_0000);
         self.dress_inspectors();
         inspector::turn(self.settings().show_develop);
@@ -3196,7 +3223,6 @@ impl SonariApp {
             self.appearance = appearance;
             self.web.set_settings(&self.engine_settings());
             self.wear_look(window);
-            self.speak(window);
         }
     }
 
@@ -3207,7 +3233,6 @@ impl SonariApp {
         if (self.dark(), self.prefs.settings.deeper_dark) != (self.host_dark, self.host_deeper) {
             self.wear_look(window);
         }
-        self.speak(window);
         self.persist(window);
     }
 
@@ -3232,7 +3257,6 @@ impl SonariApp {
             self.follow_profile();
             self.take_up_settings();
             self.wear_look(window);
-            self.speak(window);
             // It says the profile's name, which may be another by now.
             self.sync_title(window);
         }
@@ -3623,6 +3647,36 @@ impl SonariApp {
         }
     }
 
+    /// Hands `command` to the PDF viewer, when that is what is in front and the command is one it
+    /// does itself. Whether it was.
+    fn viewer_runs(&mut self, window: &mut MakoAppWindow, command: Command) -> bool {
+        let Some(id) = self.page_in_front().filter(|&id| self.web.shows_pdf(id)) else {
+            return false;
+        };
+        let say = match command {
+            Command::Find => Say::Find,
+            Command::Print => Say::Print,
+            Command::SaveAs => {
+                // Chosen by the person: its site is not asked about it.
+                self.saving = Some(may_download::Saving::of_viewer(id));
+                Say::Save
+            }
+            Command::ZoomIn => Say::Zoom(1),
+            Command::ZoomOut => Say::Zoom(-1),
+            Command::ActualSize => Say::Zoom(0),
+            _ => return false,
+        };
+        if say == Say::Find {
+            if self.find.is_some() {
+                self.close_find(window, false);
+            }
+            self.blur_address();
+            self.web.focus(id);
+        }
+        self.web.tell_pdf(id, say);
+        true
+    }
+
     fn zoom(&mut self, window: &mut MakoAppWindow, how: Option<bool>) {
         if self.reader_zoom(window, how) {
             return;
@@ -3756,6 +3810,9 @@ impl SonariApp {
     fn run(&mut self, window: &mut MakoAppWindow, command: Command) {
         if self.is_settings() {
             return self.run_in_prefs(window, command);
+        }
+        if self.viewer_runs(window, command) {
+            return;
         }
         if self.run_in_app(window, command) {
             return;
@@ -4031,6 +4088,7 @@ impl SonariApp {
                 self.forget_left(window, None);
                 self.clear_privacy(None);
                 self.web.clear_browsing_data(None);
+                self.forget_places(None);
                 self.favicons.clear();
                 self.forget_form_entries(None);
             }
@@ -4043,6 +4101,7 @@ impl SonariApp {
                 self.forget_left(window, Some(since));
                 self.clear_privacy(Some(since));
                 self.web.clear_browsing_data(Some(since));
+                self.forget_places(Some(since));
                 self.forget_form_entries(Some(since));
             }
             Action::ToggleFavorite => {
@@ -4251,8 +4310,10 @@ impl SonariApp {
                     self.load_ended(id, ok, status, http);
                     // What it wrote as it loaded may be its article.
                     if ok {
-                        self.look_for_article(id, 0);
-                        self.look_again_for_tongue(id);
+                        if !self.web.shows_pdf(id) {
+                            self.look_for_article(id, 0);
+                            self.look_again_for_tongue(id);
+                        }
                     }
                 }
                 Note::Source { id, url } => {
@@ -4422,6 +4483,7 @@ impl SonariApp {
                 }
                 Note::Zoom { id, zoom } => {
                     if let Some(url) = self.tabs.get(id).map(|t| t.url.clone())
+                        && !self.web.shows_pdf(id)
                         && (self.zoom_of(&url) - zoom).abs() > 0.001
                     {
                         self.store_zoom(&url, zoom);
@@ -4477,9 +4539,12 @@ impl SonariApp {
                     self.taken_page_began(id);
                 }
                 Note::Built { id } => {
-                    self.look_for_article(id, 0);
-                    self.look_for_tongue(id, 0);
-                    self.web.hear_media(id);
+                    // The PDF viewer is no site's page: nothing is looked for in it.
+                    if !self.web.shows_pdf(id) {
+                        self.look_for_article(id, 0);
+                        self.look_for_tongue(id, 0);
+                        self.web.hear_media(id);
+                    }
                 }
                 Note::Reader { id, can, open } => self.reader_said(id, can, open),
                 Note::Translation { id, told } => self.translation_said(id, told),
@@ -5019,6 +5084,8 @@ impl SonariApp {
                 || Some(tab.id) == beside
                 || tab.playing_audio
                 || self.listens_to(tab.id)
+                // Its changes would go with the page.
+                || self.web.unsaved_pdf(tab.id)
                 || tab.loading
                 || self.sheets.iter().any(|s| s.ask.tab == tab.id)
                 || self.web.waits_for_answer(tab.id)
@@ -5796,9 +5863,8 @@ fn open_window(
     // The first window of a new profile, opened for nothing in particular.
     let greets = alone && !private && urls.is_empty() && tabs.is_empty() && popup.is_none() && settings.is_none() && site.is_none();
     let prefs_path = default_sonari_prefs_path();
-    let mako_here = dock_config_path().exists();
     let prefs_seen = file_stamp(&prefs_path);
-    let mut prefs = language::kept_or_new(&prefs_path, &default_library_path(), mako_here);
+    let mut prefs = first_run::kept_or_new(&prefs_path, &default_library_path());
     let pages_seen = prefs.settings.start_pages.clone();
     if prefs.settings.start_pages.page().is_some_and(|page| page.has(shell_core::sonari::start::Kind::World)) {
         crate::calendar::read_zones_ahead();
@@ -5835,8 +5901,7 @@ fn open_window(
     let appearance = DockConfig::load_or_create(&dock_config_path())
         .map(|config| config.appearance())
         .unwrap_or_default();
-    let lang = prefs.settings.spoken(appearance.menu_bar.language, system_ui_language());
-    set_active_language(lang);
+    let lang = Language::EnUs;
     let os_dark = windows_apps_use_dark_theme();
     let dark = private || chosen_dark(prefs.settings.theme, appearance.interface.dark(os_dark));
     let prefs_deeper = prefs.settings.deeper_dark;

@@ -372,7 +372,7 @@ fn icons_alone_are_named() {
 }
 
 fn settings_words() -> &'static shell_core::i18n::SettingsStrings {
-    shell_core::i18n::settings_strings(Language::PtBr)
+    shell_core::i18n::settings_strings(Language::EnUs)
 }
 
 /// Every kind of app and of file has room in every language, and the tabs in the sidebar.
@@ -501,7 +501,7 @@ fn launcher_over_a_picture() {
             0xFF00_0000 | (r << 16) | (g << 8) | b
         };
         for style in LauncherStyle::ALL {
-            let mut opening = opening(display, 1.0, Language::PtBr);
+            let mut opening = opening(display, 1.0, Language::EnUs);
             opening.preferences = LauncherPreferences { style, ..all_cards() };
             let mut p = panel_for(&opening, DockSide::Bottom);
             p.side.mode = theme.mode;
@@ -552,7 +552,7 @@ fn launcher_styles_snapshot() {
                     write_png(&dir.join(name), size, &out);
                 };
                 let display = ScreenRect::new(-9000, 0, (1920.0 * scale) as i32, (1080.0 * scale) as i32);
-                let mut opening = opening(display, scale, Language::PtBr);
+                let mut opening = opening(display, scale, Language::EnUs);
                 opening.preferences = LauncherPreferences { style, ..all_cards() };
                 let mut p = panel_for(&opening, DockSide::Bottom);
                 p.side.mode = theme.mode;

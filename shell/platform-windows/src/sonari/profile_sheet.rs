@@ -456,7 +456,7 @@ mod tests {
                 }
             }
         }
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let sheet = sheet(new());
         let g = geometry(&mut text, &super::super::dialog::words(t, &sheet.ask), &new(), t, (973.0, 380.0), 1.0);
         let at = |part: Part| g.parts.iter().find(|(p, _)| *p == part).unwrap().1;

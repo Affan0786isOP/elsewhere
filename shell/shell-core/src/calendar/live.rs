@@ -873,13 +873,13 @@ mod tests {
             &runtime,
             now.date.at(10, 30),
             now_ms,
-            Language::PtBr,
+            Language::EnUs,
             true,
             120,
         )
         .unwrap();
         assert_eq!(in_prog.kind, MenuBarLiveKind::EventInProgress);
-        assert_eq!(in_prog.label, "Design Review · agora");
+        assert_eq!(in_prog.label, "Design Review · now");
 
         // Active timer takes priority over the event.
         let id = data.start_quick_timer(272_000, "Coffee".into(), now_ms);

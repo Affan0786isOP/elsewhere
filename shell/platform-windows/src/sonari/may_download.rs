@@ -57,6 +57,16 @@ impl Saving {
         Self { tab, url, question: Question::Awaited }
     }
 
+    /// The PDF viewer in `tab` was told to save: what it brings is made in the page.
+    pub(super) fn of_viewer(tab: u64) -> Self {
+        Self::new(tab, "blob:".into())
+    }
+
+    /// Whether `file` is the address that was chosen.
+    fn names(&self, file: &str) -> bool {
+        self.url == file || self.url == "blob:" && file.starts_with("blob:")
+    }
+
     /// Sees a message of the window. False once the person goes on in it after the engine's
     /// question: a file they said yes to had come by then.
     fn goes_on(&mut self, msg: u32, wparam: usize, lparam: isize) -> bool {
@@ -75,7 +85,7 @@ impl Saving {
     /// Whether `file`, about to come to `tab`, is this one: a site may have sent the engine on to
     /// another address.
     fn is(&self, tab: u64, file: &str) -> bool {
-        self.tab == tab && (self.url == file || self.question == Question::Gone)
+        self.tab == tab && (self.names(file) || self.question == Question::Gone)
     }
 }
 
@@ -125,7 +135,7 @@ impl SonariApp {
             self.web.has_its_place(request);
         }
         // From another address it may be a file the page starts by itself: its site is asked about.
-        if chosen.is_some_and(|saving| saving.url == file) || self.retries.contains_key(&tab) {
+        if chosen.is_some_and(|saving| saving.names(&file)) || self.retries.contains_key(&tab) {
             return self.web.answer(request, Answer::Allow);
         }
         let sender = self.senders.get(&tab);

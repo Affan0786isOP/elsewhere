@@ -6,6 +6,7 @@ A personal web browser for Windows 11, written in Rust. It draws its own window,
 - Tabs and controls where Comet and Chrome have them, in glass
 - Extensions from the Chrome Web Store, with their side panels
 - Bookmarks shared with Comet and Chrome on the same PC, and their history: [docs/SYNC.md](docs/SYNC.md)
+- PDFs in its own viewer: find, forms, marking up, arranging pages
 - Saved passwords, encrypted by the Windows account
 - Updates itself from this repository's releases: [docs/RELEASES.md](docs/RELEASES.md)
 

@@ -987,7 +987,7 @@ mod tests {
 
         let dir = std::env::var_os("MAKO_SETTINGS_SNAPSHOT_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
         let mut scene = Scene::new(&shell_ports::FontSourcePort::load_ui_fonts(&crate::finder_fonts::Win32FontSource));
-        let t = shell_core::i18n::sonari_strings_in(shell_core::Language::PtBr);
+        let t = shell_core::i18n::sonari_strings_in(shell_core::Language::EnUs);
         let (empty, site_icons, buttons, none) = (TextField::new("", 10), HashMap::new(), ButtonPhysics::default(), std::collections::HashSet::new());
         let icons = HashMap::new();
         let mut tabs = Tabs::new();

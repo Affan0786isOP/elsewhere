@@ -19,13 +19,9 @@ pub fn format_countdown(ms: u64) -> String {
     }
 }
 
-/// The stopwatch to the hundredth: "00:12,34" ("00:12.34" in English), and "1:02:03,45" once
+/// The stopwatch to the hundredth: "00:12.34", and "1:02:03.45" once
 /// it passes an hour.
-pub fn format_stopwatch(ms: u64, lang: Language) -> String {
-    let mark = match lang {
-        Language::EnUs => '.',
-        _ => ',',
-    };
+pub fn format_stopwatch(ms: u64, _: Language) -> String {
     let hundredths = ms / 10;
     let (hours, minutes, seconds, rest) = (
         hundredths / 360_000,
@@ -34,30 +30,25 @@ pub fn format_stopwatch(ms: u64, lang: Language) -> String {
         hundredths % 100,
     );
     if hours > 0 {
-        format!("{hours}:{minutes:02}:{seconds:02}{mark}{rest:02}")
+        format!("{hours}:{minutes:02}:{seconds:02}.{rest:02}")
     } else {
-        format!("{minutes:02}:{seconds:02}{mark}{rest:02}")
+        format!("{minutes:02}:{seconds:02}.{rest:02}")
     }
 }
 
-/// How long a timer is, in words: "5 min", "1 h 30 min", "45 s", "1 min 30 s" (English
-/// "1 hr 30 min", "45 sec").
-pub fn format_duration(ms: u64, lang: Language) -> String {
-    let (hour, second) = match lang {
-        Language::EnUs => ("hr", "sec"),
-        _ => ("h", "s"),
-    };
+/// How long a timer is, in words: "5 min", "1 hr 30 min", "45 sec".
+pub fn format_duration(ms: u64, _: Language) -> String {
     let total = ms.div_ceil(1000);
     let (hours, minutes, seconds) = (total / 3600, total / 60 % 60, total % 60);
     let mut parts = Vec::new();
     if hours > 0 {
-        parts.push(format!("{hours} {hour}"));
+        parts.push(format!("{hours} hr"));
     }
     if minutes > 0 {
         parts.push(format!("{minutes} min"));
     }
     if seconds > 0 || parts.is_empty() {
-        parts.push(format!("{seconds} {second}"));
+        parts.push(format!("{seconds} sec"));
     }
     parts.join(" ")
 }
@@ -159,15 +150,11 @@ fn by_units(text: &str) -> Option<u64> {
 }
 
 /// How far a city's clock is from the local one, `minutes` ahead (negative: behind):
-/// "+3 h", "−4 h 30 min", "+45 min" (English "+3 hrs"). Zero is the caller's to word.
-pub fn format_offset(minutes: i64, lang: Language) -> String {
+/// "+3 hrs", "−4 hrs 30 min", "+45 min". Zero is the caller's to word.
+pub fn format_offset(minutes: i64, _: Language) -> String {
     let sign = if minutes < 0 { '\u{2212}' } else { '+' };
     let (hours, rest) = (minutes.abs() / 60, minutes.abs() % 60);
-    let hour = match (lang, hours) {
-        (Language::EnUs, 1) => "hr",
-        (Language::EnUs, _) => "hrs",
-        _ => "h",
-    };
+    let hour = if hours == 1 { "hr" } else { "hrs" };
     match (hours, rest) {
         (0, rest) => format!("{sign}{rest} min"),
         (hours, 0) => format!("{sign}{hours} {hour}"),
@@ -191,21 +178,21 @@ mod tests {
 
     #[test]
     fn the_stopwatch_shows_hundredths_with_the_language_s_mark() {
-        assert_eq!(format_stopwatch(0, Language::PtBr), "00:00,00");
-        assert_eq!(format_stopwatch(12_345, Language::PtBr), "00:12,34");
+        assert_eq!(format_stopwatch(0, Language::EnUs), "00:00.00");
         assert_eq!(format_stopwatch(12_345, Language::EnUs), "00:12.34");
-        assert_eq!(format_stopwatch(61_999, Language::PtBr), "01:01,99");
+        assert_eq!(format_stopwatch(12_345, Language::EnUs), "00:12.34");
+        assert_eq!(format_stopwatch(61_999, Language::EnUs), "01:01.99");
         assert_eq!(format_stopwatch(3_723_450, Language::EnUs), "1:02:03.45");
     }
 
     #[test]
     fn a_duration_reads_in_words() {
-        assert_eq!(format_duration(300_000, Language::PtBr), "5 min");
-        assert_eq!(format_duration(5_400_000, Language::PtBr), "1 h 30 min");
+        assert_eq!(format_duration(300_000, Language::EnUs), "5 min");
+        assert_eq!(format_duration(5_400_000, Language::EnUs), "1 hr 30 min");
         assert_eq!(format_duration(5_400_000, Language::EnUs), "1 hr 30 min");
         assert_eq!(format_duration(45_000, Language::EnUs), "45 sec");
-        assert_eq!(format_duration(90_000, Language::PtBr), "1 min 30 s");
-        assert_eq!(format_duration(0, Language::PtBr), "0 s");
+        assert_eq!(format_duration(90_000, Language::EnUs), "1 min 30 sec");
+        assert_eq!(format_duration(0, Language::EnUs), "0 sec");
     }
 
     #[test]
@@ -235,9 +222,9 @@ mod tests {
 
     #[test]
     fn an_offset_is_signed_hours_and_minutes() {
-        assert_eq!(format_offset(180, Language::PtBr), "+3 h");
-        assert_eq!(format_offset(-270, Language::PtBr), "\u{2212}4 h 30 min");
-        assert_eq!(format_offset(45, Language::PtBr), "+45 min");
+        assert_eq!(format_offset(180, Language::EnUs), "+3 hrs");
+        assert_eq!(format_offset(-270, Language::EnUs), "\u{2212}4 hrs 30 min");
+        assert_eq!(format_offset(45, Language::EnUs), "+45 min");
         assert_eq!(format_offset(60, Language::EnUs), "+1 hr");
         assert_eq!(format_offset(-600, Language::EnUs), "\u{2212}10 hrs");
     }

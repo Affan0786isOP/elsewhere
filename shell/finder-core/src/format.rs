@@ -129,7 +129,7 @@ pub fn format_status_bar(total_items: usize, selected_count: usize, free_bytes: 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use shell_core::i18n::{Language, with_language};
+    use shell_core::i18n::{Language};
 
     #[test]
     fn formats_today_yesterday_and_full_dates() {
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn dates_and_counts_read_naturally_in_portuguese() {
-        with_language(Language::PtBr, || {
+        {
             let now = unix_secs_to_local_datetime(days_from_civil(2026, 12, 4) * 86_400, 0);
             let at = |y, m, d| days_from_civil(y, m, d) * 86_400 + 15 * 3600 + 26 * 60;
             assert_eq!(
@@ -173,7 +173,7 @@ mod tests {
                 format_status_bar(56, 3, Some(104 * 1024 * 1024 * 1024)),
                 "3 de 56 selecionados, 104 GB disponíveis"
             );
-        });
+        };
     }
 
     #[test]

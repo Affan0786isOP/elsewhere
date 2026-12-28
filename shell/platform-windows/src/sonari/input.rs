@@ -1535,7 +1535,6 @@ impl AppWindowHandler for SonariApp {
 
     fn on_event(&mut self, window: &mut MakoAppWindow, event: AppWindowEvent) {
         // The windows share a thread, and a private one may have been put in another language.
-        shell_core::set_active_language(self.lang);
         // Anything but these may change the tabs the groups are told of.
         if !matches!(event, AppWindowEvent::MouseMove { .. } | AppWindowEvent::AnimationTick | AppWindowEvent::PaintRequested | AppWindowEvent::Wheel { .. }) {
             self.group_list.wake();

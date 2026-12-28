@@ -393,7 +393,6 @@ fn short(name: &str) -> String {
 mod tests {
     use super::*;
     use shell_core::Language;
-    use shell_core::i18n::with_language;
 
     /// The labels, `-` for a line and `>` before what opens another menu.
     fn labels(entries: &[GlassMenuEntry]) -> Vec<String> {
@@ -409,7 +408,7 @@ mod tests {
     }
 
     fn portuguese(kind: &MenuKind, facts: &MenuFacts) -> Vec<String> {
-        with_language(Language::PtBr, || labels(&DesktopMenu::new(kind, facts).entries))
+        labels(&DesktopMenu::new(kind, facts).entries)
     }
 
     #[test]
@@ -564,13 +563,13 @@ mod tests {
             ..MenuFacts::default()
         };
         for language in Language::ALL {
-            with_language(language, || {
+            {
                 for kind in &kinds {
                     let menu = DesktopMenu::new(kind, &facts);
                     check(&menu, &menu.entries);
                     assert_eq!(menu.action(0), None);
                 }
-            });
+            };
         }
     }
 

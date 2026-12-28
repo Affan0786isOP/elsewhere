@@ -814,10 +814,16 @@ pub(super) fn page_context_menu(t: &'static SonariStrings, target: &MenuTarget, 
             now.first_line(&mut b, t, false);
             b.separator();
         }
-        engine_item(&mut b, t.ctx_save_page, "saveAs");
-        engine_item(&mut b, t.menu_print, "print");
-        if !target.page.is_empty() {
-            whole_page(&mut b, t, target.capture);
+        if target.viewer {
+            // The engine's own would save and print the viewer, not the PDF.
+            b.item(t.ctx_save_page, WebIcon::Save, keys(t, Command::SaveAs).as_deref(), Action::Run(Command::SaveAs))
+                .item(t.menu_print, WebIcon::Print, keys(t, Command::Print).as_deref(), Action::Run(Command::Print));
+        } else {
+            engine_item(&mut b, t.ctx_save_page, "saveAs");
+            engine_item(&mut b, t.menu_print, "print");
+            if !target.page.is_empty() {
+                whole_page(&mut b, t, target.capture);
+            }
         }
         b.separator();
         hiding(&mut b, t, target.hides);
@@ -1084,7 +1090,7 @@ mod tests {
 
     #[test]
     fn a_row_opens_in_every_way_and_ends_in_no_line() {
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         for (kind, many) in [(RowKind::Other, 4), (RowKind::History, 5), (RowKind::Reading(0), 6)] {
             let menu = row_menu(t, "https://a.com/", kind);
             assert_eq!(menu.actions.len(), many);
@@ -1098,7 +1104,7 @@ mod tests {
     fn a_files_menu_offers_what_it_can_do_now() {
         use shell_core::sonari::downloads::{Downloads, Stopped};
         use shell_core::sonari::settings::DownloadsKept;
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let mut list = Downloads::default();
         let id = list.start("https://a.com/a.dmg", "C:/dl/a.dmg", Some(100), 1);
         let parts = |list: &Downloads| {
@@ -1217,7 +1223,7 @@ mod tests {
     /// All of it is in the one menu, with nothing about more of it.
     #[test]
     fn the_pages_menu_has_everything_and_no_more_options() {
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let film = media_menu::sample_film();
         for page in [Page::Plain, Page::Can, Page::Open] {
             for (hides, film) in [(None, None), (Some(0), None), (Some(4), Some(&film))] {
@@ -1360,7 +1366,7 @@ mod tests {
 
     #[test]
     fn the_pages_menu_offers_what_there_is_to_do_now() {
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let has = |now: &PageNow, action: Action| page_menu(t, now, None, &Some(Vec::new())).actions.iter().any(|(_, a)| *a == action);
         let of_a_page = [Action::Run(Command::Find), Action::Run(Command::Print), Action::ToggleFavorite, Action::SiteSettings];
         for action in of_a_page {
@@ -1394,7 +1400,7 @@ mod tests {
 
     #[test]
     fn what_is_in_the_way_can_be_hidden_where_it_can_and_shown_again_once_something_is() {
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let app = super::super::app_prefs::sample().remove(0);
         let target = |hides| MenuTarget { page: "https://a.com/".into(), hides, ..MenuTarget::default() };
         for (hides, hide, show) in [(None, false, false), (Some(0), true, false), (Some(3), true, true)] {
@@ -1404,7 +1410,7 @@ mod tests {
                 tidy(&menu);
                 let has = |wanted: Action| menu.actions.iter().any(|(_, action)| *action == wanted);
                 assert_eq!((has(Action::HideItems), has(Action::ShowHidden)), (hide, show), "{hides:?}");
-                assert_eq!(labels(&menu).contains(&"Mostrar Itens Escondidos (3)".to_string()), show);
+                assert_eq!(labels(&menu).contains(&"Show Hidden Items (3)".to_string()), show);
             }
         }
         // On a link or a picture the menu is about that.
@@ -1432,7 +1438,7 @@ mod tests {
 
     #[test]
     fn a_link_opens_in_a_new_tab_or_window_and_is_kept_or_copied() {
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let target = MenuTarget {
             link: Some("https://a.com/x".into()),
             link_text: "X".into(),
@@ -1615,7 +1621,7 @@ mod tests {
         let Some(dir) = std::env::var_os("MAKO_SETTINGS_SNAPSHOT_DIR").map(std::path::PathBuf::from) else {
             return;
         };
-        let t = sonari_strings_in(Language::PtBr);
+        let t = sonari_strings_in(Language::EnUs);
         let mut tabs = Tabs::new();
         let id = tabs.open("https://a.com", true);
         let around = Around { others: true, right: true, stacked: true, can_leave: true, can_merge: true, halves: Halved::Paired, ..Default::default() };

@@ -18,7 +18,7 @@ impl SonariApp {
         let web = self.surface() == Surface::Web;
         self.sheets
             .iter()
-            .position(|s| s.ask.tab == front && (web || matches!(s.ask.kind, AskKind::Files | AskKind::Install | AskKind::Shortcut | AskKind::Engine(_) | AskKind::Remove(_) | AskKind::Favorite(_) | AskKind::Group(_) | AskKind::Profile(_) | AskKind::App(_) | AskKind::Help | AskKind::Downloads { .. } | AskKind::Restart { .. })))
+            .position(|s| s.ask.tab == front && (web || matches!(s.ask.kind, AskKind::Files | AskKind::Install | AskKind::Shortcut | AskKind::Engine(_) | AskKind::Remove(_) | AskKind::Favorite(_) | AskKind::Group(_) | AskKind::Profile(_) | AskKind::App(_) | AskKind::Help | AskKind::Downloads { .. } | AskKind::Unsaved { .. } | AskKind::Restart { .. })))
     }
 
     pub(super) fn ask(&mut self, window: &mut MakoAppWindow, ask: Ask) {
@@ -71,6 +71,15 @@ impl SonariApp {
             self.password_answered(login, &answer);
         } else if matches!(sheet.ask.kind, AskKind::Downloads { .. }) {
             self.leaving_answered(window, &answer);
+        } else if let AskKind::Unsaved { window: whole } = sheet.ask.kind {
+            if answer == Answer::Block {
+                if whole {
+                    self.leaves_anyway = true;
+                    self.leave(window);
+                } else {
+                    self.close_tab_now(window, sheet.ask.tab);
+                }
+            }
         } else if sheet.ask.kind == AskKind::Files {
             self.downloads_answered(window, &sheet.ask, &answer);
         } else if matches!(sheet.ask.kind, AskKind::Restart { .. }) {
@@ -137,7 +146,7 @@ impl SonariApp {
     pub(super) fn drop_sheets(&mut self, tab: u64) {
         let mut n = 0;
         while n < self.sheets.len() {
-            if self.sheets[n].ask.tab == tab && !matches!(self.sheets[n].ask.kind, AskKind::Leave | AskKind::Install | AskKind::Shortcut | AskKind::Engine(_) | AskKind::Remove(_) | AskKind::Favorite(_) | AskKind::Group(_) | AskKind::Profile(_) | AskKind::App(_) | AskKind::Help | AskKind::Downloads { .. } | AskKind::Restart { .. } | AskKind::Password(_)) {
+            if self.sheets[n].ask.tab == tab && !matches!(self.sheets[n].ask.kind, AskKind::Leave | AskKind::Install | AskKind::Shortcut | AskKind::Engine(_) | AskKind::Remove(_) | AskKind::Favorite(_) | AskKind::Group(_) | AskKind::Profile(_) | AskKind::App(_) | AskKind::Help | AskKind::Downloads { .. } | AskKind::Unsaved { .. } | AskKind::Restart { .. } | AskKind::Password(_)) {
                 if let Some(sheet) = self.sheets.remove(n) {
                     self.web.answer(sheet.ask.request, Answer::Cancel);
                 }

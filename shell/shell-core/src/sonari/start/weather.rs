@@ -97,16 +97,8 @@ pub fn forecast_path((latitude, longitude): (i32, i32)) -> String {
 }
 
 /// `name` is to be ready for an address.
-pub fn cities_path(name: &str, lang: Language) -> String {
-    let lang = match lang {
-        Language::PtBr => "pt",
-        Language::EnUs => "en",
-        Language::DeDe => "de",
-        Language::EsEs => "es",
-        Language::FrFr => "fr",
-        Language::ItIt => "it",
-    };
-    format!("/v1/search?name={name}&count=6&format=json&language={lang}")
+pub fn cities_path(name: &str, _: Language) -> String {
+    format!("/v1/search?name={name}&count=6&format=json&language=en")
 }
 
 pub fn read_forecast(raw: &[u8]) -> Option<Forecast> {

@@ -59,7 +59,6 @@ use crate::taskbar::{is_autostart_enabled, is_recovery_watchdog_present, set_aut
 use crate::wallpaper::{apply_desktop_wallpaper, apply_wallpaper_fit, current_wallpaper_info};
 use crate::dpi::pointer_monitor_metrics;
 use crate::elevation::open_as_user;
-use crate::system_ui_language;
 
 use self::defaults_page::{DefaultsControl, EmojiPack};
 use self::island_page::IslandControl;
@@ -269,7 +268,7 @@ fn listed_apps(
 
 /// What Settings says with `appearance`'s language.
 fn strings_for(appearance: &Appearance) -> &'static SettingsStrings {
-    settings_strings(appearance.menu_bar.language.resolve(system_ui_language()))
+    settings_strings(appearance.menu_bar.language)
 }
 
 /// Runs the Settings app on the calling thread until its window closes.
@@ -2639,7 +2638,7 @@ mod tests {
             thread: None,
         };
         let mut appearance = Appearance::default();
-        appearance.menu_bar.language = shell_core::LanguagePreference::EnUs;
+        appearance.menu_bar.language = shell_core::Language::EnUs;
         let mut app =
             SettingsApp::new(preview, mpsc::channel().1, (782, 720, 1.0), appearance, true);
         app.show_page(page, 0.0);
@@ -2691,19 +2690,14 @@ mod tests {
         assert!(app.view.list.is_none());
         assert_eq!(app.layout.strings.general, "General");
 
-        // Down from English, and Enter: all of Settings is in Portuguese at once.
+        // Enter takes the one there is.
         app.activate(Control::Popup(Popup::Language));
-        let place = |lang| shell_core::Language::ALL.iter().position(|&l| l == lang);
-        let steps = place(shell_core::Language::PtBr).zip(place(shell_core::Language::EnUs)).map(|(to, from)| to - from);
-        for _ in 0..steps.unwrap() {
-            app.list_event(&key(vk::DOWN));
-        }
         app.list_event(&key(vk::ENTER));
         assert_eq!(
             app.view.appearance.menu_bar.language,
-            shell_core::LanguagePreference::PtBr
+            shell_core::Language::EnUs
         );
-        assert_eq!(app.layout.strings.general, "Geral");
+        assert_eq!(app.layout.strings.general, "General");
         assert!(!app.list_is_open());
         settle(&mut app);
         assert!(app.view.list.is_none());
@@ -2773,20 +2767,13 @@ mod tests {
         app.set_appearance(appearance);
         assert!(app.list_is_open());
         assert_eq!(app.view.list.as_ref().unwrap().checked, Some(2));
-        // In another language it would say the wrong thing: it closes.
-        appearance.menu_bar.language = shell_core::LanguagePreference::PtBr;
-        app.set_appearance(appearance);
-        assert!(!app.list_is_open());
-
-        app.activate(Control::Popup(Popup::DockHide));
         app.navigate(Page::General);
         assert!(app.view.list.is_none());
     }
 
     /// Renders Settings offscreen to PNGs for visual review (no window is created):
     /// `MAKO_SETTINGS_SNAPSHOT_DIR=<dir> cargo test -p platform-windows settings_snapshot -- --ignored`
-    /// `MAKO_SETTINGS_SNAPSHOT_LANG=pt-BR` draws them in another language, and
-    /// `MAKO_SETTINGS_SNAPSHOT_ONLY=defaults` only those with that in their names.
+    /// `MAKO_SETTINGS_SNAPSHOT_ONLY=defaults` draws only those with that in their names.
     #[test]
     #[ignore = "writes PNG snapshots for manual review"]
     fn settings_snapshot() {
@@ -2794,10 +2781,7 @@ mod tests {
             return;
         };
         std::fs::create_dir_all(&dir).unwrap();
-        let lang = std::env::var("MAKO_SETTINGS_SNAPSHOT_LANG").map_or_else(
-            |_| shell_core::Language::default(),
-            |tag| shell_core::Language::from_locale_tag(&tag),
-        );
+        let lang = shell_core::Language::EnUs;
         let strings = settings_strings(lang);
         let mut scene = Scene::new(&Win32FontSource.load_ui_fonts());
         let now = Instant::now();
@@ -4264,7 +4248,7 @@ mod tests {
             assert_eq!(delay.matters(appearance), mode != MenuBarHideMode::Never);
         }
         app.change(|a| delay.set_fraction(a, 0.0));
-        let t = settings_strings(shell_core::Language::PtBr);
+        let t = settings_strings(shell_core::Language::EnUs);
         let said = |app: &SettingsApp| delay.value_text(&app.view.appearance, false, t);
         assert_eq!(said(&app), t.instant);
         app.change(|a| delay.set_fraction(a, 0.31));
@@ -4322,7 +4306,7 @@ mod tests {
     #[test]
     fn the_row_says_how_many_apps_are_off() {
         let mut appearance = Appearance::default();
-        let t = settings_strings(shell_core::Language::PtBr);
+        let t = settings_strings(shell_core::Language::EnUs);
         let layout = Layout::new(782, 720, 1.0, 0.0, Page::DesktopDock, t);
         let row = layout.links[0];
         assert!(row.dimmed(&appearance), "nothing to choose while no app has them");
@@ -4333,7 +4317,7 @@ mod tests {
             appearance.window_buttons.left_out.set(AppExe::new(name).unwrap(), true);
             said.push(row.value(&appearance, t));
         }
-        assert_eq!(said, ["Todos", "1 desligado", "2 desligados"]);
+        assert_eq!(said, ["All", "1 off", "2 off"]);
     }
 
     #[test]

@@ -95,7 +95,7 @@ const undrawn = [...asked].filter((name) => !icons.has(name)), unused = [...icon
 if (undrawn.length) throw new Error("no drawing for " + undrawn.join(" "));
 for (const name of unused) fs.rmSync(path.join(pack, "Images", name));
 console.log("pictures", asked.size, "| nobody asks for:", unused.join(" "));
-// What it says is Mako's to say, in each language. The host answers `words.js` with the one Sonari speaks.
+// What it says is Mako's to say. The host answers `words.js`.
 const words = path.join(here, "../../../../shell-core/src/i18n/inspector");
 fs.mkdirSync(path.join(pack, "Words"));
 for (const f of fs.readdirSync(words).filter((f) => f.endsWith(".json"))) {

@@ -515,7 +515,7 @@ mod tests {
         use crate::finder_fonts::Win32FontSource;
         use shell_ports::FontSourcePort;
         let dir = std::env::var_os("MAKO_SETTINGS_SNAPSHOT_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
-        let t = shell_core::i18n::sonari_strings_in(shell_core::Language::PtBr);
+        let t = shell_core::i18n::sonari_strings_in(shell_core::Language::EnUs);
         let mut tabs = shell_core::sonari::Tabs::new();
         let a = tabs.open("https://github.com/euserdeon/mako", true);
         let b = tabs.open("https://github.com/features", true);

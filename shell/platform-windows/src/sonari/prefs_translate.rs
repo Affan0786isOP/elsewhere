@@ -239,7 +239,7 @@ mod tests {
 
     fn sample(into: &str, known: &[(&str, &str, PackState)]) -> Sample {
         let mut sample = Sample::default();
-        sample.about.reader = Reader::new(Language::PtBr, "pt-BR");
+        sample.about.reader = Reader::new(Language::EnUs, "pt-BR");
         sample.set.translate.into = Some(into.to_string());
         sample.about.packs = known.iter().map(|(from, into, state)| (tongues::pack(from, into).expect("listed"), *state)).collect();
         sample
@@ -317,7 +317,7 @@ mod tests {
         let first = |speaks, windows| targets(&set, t, Reader::new(speaks, windows)).0.remove(0);
         assert_eq!(first(Language::EnUs, "ja-JP"), "Windows’ language (Japanese)");
         assert_eq!(first(Language::EnUs, "en-GB"), "Elsewhere’s language (English)");
-        assert_eq!(first(Language::PtBr, "ja-JP"), "Elsewhere’s language (Portuguese)");
+        assert_eq!(first(Language::EnUs, "ja-JP"), "Windows’ language (Japanese)");
         let mut sample = Sample::default();
         sample.about.reader = Reader::new(Language::EnUs, "ja-JP");
         let page = page(&sample.facts(t));
@@ -332,7 +332,7 @@ mod tests {
             for into in [None, Some("pt"), Some("sq")] {
                 let mut set = SonariSettings::default();
                 set.translate.into = into.map(str::to_string);
-                let (choices, now) = targets(&set, t, Reader::new(Language::PtBr, "pt-BR"));
+                let (choices, now) = targets(&set, t, Reader::new(Language::EnUs, "pt-BR"));
                 assert_eq!(now == 0, into.is_none());
                 let menu = targets_menu(&target_codes(t), &choices, now);
                 let ticked = |entries: &[GlassMenuEntry]| entries.iter().filter(|entry| matches!(entry, GlassMenuEntry::Item { checked: true, .. })).count();

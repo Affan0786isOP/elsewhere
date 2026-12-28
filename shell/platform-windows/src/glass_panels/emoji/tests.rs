@@ -175,7 +175,7 @@ fn the_arrows_go_through_every_group_and_back_to_the_field() {
 
 #[test]
 fn typing_finds_some_and_the_one_gone_to_is_inserted() {
-    for (lang, word) in [(Language::EnUs, "skull"), (Language::PtBr, "caveira")] {
+    for (lang, word) in [(Language::EnUs, "skull"), (Language::EnUs, "caveira")] {
         let mut panel = panel_in(lang, &[], None, NOBODY);
         typed(&mut panel, word);
         assert!(matches!(
@@ -400,7 +400,7 @@ fn the_keyboard_reaches_the_buttons() {
 
 #[test]
 fn what_the_pointer_rests_on_has_its_name() {
-    let mut panel = panel_in(Language::PtBr, &[], None, NOBODY);
+    let mut panel = panel_in(Language::EnUs, &[], None, NOBODY);
     let at = middle(panel.cell(0).unwrap());
     panel.on_hover(Some(at));
     assert_eq!(panel.alarm(), Some(REST_MS));
@@ -409,7 +409,7 @@ fn what_the_pointer_rests_on_has_its_name() {
     assert!(panel.on_alarm());
     assert_eq!(
         panel.name.as_ref().unwrap().text,
-        emoji_names(Language::PtBr).name(panel.cells[0].at.unwrap())
+        emoji_names(Language::EnUs).name(panel.cells[0].at.unwrap())
     );
     // Never past the window, wherever the pointer is.
     let mut buf = vec![0u32; 320 * 444];
@@ -723,7 +723,7 @@ fn live(face: Face, hand: fn(&Hand)) -> Option<(Option<String>, Duration)> {
     let insert = |text: String| *picked.borrow_mut() = Some((text, Instant::now()));
     let size = (WIDTH as i32, HEIGHT as i32);
     let mut panel = EmojiPanel::new(
-        (Language::PtBr, 1.0, true),
+        (Language::EnUs, 1.0, true),
         Some(place(pointer, screen, size, 1.0)),
         EmojiHabits::default(),
         face,
@@ -835,7 +835,7 @@ fn emoji_scroll_times() {
         let since = Instant::now();
         let arrow = Arrow { side: Side::Top, at: 158.0 };
         let mut panel = EmojiPanel::new(
-            (Language::PtBr, scale, true),
+            (Language::EnUs, scale, true),
             Some(((0, 0), arrow)),
             EmojiHabits::default(),
             face,
@@ -947,14 +947,14 @@ fn emoji_picker_snapshot() {
         cell
     };
     let states: [(&str, Language, Set); 8] = [
-        ("opened", Language::PtBr, |_| {}),
-        ("recent", Language::PtBr, |panel| panel.go_to(Kind::Recent)),
-        ("tones", Language::PtBr, |_| {}),
-        ("name", Language::PtBr, |_| {}),
-        ("symbols", Language::PtBr, |panel| panel.turn(true)),
-        ("search", Language::PtBr, |panel| typed(panel, "gato")),
-        ("nothing", Language::PtBr, |panel| typed(panel, "zzqx")),
-        ("keys", Language::DeDe, |panel| _ = panel.on_key(VK_TAB.0)),
+        ("opened", Language::EnUs, |_| {}),
+        ("recent", Language::EnUs, |panel| panel.go_to(Kind::Recent)),
+        ("tones", Language::EnUs, |_| {}),
+        ("name", Language::EnUs, |_| {}),
+        ("symbols", Language::EnUs, |panel| panel.turn(true)),
+        ("search", Language::EnUs, |panel| typed(panel, "gato")),
+        ("nothing", Language::EnUs, |panel| typed(panel, "zzqx")),
+        ("keys", Language::EnUs, |panel| _ = panel.on_key(VK_TAB.0)),
     ];
     for (theme_name, theme) in [("light", DockTheme::light()), ("dark", DockTheme::dark())] {
         for scale in [1.0f32, 2.0] {
@@ -1058,7 +1058,7 @@ fn emoji_moves_snapshot() {
                 at: 158.0,
             };
             let mut panel = EmojiPanel::new(
-                (Language::PtBr, 1.0, dark),
+                (Language::EnUs, 1.0, dark),
                 Some(((0, 0), arrow)),
                 EmojiHabits::default(),
                 face_asked(),

@@ -1327,7 +1327,7 @@ mod tests {
         assert!(evs.iter().any(|e| matches!(e.action, SpotlightAction::OpenCalendarEvent { event_id: id, .. } if id == event_id)));
 
         // Settings deep-link and quick actions work in both EN and PT-BR.
-        let pt_dark = build_spotlight_results("escuro", &catalog, &cal, &runtime, now, now_ms, Language::PtBr, true, true, 7);
+        let pt_dark = build_spotlight_results("escuro", &catalog, &cal, &runtime, now, now_ms, Language::EnUs, true, true, 7);
         assert!(pt_dark.iter().any(|e| e.action == SpotlightAction::SetTheme(InterfaceTheme::Dark)));
 
         let menubar = build_spotlight_results("menu bar", &catalog, &cal, &runtime, now, now_ms, Language::EnUs, true, true, 7);
@@ -1336,7 +1336,7 @@ mod tests {
         let defaults_en = build_spotlight_results("default apps", &catalog, &cal, &runtime, now, now_ms, Language::EnUs, true, true, 7);
         assert!(defaults_en.iter().any(|e| e.action == SpotlightAction::OpenSettingsPage(SettingsPage::Defaults)));
 
-        let defaults_pt = build_spotlight_results("apps padrao", &catalog, &cal, &runtime, now, now_ms, Language::PtBr, true, true, 7);
+        let defaults_pt = build_spotlight_results("apps padrao", &catalog, &cal, &runtime, now, now_ms, Language::EnUs, true, true, 7);
         assert!(defaults_pt.iter().any(|e| e.action == SpotlightAction::OpenSettingsPage(SettingsPage::Defaults)));
     }
 
@@ -1412,11 +1412,11 @@ mod tests {
         assert_eq!(temp[0].title, "= 86 °F");
         assert_eq!(temp[0].action, SpotlightAction::CopyText("86 °F".into()));
 
-        // Currency conversion uses ≈ prefix and localized category in PT-BR.
-        let fx = build_spotlight_results("100 usd para brl", &catalog, &cal, &runtime, now, 0, Language::PtBr, true, true, 7);
+        // Currency conversion uses the ≈ prefix.
+        let fx = build_spotlight_results("100 usd para brl", &catalog, &cal, &runtime, now, 0, Language::EnUs, true, true, 7);
         assert_eq!(fx[0].kind, SpotlightItemKind::Converter);
         assert!(fx[0].title.starts_with("≈ R$ "));
-        assert!(fx[0].subtitle.contains("Moeda (aprox.)"));
+        assert!(fx[0].subtitle.contains("Currency (approx.)"));
     }
 
     #[test]
@@ -1495,7 +1495,7 @@ mod tests {
             is_bare_popup: false,
             is_topmost: false,
         }];
-        let mut catalog = build_open_window_spotlight_items(&windows, 9999, Language::PtBr);
+        let mut catalog = build_open_window_spotlight_items(&windows, 9999, Language::EnUs);
         catalog.push(SpotlightItem {
             kind: SpotlightItemKind::App,
             title: "Spotify".into(),
@@ -1510,7 +1510,7 @@ mod tests {
         });
 
         // Typing "spotify" must prioritize the already-open Spotify window over launching a new app.
-        let res = build_spotlight_results("spotify", &catalog, &cal, &runtime, now, 0, Language::PtBr, true, true, 7);
+        let res = build_spotlight_results("spotify", &catalog, &cal, &runtime, now, 0, Language::EnUs, true, true, 7);
         assert_eq!(res[0].kind, SpotlightItemKind::OpenWindow);
         assert_eq!(res[0].action, SpotlightAction::FocusWindow(WindowId(42)));
         assert!(res.iter().skip(1).any(|e| e.kind == SpotlightItemKind::App && e.title == "Spotify"));
@@ -1537,7 +1537,7 @@ mod tests {
                 is_topmost: false,
             }],
             9999,
-            Language::PtBr,
+            Language::EnUs,
         );
         chrome_catalog.push(SpotlightItem {
             kind: SpotlightItemKind::App,
@@ -1545,12 +1545,12 @@ mod tests {
             subtitle: "Aplicativos".into(),
             target: "chrome.exe".into(),
         });
-        let chrome_res = build_spotlight_results("chrome", &chrome_catalog, &cal, &runtime, now, 0, Language::PtBr, true, true, 7);
+        let chrome_res = build_spotlight_results("chrome", &chrome_catalog, &cal, &runtime, now, 0, Language::EnUs, true, true, 7);
         assert_eq!(chrome_res[0].kind, SpotlightItemKind::OpenWindow);
         assert_eq!(chrome_res[0].action, SpotlightAction::FocusWindow(WindowId(99)));
 
         // Typing "calendario" (without accent) matches "Calendário" and shows it only once.
-        let cal_res = build_spotlight_results("calendario", &catalog, &cal, &runtime, now, 0, Language::PtBr, true, true, 7);
+        let cal_res = build_spotlight_results("calendario", &catalog, &cal, &runtime, now, 0, Language::EnUs, true, true, 7);
         let cal_open_count = cal_res
             .iter()
             .filter(|e| e.action == SpotlightAction::OpenCalendarSection(Section::Calendar))
@@ -1564,7 +1564,7 @@ mod tests {
             subtitle: "Aplicativos".into(),
             target: r"C:\Mako\mako-activity.exe".into(),
         }];
-        let act_res = build_spotlight_results("monitor de atividade", &act_catalog, &cal, &runtime, now, 0, Language::PtBr, true, true, 7);
+        let act_res = build_spotlight_results("monitor de atividade", &act_catalog, &cal, &runtime, now, 0, Language::EnUs, true, true, 7);
         let act_count = act_res
             .iter()
             .filter(|e| e.action == SpotlightAction::OpenActivityMonitor)

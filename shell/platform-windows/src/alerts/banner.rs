@@ -474,7 +474,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let fonts = Win32FontSource.load_ui_fonts();
         let mut text = TextEngine::from_system_fonts(&fonts);
-        let strings = calendar_strings(Language::PtBr);
+        let strings = calendar_strings(Language::EnUs);
         let mut reminder = alert(vec![AlertAction::Close, AlertAction::Open]);
         reminder.kind = AlertKind::Reminder;
         reminder.title = "Dentista".into();
@@ -717,7 +717,7 @@ mod tests {
 
         let fonts = Win32FontSource.load_ui_fonts();
         let mut text = TextEngine::from_system_fonts(&fonts);
-        let strings = calendar_strings(Language::PtBr);
+        let strings = calendar_strings(Language::EnUs);
         let alert = alert(vec![AlertAction::Snooze, AlertAction::Stop]);
         let mut overlay = vec![0u32; w * h];
         for dark in [false, true] {
