@@ -39,7 +39,7 @@ Keep this file true: it is what a fresh start knows of the state of things.
 - **No assistant.** One was tried in 1.3.0 and taken out at once.
 - **WebView2, not a Chromium of our own.** Building Chromium takes hours and 100 GB, and its security fixes every week. Windows does that for us.
 - **Based on Sonari**, instead of from nothing: it had the tabs, settings, blocking and AutoFill already.
-- **Updates from GitHub with a token**, not Vercel: one service less, and private.
+- **Updates from GitHub**, not Vercel: one service less. The repository is public for good (28 December 2026): GitHub builds a public one for nothing, and would not start a private one's jobs. The token stays in the program for what the owner plans later.
 - **Sync on the PC only**: Comet has no public sync, and Google's is closed to others.
 - **No way around the encryption of the other browsers' passwords**: it is there against password thieves, and programs that do it are treated as such by antivirus programs.
 

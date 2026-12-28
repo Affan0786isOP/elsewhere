@@ -1,6 +1,6 @@
 # Elsewhere: start here
 
-Elsewhere is a personal web browser for Windows 11, written in Rust, for one person: the owner of this repository. This file and `docs/` are all the technical context there is. Read this first, then the doc the task needs. The owner's wishes and decisions across projects are in their private MemoryForge repository (`docs/projects/elsewhere/README.md` there): read it when you have access, and bring it up to date after a release or a decision. This repository may be public: nothing personal from there comes here.
+Elsewhere is a personal web browser for Windows 11, written in Rust, for one person: the owner of this repository. This file and `docs/` are all the technical context there is. Read this first, then the doc the task needs. The owner's wishes and decisions across projects are in their private MemoryForge repository (`docs/projects/elsewhere/README.md` there): read it when you have access, and bring it up to date after a release or a decision. This repository is public, and stays so: nothing personal from there comes here.
 
 | Doc | Read it when |
 | --- | --- |
@@ -23,7 +23,7 @@ Elsewhere is a personal web browser for Windows 11, written in Rust, for one per
 - Everything customisable: a new feature gets a setting in the settings window.
 - Easy to extend, and the docs right: **when you change how something works, change its doc in the same commit.**
 - The bookmarks and history shared with Comet and Chrome on the same PC; passwords saved in Elsewhere.
-- Updates from GitHub releases with a personal access token. Not Vercel, not any other service: that was offered and turned down.
+- Updates from GitHub releases. The personal access token is not needed while the repository is public, but **keep all there is for it**: the owner has plans for it. Not Vercel, not any other service: that was offered and turned down.
 - The look and the controls of Comet and Chrome, in quiet glass; few buttons, one flat menu, and **no assistant or AI button**.
 - Images are the owner's: ask for one with a prompt for an image generator, do not draw it. Icons in code are fine.
 - Their e-mail address and tokens go nowhere: not in code, commits, logs, or requests.
