@@ -1,0 +1,2 @@
+# A PDF is bytes: no line end of it is to be changed on checkout.
+*.pdf binary
