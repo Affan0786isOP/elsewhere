@@ -97,14 +97,17 @@ pub(super) enum Ink {
 /// What the layout of a page goes by besides the page: how far down it is, whether there is a way up
 /// from it, whether something is looked for in all of the settings, what was done to its list and
 /// whether that can be undone, and what the window's button takes of the bar's
-/// end, in DIPs: nothing for the Marbles, which are at its start.
+/// end, in DIPs: nothing for the Marbles, which are at its start, and none in a
+/// tab, where there are no buttons.
 pub(super) struct Shape<'a> {
     pub scroll: f32,
     pub inside: bool,
     pub searching: bool,
     pub state: &'a ListState,
     pub undo: bool,
-    pub end: f32,
+    pub end: Option<f32>,
+    /// The section shown.
+    pub pane: Pane,
 }
 
 /// The pictures of a control of pictures in its rect, or the few symbols of a profile's with the

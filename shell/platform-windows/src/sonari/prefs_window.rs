@@ -1,4 +1,5 @@
-//! The settings in a window of their own: one for all the windows of Sonari, of the same size on
+//! Where the settings open: in a window of their own, or in a tab of one that browses when that was
+//! chosen (`settings_in_tab`). The window is one for all the windows of Sonari, of the same size on
 //! every section and which the user can size. It is a [`SonariApp`] as the others are, whose only tab
 //! is the settings. Here is what it does otherwise: its place and its size, what it writes, and what
 //! it leaves to the windows that browse.
@@ -14,7 +15,7 @@ use super::prefs::Pane;
 use super::prefs_form::{self, TALL, WIDTH};
 use super::prefs_places::Place;
 use super::together::{Errand, Order, monitor_at};
-use super::{Command, Damage, SonariApp, win_buttons, write_atomically};
+use super::{Command, Damage, SonariApp, Surface, win_buttons, write_atomically};
 use crate::app_window::MakoAppWindow;
 
 /// How far in from the edge the Marbles are, which are in the middle of the bar, and how tall Close is
@@ -90,7 +91,52 @@ impl SonariApp {
         self.prefs_window.is_some()
     }
 
-    /// Opens the settings at `place`, or where they were, in their window.
+    /// Whether the settings are what is in front here, in their window or in a tab.
+    pub(super) fn shows_settings(&self) -> bool {
+        self.surface() == Surface::Settings
+    }
+
+    /// Whether a tab of this window can have the settings. A private window writes none and an app's
+    /// has no tabs: asked for there, they open in one that browses.
+    fn takes_settings(&self) -> bool {
+        self.settings().settings_in_tab && !self.is_settings() && !self.private && !self.is_app()
+    }
+
+    /// Opens the settings at `place`, or where they were, in the tab that has them or in a new one.
+    pub(super) fn open_settings_tab(&mut self, window: &mut MakoAppWindow, place: Option<Place>) {
+        let is = |page: OwnPage<'_>| matches!(page, OwnPage::Settings(_));
+        let open = self.tabs.all().iter().find(|tab| own_page(&tab.url).is_some_and(is)).map(|tab| tab.url.clone());
+        let url = match place {
+            Some(place) => place.address(),
+            None => open.unwrap_or_else(|| self.shared.settings_place.borrow().address()),
+        };
+        self.open_own(window, &url, is);
+    }
+
+    /// Where the settings open was just chosen in them: they go there at once.
+    pub(super) fn move_settings(&mut self, window: &mut MakoAppWindow) {
+        if !self.is_settings() {
+            // The tab they were in opens their window as it is shown again.
+            self.show_active(window);
+        } else if self.settings().settings_in_tab {
+            // This window closes once the tab is there.
+            let (place, profile) = (Some(self.prefs_nav.place.clone()), Some(self.profile.clone()));
+            self.shared.order(Order::Settings { place, near: Some(window.window_rect()), profile });
+        }
+    }
+
+    /// The tab in front is another: what was being typed or chosen in the settings is over.
+    pub(super) fn settings_left(&mut self, window: &mut MakoAppWindow) {
+        if !self.shows_settings() {
+            self.commit_field(window);
+            self.close_picks();
+            self.stop_calls();
+            self.prefs_nav.leave_fields();
+            self.prefs_search_focused = false;
+        }
+    }
+
+    /// Opens the settings at `place`, or where they were, where they are to open.
     pub(super) fn open_settings_at(&mut self, window: &MakoAppWindow, place: Option<Place>) {
         if !self.is_settings() {
             self.shared.order(Order::Settings { place, near: Some(window.window_rect()), profile: Some(self.profile.clone()) });
@@ -171,10 +217,11 @@ impl SonariApp {
         self.save_library();
     }
 
-    /// Whether `url` is opened in another window: the settings in theirs, and all else, asked for in
+    /// Whether `url` is opened in another window: the settings in theirs, unless they have a tab, and all else, asked for in
     /// theirs, in one that browses.
     pub(super) fn opens_elsewhere(&mut self, window: &MakoAppWindow, url: &str) -> bool {
         match settings_asked(url) {
+            Some(_) if self.takes_settings() && own_page(url).is_some() => return false,
             Some(place) => self.open_settings_at(window, place),
             None if self.is_settings() => self.send(Errand::Page(url.to_string())),
             None => return false,
@@ -185,7 +232,7 @@ impl SonariApp {
     /// Tab `id` comes to the front with the settings in it, from when they had a tab: they open, and
     /// it is a Start Page.
     pub(super) fn settle_settings_tab(&mut self, window: &MakoAppWindow, id: u64) {
-        if self.is_settings() {
+        if self.is_settings() || self.takes_settings() {
             return;
         }
         let Some(place) = self.tabs.get(id).and_then(|tab| settings_asked(&tab.url)) else {

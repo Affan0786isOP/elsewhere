@@ -82,7 +82,7 @@ fn the_settings() {
         let state = ListState::default();
         let tall = 2600.0;
         let area = RectF::new(0.0, 0.0, WIDTH, tall);
-        let shape = Shape { scroll: 0.0, inside: false, searching: false, state: &state, undo: false, end: 46.0 };
+        let shape = Shape { scroll: 0.0, inside: false, searching: false, state: &state, undo: false, pane: super::prefs::Pane::General, end: Some(46.0) };
         let geom = prefs_form::lay_out(&mut scene.text, area, 1.0, &page, &shape, t);
         let (icons, search) = (std::collections::HashMap::new(), TextField::new("", 10));
         let view = PrefsView { update_waits: update.is_waiting(), ..at_rest(pane, &page, &geom, &state, &search, &icons, t) };

@@ -263,7 +263,7 @@ impl SonariApp {
     /// Brings out the balloon of `of` from `anchor` in the window, for the profile on the `sheet` in
     /// front or for the one whose page is shown. With `keys` the keyboard is on the chosen one.
     pub(super) fn open_picks(&mut self, of: Of, anchor: RectF, chosen: usize, sheet: bool, keys: bool) {
-        if !self.is_settings() {
+        if !self.shows_settings() {
             return;
         }
         let room = (self.width as i32, self.height as i32, self.scale);

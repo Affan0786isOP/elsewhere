@@ -129,7 +129,7 @@ impl<'a> Shot<'a> {
     pub(super) fn placed(&self, scene: &mut Scene, t: &'static SonariStrings, area: RectF, s: f32) -> (Page, PrefsGeom) {
         let page = self.page(t);
         let searching = !self.query.is_empty();
-        let shape = Shape { scroll: self.scroll, inside: !searching && self.place.up().is_some(), searching, state: &self.state, undo: self.undo, end: 46.0 };
+        let shape = Shape { scroll: self.scroll, inside: !searching && self.place.up().is_some(), searching, state: &self.state, undo: self.undo, pane: self.place.pane(), end: Some(46.0) };
         let geom = prefs_form::lay_out(&mut scene.text, area, s, &page, &shape, t);
         (page, geom)
     }

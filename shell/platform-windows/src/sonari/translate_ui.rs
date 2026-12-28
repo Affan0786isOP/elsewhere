@@ -468,8 +468,11 @@ impl SonariApp {
         if std::mem::replace(&mut self.translation.changes, changes) == changes {
             return;
         }
+        if self.shows_settings() {
+            self.packs_changed_in_prefs();
+        }
         if self.is_settings() {
-            return self.packs_changed_in_prefs();
+            return;
         }
         if self.welcome.open() {
             self.list_dirty = true;

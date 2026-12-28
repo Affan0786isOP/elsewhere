@@ -546,11 +546,14 @@ fn kept_preferences() -> SonariPreferences {
     raw.ok().and_then(|raw| SonariPreferences::from_json(&raw)).unwrap_or_default()
 }
 
-/// The settings at `place`, or where they were, in front: there is one window of them, opened now when
-/// there is none, on the display `near` is on.
+/// The settings at `place`, or where they were, in front: in a tab of the window last used of
+/// `profile` when they open in one; or in the one window of them, opened now when there is none, on the
+/// display `near` is on.
 fn show_settings(shared: &Rc<Shared>, place: Option<Place>, near: Option<ScreenRect>, profile: Option<String>, windows: &mut Vec<Window>) -> Result<(), PortError> {
     let profile = profile.or_else(|| last_used(windows)?.with(|_, app| app.profile.clone()));
-    if let Some(window) = the_settings(windows) {
+    let set = kept_preferences().settings;
+    let in_tab = set.settings_in_tab;
+    if let Some(window) = the_settings(windows).filter(|_| !in_tab) {
         window.with(|window, app| {
             if let Some(profile) = &profile {
                 app.settings_of(profile);
@@ -559,6 +562,27 @@ fn show_settings(shared: &Rc<Shared>, place: Option<Place>, near: Option<ScreenR
             app.paint(window);
             window.focus_and_restore();
         });
+        return Ok(());
+    }
+    if in_tab {
+        // An app with a login of its own is of no profile that has windows.
+        let known = profile.as_deref().and_then(|id| set.profiles.get(id));
+        let id = known.map_or(shell_core::sonari::profiles::FIRST, |profile| profile.id.as_str());
+        if let Some(window) = last_used_of(windows, Some(id)) {
+            window.with(|window, app| {
+                app.open_settings_tab(window, place);
+                app.paint(window);
+                window.focus_and_restore();
+            });
+        } else {
+            let place = place.unwrap_or_else(|| shared.settings_place.borrow().clone());
+            show_in(shared, id, vec![place.address()], windows)?;
+        }
+        // Their window, when they were just moved out of it.
+        if let Some(window) = the_settings(windows) {
+            window.with(|window, app| app.leave(window));
+        }
+        shared.pages.set(0);
         return Ok(());
     }
     let near = near.or_else(|| last_used(windows)?.with(|window, _| window.window_rect()));
@@ -778,9 +802,10 @@ fn sync(shared: &Shared, windows: &[Window]) {
 /// The settings, while they are open, know the pages the other windows show.
 fn tell_pages(shared: &Shared, windows: &[Window]) {
     use std::hash::{Hash, Hasher};
-    let Some(settings) = the_settings(windows) else {
+    let shown: Vec<&Window> = windows.iter().filter(|w| !w.is_leaving() && w.with(|_, app| app.shows_settings()) == Some(true)).collect();
+    if shown.is_empty() {
         return;
-    };
+    }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     let open = || windows.iter().filter(|w| browses_openly(w));
     for window in open() {
@@ -796,10 +821,12 @@ fn tell_pages(shared: &Shared, windows: &[Window]) {
     let front = last_used(windows).and_then(|w| w.with(|_, app| app.pages_open().1)).flatten();
     let before = (shared.open_sites.replace(sites), shared.front_page.replace(front));
     if (&before.0, &before.1) != (&*shared.open_sites.borrow(), &*shared.front_page.borrow()) {
-        settings.with(|window, app| {
-            app.pages_changed();
-            app.paint(window);
-        });
+        for settings in shown {
+            settings.with(|window, app| {
+                app.pages_changed();
+                app.paint(window);
+            });
+        }
     }
 }
 

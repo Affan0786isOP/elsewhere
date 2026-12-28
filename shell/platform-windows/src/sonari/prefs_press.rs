@@ -97,6 +97,9 @@ impl SonariApp {
         }
         if self.choose_pref(key, n) {
             self.settings_changed(window);
+            if key == Key::SettingsIn {
+                self.move_settings(window);
+            }
         }
     }
 

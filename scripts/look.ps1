@@ -259,3 +259,15 @@ Start-Elsewhere
 Start-Sleep 8
 Save-Settings "light"
 Stop-Process -Id $app.Id -Force
+Start-Sleep 3
+# And in a tab, as Chrome has them.
+$all = Get-Content $kept -Raw | ConvertFrom-Json -AsHashtable
+$all["settings"]["settings_in_tab"] = $true
+$all | ConvertTo-Json -Depth 50 | Set-Content $kept -Encoding utf8NoBOM
+Start-Elsewhere
+Start-Sleep 8
+[System.Windows.Forms.SendKeys]::SendWait("^,")
+Start-Sleep 3
+Save-Screen "light-settings-in-a-tab"
+Assert-Open "with the settings in a tab"
+Stop-Process -Id $app.Id -Force

@@ -229,11 +229,28 @@ impl SonariApp {
             Place::Profile(id) | Place::ProfileExtensions(id) => !all.several() || all.get(id).is_none(),
             _ => false,
         };
-        if gone { Place::Pane(place.pane()) } else { place }
+        match place {
+            place if gone => Place::Pane(place.pane()),
+            // A window that browses only has the extensions of its own profile.
+            Place::ProfileExtensions(id) if self.is_elsewhere(&id) => Place::Profile(id),
+            place => place,
+        }
+    }
+
+    /// Whether what profile `id` has is not in this window: the settings are in a tab of one of
+    /// another. Their own window turns to any.
+    fn is_elsewhere(&self, id: &str) -> bool {
+        !self.is_settings() && self.profile != id
     }
 
     /// Goes to `place`, chosen on the page: Back returns to where it was.
     pub(super) fn go_to(&mut self, place: Place) {
+        if let Place::ProfileExtensions(id) = &place
+            && self.is_elsewhere(id)
+        {
+            let profile = Some(id.clone());
+            return self.shared.order(Order::Settings { place: Some(place), near: None, profile });
+        }
         let place = self.settled(place);
         let query = self.prefs_search.text().to_string();
         if query.is_empty() && place == self.prefs_nav.place {
@@ -287,6 +304,9 @@ impl SonariApp {
         {
             tab.url = address;
         }
+        if !self.is_settings() {
+            self.shared.settings_place.replace(self.prefs_nav.place.clone());
+        }
         self.mark_chrome();
         self.damage.mark(Damage::Full);
     }
@@ -321,6 +341,7 @@ impl SonariApp {
     /// Reads what the place shows that is not in the settings.
     fn read_place(&mut self) {
         self.prefs_nav.data = SiteData::Unknown;
+        self.about.page_open = self.shared.front_page.borrow().is_some();
         match &self.prefs_nav.place {
             Place::Sites | Place::Topic(_) => self.prefs_nav.visits = visits_by_site(&self.library.history),
             Place::Pane(Pane::AutoFill) | Place::Kept(_) => self.forms.refresh(),
@@ -494,7 +515,9 @@ impl SonariApp {
             searching: looks,
             state: &nav.state,
             undo: nav.undo.is_some(),
-            end: super::win_buttons::room(self.prefs.settings.window_buttons, true),
+            pane: self.pane(),
+            // In a tab the window's buttons are not here.
+            end: self.is_settings().then(|| super::win_buttons::room(self.prefs.settings.window_buttons, true)),
         };
         let mut geom = prefs_form::lay_out(&mut self.scene.text, self.layout.page, s, page, &shape, t);
         let slide = self.prefs_nav.slide.value;

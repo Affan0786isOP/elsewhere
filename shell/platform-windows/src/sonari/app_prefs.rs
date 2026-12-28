@@ -259,7 +259,7 @@ impl SonariApp {
         let key = (wparam & 0xFFFF) as u16;
         match msg {
             WM_SYSKEYDOWN if (self.about.app_keys != KeysAsk::No || self.about.keys_asked.is_some()) && !matches!(key, F4 | vk::SPACE | vk::TAB) => Some(Some(key)),
-            WM_SYSCHAR if (self.pane() == Pane::Apps || self.prefs_nav.place == Place::Keys) && self.is_settings() && wparam != usize::from(b' ') => Some(None),
+            WM_SYSCHAR if (self.pane() == Pane::Apps || self.prefs_nav.place == Place::Keys) && self.shows_settings() && wparam != usize::from(b' ') => Some(None),
             _ => None,
         }
     }

@@ -1392,9 +1392,8 @@ impl SonariApp {
         match self.tabs.get(id).and_then(|t| own_page(&t.url)) {
             Some(OwnPage::NewTab) if self.private => Surface::Private,
             Some(OwnPage::NewTab) => Surface::Start,
-            // A tab kept from when the settings had one: a Start Page as soon as it is shown.
             Some(OwnPage::Settings(_)) if self.private => Surface::Private,
-            Some(OwnPage::Settings(_)) => Surface::Start,
+            Some(OwnPage::Settings(_)) => Surface::Settings,
             Some(OwnPage::Downloads) => Surface::Downloads,
             Some(OwnPage::History) => Surface::History,
             Some(OwnPage::Favorites(_)) => Surface::Favorites,
@@ -2380,6 +2379,7 @@ impl SonariApp {
         self.close_favorites_menu();
         self.close_privacy();
         self.drop_nothing();
+        self.settings_left(window);
         self.sync_pane_from_url();
         if self.surface() == Surface::Downloads {
             self.look_for_downloads();
@@ -5402,8 +5402,10 @@ impl SonariApp {
                         &palette,
                         s,
                     );
-                    let lights = Lights { state: self.chrome_state, anim: self.chrome_anim.snapshot() };
-                    self.scene.draw_lights(&mut canvas, &self.layout.lights, &lights, &palette);
+                    if self.prefs_window.is_some() {
+                        let lights = Lights { state: self.chrome_state, anim: self.chrome_anim.snapshot() };
+                        self.scene.draw_lights(&mut canvas, &self.layout.lights, &lights, &palette);
+                    }
                 }
                 _ => {}
             }
@@ -5881,7 +5883,9 @@ fn open_window(
     // The tab that was in front, of a window that opens again.
     let had_front = again.is_some();
     let mut again = *again.unwrap_or_default();
-    prefs_window::without_settings(&mut again.window, pinned.len());
+    if !prefs.settings.settings_in_tab {
+        prefs_window::without_settings(&mut again.window, pinned.len());
+    }
     let front = had_front.then_some(again.window.front);
     prefs.session_group = again.window.group;
     let number = shared.next_tabs();
@@ -6286,9 +6290,9 @@ impl SonariApp {
             self.library.downloads.prune(kept, now_secs(), true);
             self.library_dirty = true;
         }
+        // The keys that call the apps work again, also when some were being chosen.
+        self.stop_calls();
         if self.is_settings() {
-            // The keys that call the apps work again, also when some were being chosen.
-            self.stop_calls();
             self.persist(window);
             self.shared.settings_place.replace(self.prefs_nav.place.clone());
             self.web.close_all();

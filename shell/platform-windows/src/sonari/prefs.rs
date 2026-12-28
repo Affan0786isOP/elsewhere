@@ -260,6 +260,8 @@ pub(super) enum Key {
     Import,
     ImportPasswords,
     BrowserSync,
+    /// Whether they open in a window of their own or in a tab.
+    SettingsIn,
     SyncFolder,
     UpdateToken,
     TokenPage,
@@ -840,6 +842,7 @@ pub(super) fn groups(
                     "",
                     vec![
                         button(Key::DefaultBrowser, t.default_browser, t.make_default).noted(t.note_default),
+                        choice(Key::SettingsIn, t.settings_in, &[t.settings_in_window, t.settings_in_tab], usize::from(set.settings_in_tab)),
                         opens(info(t.keys_title, ""), Place::Keys),
                     ],
                 ),
@@ -1268,6 +1271,7 @@ fn pick<T: Copy>(all: &[T], index: usize) -> Option<T> {
 pub(super) fn set_choice(set: &mut SonariSettings, key: Key, index: usize) {
     let perm = pick(&Permission::ALL, index).unwrap_or_default();
     match key {
+        Key::SettingsIn => set.settings_in_tab = index == 1,
         Key::OpensWith => set.opens_with = pick(&OPENS, index).unwrap_or_default(),
         Key::NewWindows => set.new_windows = pick(&NEW_PAGES, index).unwrap_or_default(),
         Key::NewTabs => set.new_tabs = pick(&NEW_PAGES, index).unwrap_or_default(),
@@ -1458,7 +1462,7 @@ pub(super) mod tests {
             Key::BlockTrackers, Key::BlockAds, Key::CloseNotices, Key::PrivacyReport, Key::SafeBrowsing, Key::HttpsFirst, Key::JavaScript, Key::Certificates, Key::Import, Key::MemorySaver,
             Key::DownloadsShowDone, Key::DownloadsInParts, Key::DownloadsKept, Key::OpenSafe, Key::AppLanguage, Key::PageLanguage, Key::HardwareAcceleration, Key::Proxy,
             Key::Develop, Key::UserAgent, Key::Reset, Key::StartBackground, Key::StartSoft, Key::StartMonitor, Key::StartFavorites, Key::Colours, Key::ReduceMotion, Key::UpdateNow, Key::AutoUpdate, Key::UpdateNotes,
-            Key::BrowserSync, Key::SyncFolder, Key::StartFolder, Key::StartPicture, Key::ProfileStart, Key::OfflineReading, Key::PreloadTop, Key::QuickSearch, Key::PrivateSame,
+            Key::BrowserSync, Key::SettingsIn, Key::SyncFolder, Key::StartFolder, Key::StartPicture, Key::ProfileStart, Key::OfflineReading, Key::PreloadTop, Key::QuickSearch, Key::PrivateSame,
             Key::PrivateEngine, Key::CloseTabs, Key::ReduceMotion, Key::LeastFontOn, Key::LeastFont, Key::StyleSheet, Key::LockPrivate, Key::BlockCookies, Key::Images, Key::Sound,
             Key::ImportPasswords, Key::TranslateOffer, Key::PageZoom, Key::Camera, Key::ExtStore, Key::ExtPackage, Key::ExtFolder, Key::App(AppKey::New),
         ] {

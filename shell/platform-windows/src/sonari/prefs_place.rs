@@ -70,7 +70,11 @@ fn place_nav(g: &mut PrefsGeom, area: RectF, shape: &Shape<'_>, s: f32) {
     let chrome = px(CHROME);
     g.nav = RectF::new(area.x, area.y, wide, area.height);
 
-    let (first, last) = if shape.end > 0.0 { (0.0, px(shape.end)) } else { (px(MARBLES), 0.0) };
+    let (first, last) = match shape.end {
+        None => (0.0, 0.0),
+        Some(end) if end > 0.0 => (0.0, px(end)),
+        Some(_) => (px(MARBLES), 0.0),
+    };
     if !g.rail {
         let x = area.x + first.max(px(NAV_IN * 2.0));
         g.title = RectF::new(x, area.y, (area.x + wide - x - px(NAV_IN)).max(0.0), chrome);
@@ -95,6 +99,20 @@ fn place_nav(g: &mut PrefsGeom, area: RectF, shape: &Shape<'_>, s: f32) {
         }
         g.panes.push((pane, RectF::new(area.x + px(NAV_IN), y, wide - px(NAV_IN * 2.0), tall)));
         y += tall;
+    }
+    // In a very low window there is not room for all: those around the one shown are there, and
+    // choosing the last of them brings the next.
+    let bottom = area.bottom() - foot;
+    let over = y - bottom;
+    if over > 0.0 {
+        let on = g.panes.iter().find(|(pane, _)| *pane == shape.pane).map_or(top, |(_, rect)| rect.center_y());
+        let up = (on - (top + bottom) * 0.5).clamp(0.0, over).round();
+        let there = |rect: &mut RectF| {
+            rect.y -= up;
+            rect.y >= top && rect.bottom() <= bottom + 0.5
+        };
+        g.panes.retain_mut(|(_, rect)| there(rect));
+        g.breaks.retain_mut(there);
     }
     g.content = RectF::new(area.x + wide, area.y + chrome, area.width - wide, (area.height - chrome).max(0.0));
 }
@@ -251,7 +269,7 @@ mod tests {
         for (w, h) in [(WIDTH, TALL), (1600.0, 1000.0), (NAMED_FROM, LEAST.1), LEAST] {
             for (s, buttons) in [(1.0f32, WindowButtons::Windows), (1.25, WindowButtons::Marbles), (1.5, WindowButtons::Windows), (2.0, WindowButtons::Marbles)] {
                 let area = RectF::new(0.0, 0.0, (w * s).round(), (h * s).round());
-                let shape = Shape { scroll: 0.0, inside: false, searching: false, state: &state, undo: false, end: room(buttons, true) };
+                let shape = Shape { scroll: 0.0, inside: false, searching: false, state: &state, undo: false, pane: Pane::General, end: Some(room(buttons, true)) };
                 let geom = lay_out(&mut scene.text, area, s, &page, &shape, sonari_strings_in(Language::EnUs));
                 assert_eq!(geom.rail, w < NAMED_FROM, "{w}");
                 assert!(geom.panes.windows(2).all(|two| two[0].1.bottom() <= two[1].1.y), "{w} {h} {s}");
@@ -259,7 +277,7 @@ mod tests {
                 assert!(last.bottom() <= area.bottom(), "{w} {h} {s}: {last:?}");
                 assert!(geom.content.x >= geom.nav.right() && geom.search.x >= geom.content.x);
                 assert!(geom.search.width >= 300.0 * s && geom.search.bottom() <= geom.content.y);
-                assert!(geom.search.right() < area.right() - shape.end * s, "clear of the window's button");
+                assert!(geom.search.right() < area.right() - room(buttons, true) * s, "clear of the window's button");
                 for &(pane, rect) in &geom.panes {
                     assert_eq!(geom.hit_on(&page, false, rect.center_x(), rect.center_y()), Some(PrefHit::Pane(pane)));
                 }
@@ -273,6 +291,29 @@ mod tests {
                         assert!(wide <= room, "{lang:?} {s} {label}: {wide} in {room}");
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn in_a_low_tab_the_sections_about_the_one_shown_are_there_and_the_next_can_be_reached() {
+        let mut scene = Scene::new(&Win32FontSource.load_ui_fonts());
+        let (state, page) = (ListState::default(), Page::default());
+        for s in [1.0f32, 1.5, 2.0] {
+            // The page of the least window that browses, beside its sidebar and under its toolbar.
+            let area = RectF::new((180.0 * s).round(), (92.0 * s).round(), (380.0 * s).round(), (288.0 * s).round());
+            let mut at = |pane: Pane| {
+                let shape = Shape { scroll: 0.0, inside: false, searching: false, state: &state, undo: false, pane, end: None };
+                lay_out(&mut scene.text, area, s, &page, &shape, sonari_strings_in(Language::EnUs))
+            };
+            for (n, &pane) in Pane::ALL.iter().enumerate() {
+                let geom = at(pane);
+                let there: Vec<Pane> = geom.panes.iter().map(|&(pane, _)| pane).collect();
+                assert!(there.contains(&pane), "{pane:?} is shown and not among {there:?}");
+                assert!(n == 0 || there.contains(&Pane::ALL[n - 1]), "the one before {pane:?}");
+                assert!(Pane::ALL.get(n + 1).is_none_or(|next| there.contains(next)), "the one after {pane:?}");
+                assert!(geom.panes.iter().all(|(_, rect)| rect.x >= area.x && rect.y >= geom.content.y && rect.bottom() <= area.bottom()));
+                assert!(geom.search.x >= geom.content.x && geom.search.right() <= area.right() && geom.search.width >= 200.0 * s);
             }
         }
     }
