@@ -150,6 +150,7 @@ impl GlassLayer {
     /// shows again what it is given next.
     pub(super) fn renew(&mut self, ctx: Option<Arc<DCompContext>>) {
         self.veil = None;
+        self.mixed = Vec::new();
         let mut pane = self.pane.borrow_mut();
         pane.let_go();
         pane.ctx = ctx;
@@ -190,6 +191,7 @@ impl GlassLayer {
     pub(super) fn show(&mut self, x: i32, y: i32, width: u32, height: u32, pixels: &[u32]) -> windows::core::Result<()> {
         self.pane.borrow_mut().leave(self.animated);
         self.veil = None;
+        self.mixed = Vec::new();
         self.plain.set_grows(true);
         self.plain.show(x, y, width, height, pixels)
     }
@@ -212,6 +214,7 @@ impl GlassLayer {
         self.veil = None;
         if shown {
             self.plain.hide();
+            self.mixed = Vec::new();
             return Ok(());
         }
         self.pane.borrow_mut().leave(false);
@@ -261,6 +264,7 @@ impl GlassLayer {
     /// Hides the layer: it fades out, then shows nothing.
     pub(super) fn hide(&mut self) {
         self.veil = None;
+        self.mixed = Vec::new();
         self.plain.hide();
         self.pane.borrow_mut().leave(self.animated);
     }
@@ -268,6 +272,7 @@ impl GlassLayer {
     /// Hides the layer at once to the eye, as what turns from it comes over it.
     pub(super) fn give_way(&mut self) {
         self.veil = None;
+        self.mixed = Vec::new();
         self.plain.give_way();
         self.pane.borrow_mut().leave(false);
     }
@@ -453,9 +458,13 @@ impl Drawn {
     fn take(&mut self, place: Place, pixels: &[u32], body: RectF) -> ScreenRect {
         let was = std::mem::take(&mut self.inked);
         let row = self.size.0 as usize;
-        for y in was.y..was.bottom() {
-            let from = y as usize * row;
-            self.ink[from + was.x as usize..from + was.right() as usize].fill(0);
+        if self.ink.is_empty() {
+            self.ink.resize(row * self.size.1 as usize, 0);
+        } else {
+            for y in was.y..was.bottom() {
+                let from = y as usize * row;
+                self.ink[from + was.x as usize..from + was.right() as usize].fill(0);
+            }
         }
         let on = RectF::new(body.x - self.at.0 as f32, body.y - self.at.1 as f32, body.width, body.height);
         let mut part = pixels_of(on, self.size);
@@ -698,6 +707,8 @@ impl Pane {
         if std::mem::take(&mut drawn.shown) {
             // It would come up the next time with the last it showed.
             let _ = drawn.shader.present_nothing();
+            // Keep `inked` so the next `take` clears the stale region on the overlay texture.
+            drawn.ink = Vec::new();
             // SAFETY: This thread's own window, and a timer of it.
             unsafe {
                 let _ = ShowWindow(drawn.hwnd.0, SW_HIDE);
