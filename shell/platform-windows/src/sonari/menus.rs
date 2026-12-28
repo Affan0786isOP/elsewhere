@@ -1251,7 +1251,7 @@ mod tests {
         );
         assert_eq!(
             acts(t.menu_look),
-            [Action::ToggleSidebar, Action::ToggleFavoritesBar, Action::ToggleStatusBar, Action::ShowFavorites, Action::Run(Command::ShowDownloads), Action::PrivacyReport]
+            [Action::ToggleSidebar, Action::ToggleFavoritesBar, Action::ToggleStatusBar, Action::Run(Command::FullScreen), Action::ShowFavorites, Action::Run(Command::ShowDownloads), Action::PrivacyReport]
         );
         let develop = within(&b, Some(t.menu_develop));
         assert_eq!(

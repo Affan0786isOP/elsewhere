@@ -7,13 +7,14 @@ Keep this file true: it is what a fresh start knows of the state of things.
 - Starts, shows the Start Page with the owner's sky and icon, opens pages, closes cleanly.
 - Sync: answers what the extension asks, keeps the bookmark, refuses who lacks the secret (`look.ps1`); the extension itself in a real Chromium against the same merge code (`tools/sync-test`).
 - A password is offered to be saved after signing in, and is filled in the next time (`try-ui.ps1`).
+- The Chrome Web Store's own button adds the Claude extension, and its button opens its side panel as far as signing in (`store-*`).
+- F11 gives the page the whole display and back (`whole-*`).
 - uBlock Origin Lite is added from the Chrome Web Store with **Add** in the address field, and is there after a restart.
 - Updates: each release job sees the release before update itself with a token.
 - Measured on the slow machine of Actions, which has no graphics card: a window after 0.9 s (1.6 s the first time ever), 0.0 to 0.4% of a processor at rest, about 110 MB for Elsewhere itself and 550 MB with the engine and 6 tabs. Compare with the `MEASURED` lines of a run before and after a change.
 
 ## Being worked on (28 December 2026)
 
-- 1.3.2: the above, the Chrome Web Store's own button (what it asked was lost on the way to AutoFill), side panels of extensions, F11 for full screen (`whole-*` screenshots). The scripts press that button on Claude's page: look at the `store-*` screenshots.
 - After it, each on a branch of its own: a toolbar whose buttons can be hidden and arranged, and a new settings screen.
 
 ## Never tried
