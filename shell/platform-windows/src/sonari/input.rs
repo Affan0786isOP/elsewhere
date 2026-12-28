@@ -1562,8 +1562,11 @@ impl AppWindowHandler for SonariApp {
             AppWindowEvent::Minimized => {
                 self.minimized = true;
                 self.place_page();
-                // Release the CPU framebuffer while minimized; reallocated cleanly on restore.
+                // Release the CPU framebuffer and prepared Start Page while minimized;
+                // both are rebuilt cleanly on restore.
                 self.frame = Vec::new();
+                self.start_shot = None;
+                self.start_due = true;
                 self.damage.mark(Damage::Full);
             }
             AppWindowEvent::Resized {
