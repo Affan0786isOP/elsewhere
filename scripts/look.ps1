@@ -227,4 +227,35 @@ foreach ($f in 8, 16) { [Look.Win]::mouse_event($f, 0, 0, 0, [UIntPtr]::Zero); S
 Start-Sleep 2
 Save-Screen "toolbar-4-its-menu"
 Assert-Open "with the toolbar's menu"
+
+# The settings, dark and light, by keys alone: Ctrl+Tab goes to the next section.
+function Save-Settings([string]$Look) {
+    [System.Windows.Forms.SendKeys]::SendWait("^,")
+    Start-Sleep 3
+    Save-Screen "$Look-settings-general"
+    1..5 | ForEach-Object { [System.Windows.Forms.SendKeys]::SendWait("^{TAB}"); Start-Sleep -Milliseconds 300 }
+    Start-Sleep 1
+    Save-Screen "$Look-settings-appearance"
+    [System.Windows.Forms.SendKeys]::SendWait("^{TAB}")
+    Start-Sleep 1
+    Save-Screen "$Look-settings-tabs"
+    Assert-Open "in the settings"
+}
+Stop-Process -Id $app.Id -Force
+Start-Sleep 3
+$all = Get-Content $kept -Raw | ConvertFrom-Json -AsHashtable
+$all["settings"].Remove("toolbar")
+foreach ($button in "show_home_button", "favorites_button", "privacy_button") { $all["settings"].Remove($button) }
+$all | ConvertTo-Json -Depth 50 | Set-Content $kept -Encoding utf8NoBOM
+Start-Elsewhere
+Start-Sleep 5
+Save-Settings "dark"
+Stop-Process -Id $app.Id -Force
+Start-Sleep 3
+$all = Get-Content $kept -Raw | ConvertFrom-Json -AsHashtable
+$all["settings"]["theme"] = "Light"
+$all | ConvertTo-Json -Depth 50 | Set-Content $kept -Encoding utf8NoBOM
+Start-Elsewhere
+Start-Sleep 8
+Save-Settings "light"
 Stop-Process -Id $app.Id -Force
