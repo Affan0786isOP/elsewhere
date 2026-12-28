@@ -1,5 +1,5 @@
-//! Sonari's settings (`mako://settings`, also `chrome://settings`): a window of their own with a
-//! row of sections over it, as Safari's, and every option of Chrome's, Safari's and Sonari's in
+//! Sonari's settings (`mako://settings`, also `chrome://settings`): a window of their own with the
+//! sections down its left side, where who comes from Chrome looks for them, and every option in
 //! them. What each section has is here; the lists and the pages inside them are in
 //! `prefs_lists.rs`, and where everything goes and how it looks in `prefs_form.rs`.
 
@@ -10,7 +10,7 @@ use shell_core::SonariStrings;
 use shell_core::i18n::fill;
 use shell_core::sonari::downloads::format_size;
 use shell_core::sonari::groups::GroupId;
-use shell_core::sonari::profiles::{Symbol, Tint};
+use shell_core::sonari::profiles::{self, Profile, Symbol, Tint};
 use shell_core::sonari::settings::{
     AutoPlay, CaptureKeys, CapturePaper, CapturePlace, CloseTabs, Colours, DownloadsKept, FONT_SIZES, HistoryKept, MemorySaver, NewPage, OpensWith, PAGE_LANGUAGES,
     PagesInTabs, Permission, PermissionKind, PopUps, SearchEngine, SonariSettings, StartBackground, TabLayout, ThemeChoice, WindowButtons,
@@ -19,29 +19,35 @@ use shell_core::sonari::settings::{
 use shell_core::sonari::site_list::Topic;
 use shell_core::sonari::translate::{Pack, Reader};
 use shell_core::sonari::update::{Stage, Trouble};
-use shell_core::sonari::web_apps::WebApp;
+use shell_core::sonari::web_apps::{self, WebApp};
 
 use super::language::language_name;
 use super::prefs_list::ListHit;
-use super::prefs_lists::of_topic;
+use super::prefs_lists::{RowMark, of_topic, profile_name, topic_label};
 use super::prefs_places::{Kept, Place};
 use super::profile_picks::{MARK, MARK_IN, MARK_STEP, ON_LINE, WELL};
 use super::translate_packs::PackState;
 
-/// A section of the settings: Safari's, in its order, with the two of Sonari's own.
+/// A section of the settings, in the order of the column: what concerns the person, how the browser
+/// looks and behaves, and what is added to it or hardly ever touched.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub(super) enum Pane {
     #[default]
     General,
-    Appearance,
-    Tabs,
+    /// The profiles, and what comes from other browsers.
+    Profiles,
+    /// The passwords, and the forms.
     AutoFill,
-    Passwords,
-    Search,
-    Security,
+    /// The data kept, who follows, and what is dangerous.
     Privacy,
     Websites,
-    Profiles,
+    Appearance,
+    Tabs,
+    Search,
+    Downloads,
+    Languages,
+    Accessibility,
+    Performance,
     Extensions,
     /// The sites that are apps.
     Apps,
@@ -50,35 +56,44 @@ pub(super) enum Pane {
 }
 
 impl Pane {
-    pub(super) const ALL: [Self; 14] = [
+    pub(super) const ALL: [Self; 16] = [
         Self::General,
-        Self::Appearance,
-        Self::Tabs,
+        Self::Profiles,
         Self::AutoFill,
-        Self::Passwords,
-        Self::Search,
-        Self::Security,
         Self::Privacy,
         Self::Websites,
-        Self::Profiles,
+        Self::Appearance,
+        Self::Tabs,
+        Self::Search,
+        Self::Downloads,
+        Self::Languages,
+        Self::Accessibility,
+        Self::Performance,
         Self::Extensions,
         Self::Apps,
         Self::Advanced,
         Self::About,
     ];
 
+    /// The first of a part of the column, with a line over it.
+    pub(super) fn starts_a_part(self) -> bool {
+        matches!(self, Self::Appearance | Self::Extensions)
+    }
+
     pub(super) fn label(self, t: &SonariStrings) -> &'static str {
         match self {
             Self::General => t.pane_general,
+            Self::Profiles => t.nav_profiles,
+            Self::AutoFill => t.nav_autofill,
+            Self::Privacy => t.nav_privacy,
+            Self::Websites => t.pane_websites,
             Self::Appearance => t.sec_appearance,
             Self::Tabs => t.pane_tabs,
-            Self::AutoFill => t.pane_autofill,
-            Self::Passwords => t.pane_passwords,
             Self::Search => t.pane_search,
-            Self::Security => t.pane_security,
-            Self::Privacy => t.pane_privacy,
-            Self::Websites => t.pane_websites,
-            Self::Profiles => t.pane_profiles,
+            Self::Downloads => t.sec_downloads,
+            Self::Languages => t.sec_languages,
+            Self::Accessibility => t.sec_accessibility,
+            Self::Performance => t.sec_performance,
             Self::Extensions => t.pane_extensions,
             Self::Apps => t.pane_apps,
             Self::Advanced => t.pane_advanced,
@@ -93,9 +108,11 @@ impl Pane {
             Self::Appearance => "appearance",
             Self::Tabs => "tabs",
             Self::AutoFill => "autofill",
-            Self::Passwords => "passwords",
             Self::Search => "search",
-            Self::Security => "security",
+            Self::Downloads => "downloads",
+            Self::Languages => "languages",
+            Self::Accessibility => "accessibility",
+            Self::Performance => "performance",
             Self::Privacy => "privacy",
             Self::Websites => "content",
             Self::Profiles => "profiles",
@@ -106,8 +123,8 @@ impl Pane {
         }
     }
 
-    /// The section an address names, with Chrome's names for them too, and those Sonari's sections
-    /// had before they were as Safari's.
+    /// The section an address names, with Chrome's names for them too, and those of sections there
+    /// were before.
     pub(super) fn from_slug(slug: &str) -> Option<Self> {
         let slug = slug
             .split(['/', '?', '#'])
@@ -115,19 +132,21 @@ impl Pane {
             .unwrap_or(slug)
             .to_ascii_lowercase();
         Some(match slug.as_str() {
-            "general" | "onstartup" | "defaultbrowser" | "syncsetup" | "downloads" | "importdata" => Self::General,
-            "appearance" | "fonts" | "languages" | "accessibility" => Self::Appearance,
-            "tabs" | "performance" => Self::Tabs,
-            "autofill" | "payments" | "addresses" => Self::AutoFill,
-            "passwords" => Self::Passwords,
-            "search" | "searchengines" => Self::Search,
-            "security" | "certificates" => Self::Security,
-            "privacy" | "clearbrowserdata" | "cookies" | "trackingprevention" => Self::Privacy,
+            "general" | "onstartup" | "defaultbrowser" => Self::General,
+            "profiles" | "people" | "manageprofile" | "syncsetup" | "importdata" => Self::Profiles,
+            "autofill" | "passwords" | "payments" | "addresses" => Self::AutoFill,
+            "privacy" | "security" | "certificates" | "clearbrowserdata" | "cookies" | "trackingprevention" => Self::Privacy,
             "content" | "sites" | "websites" | "sitesettings" => Self::Websites,
-            "profiles" | "people" | "manageprofile" => Self::Profiles,
+            "appearance" | "fonts" => Self::Appearance,
+            "tabs" => Self::Tabs,
+            "search" | "searchengines" => Self::Search,
+            "downloads" => Self::Downloads,
+            "languages" => Self::Languages,
+            "accessibility" => Self::Accessibility,
+            "performance" | "system" => Self::Performance,
             "extensions" => Self::Extensions,
             "apps" | "webapps" => Self::Apps,
-            "advanced" | "developer" | "system" | "reset" => Self::Advanced,
+            "advanced" | "developer" | "reset" => Self::Advanced,
             "help" | "about" | "updates" | "update" => Self::About,
             _ => return None,
         })
@@ -285,10 +304,9 @@ pub(super) enum Key {
     ProfileTabs,
     /// The folder of Favorites the Start Page shows, in the window's own profile.
     StartFolder,
-    /// From the privacy to what is had of it in the last section.
-    MorePrivacy,
-    /// The list of passwords, from the section of them.
-    PasswordsOpen,
+    /// Makes another profile; deletes the one shown.
+    ProfileAdd,
+    ProfileRemove,
     StartBackground,
     StartPicture,
     StartSoft,
@@ -349,7 +367,7 @@ pub(super) enum KeysAsk {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Control {
-    /// A checkbox, as every switch of Safari's settings.
+    /// A switch.
     Toggle(bool),
     /// The choices and the one chosen, in a menu.
     Choice(Vec<String>, usize),
@@ -382,17 +400,17 @@ pub(super) struct Row {
     pub note: String,
     /// It waits for another setting: dimmed, and takes no click.
     pub off: bool,
-    /// The page a click on the row (or its own button, in a form) opens, and what it says of it.
+    /// The page a click on the row opens, and what it says of it.
     pub page: Option<(Place, String)>,
-    /// In a form it goes on the line of the row before it, after that one's words.
-    pub joined: bool,
     /// The symbol before what a pop-up says.
     pub glyph: Option<WebIcon>,
+    /// What stands before its name.
+    pub mark: Option<RowMark>,
 }
 
 impl Row {
     pub(super) fn new(key: Key, label: &str, control: Control) -> Self {
-        Self { key, label: label.to_string(), control, note: String::new(), off: false, page: None, joined: false, glyph: None }
+        Self { key, label: label.to_string(), control, note: String::new(), off: false, page: None, glyph: None, mark: None }
     }
 
     pub(super) fn noted(self, note: &str) -> Self {
@@ -403,27 +421,22 @@ impl Row {
         Self { off, ..self }
     }
 
-    fn joined(self) -> Self {
-        Self { joined: true, ..self }
-    }
-
     pub(super) fn with_glyph(self, glyph: WebIcon) -> Self {
         Self { glyph: Some(glyph), ..self }
     }
+
+    pub(super) fn marked(self, mark: RowMark) -> Self {
+        Self { mark: Some(mark), ..self }
+    }
 }
 
-/// Settings that go together. In a form its title is what is said before the first of them.
+/// Settings that go together, on a card.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Group {
     pub title: String,
     pub rows: Vec<Row>,
     /// A line under them all.
     pub note: String,
-    /// In a form: nearer to the group before it than others are; at the very foot of the window.
-    pub near: bool,
-    pub foot: bool,
-    /// In a form: what is only told, as names and what they are, in small words under the rows.
-    pub table: Vec<(String, String)>,
 }
 
 pub(super) fn toggle(key: Key, label: &str, on: bool) -> Row {
@@ -610,7 +623,7 @@ impl Waiting {
 /// a button for that right under it.
 fn restarts(row: Row, waiting: bool, t: &SonariStrings) -> Vec<Row> {
     if waiting {
-        vec![row, button(Key::Relaunch, "", t.update_restart).noted(t.update_restart_tabs)]
+        vec![row, button(Key::Relaunch, t.restart_to_apply, t.update_restart).noted(t.update_restart_tabs)]
     } else {
         vec![row.noted(t.restart_note)]
     }
@@ -664,7 +677,7 @@ fn update_row(t: &SonariStrings, about: &About) -> Row {
 pub(super) fn control_width(text: &mut TextEngine, control: &Control, s: f32) -> f32 {
     let size = (Typography::BODY * s).round();
     match control {
-        Control::Toggle(_) => (super::prefs_form::CHECK * s).round(),
+        Control::Toggle(_) => (super::prefs_form::SWITCH.0 * s).round(),
         Control::Text => 300.0 * s,
         Control::Choice(choices, _) => {
             let widest = choices.iter().map(|c| text.measure_width(c, FontFace::Regular, size)).fold(0.0f32, f32::max);
@@ -789,86 +802,152 @@ pub(super) fn default_row(topic: Topic, set: &SonariSettings, t: &SonariStrings)
     })
 }
 
+/// The switch of the passwords kept, and the way to bring those of another browser.
+pub(super) fn passwords(set: &SonariSettings, t: &SonariStrings, about: &About) -> [Row; 2] {
+    let how = if about.passwords_status.is_empty() { t.import_passwords_how } else { about.passwords_status.as_str() };
+    [
+        toggle(Key::SavePasswords, t.autofill_passwords, set.save_passwords).noted(t.note_passwords),
+        button(Key::ImportPasswords, t.import_title, t.import_choose).noted(how),
+    ]
+}
+
 /// What `pane` shows, from the settings as they are: its rows, without the lists, which
-/// `prefs_lists.rs` adds. A section that is all lists has here what each of its pages starts with,
-/// for the search to find it.
+/// `prefs_lists.rs` adds.
 pub(super) fn groups(
     pane: Pane,
     set: &SonariSettings,
     t: &SonariStrings,
     about: &About,
 ) -> Vec<Group> {
-    let pages = new_page_names(t);
+    // A row that opens a page and says nothing of it.
+    let opens = |row: Row, place: Place| leads(row, place, String::new());
     match pane {
         Pane::General => {
-            let kept = [t.after_one_day, t.after_one_week, t.after_two_weeks, t.after_one_month, t.after_one_year, t.manually];
-            let folders: Vec<&str> = std::iter::once(t.start_favorites).chain(about.folders.iter().map(|(_, name)| name.as_str())).collect();
-            let shown = about.folders.iter().position(|&(id, _)| id == about.start_folder).map_or(0, |n| n + 1);
-            let place = named(Key::DownloadPlace, t.download_location, download_places(set, t));
-            let opens = [t.opens_new_window, t.opens_new_private_window, t.opens_last_session, t.opens_homepage];
+            let pages = new_page_names(t);
+            let begins = [t.opens_new_window, t.opens_new_private_window, t.opens_last_session, t.opens_homepage];
+            vec![
+                group(
+                    t.grp_startup,
+                    vec![
+                        choice(Key::OpensWith, t.opens_with, &begins, index_of(&OPENS, set.opens_with)),
+                        choice(Key::NewWindows, t.new_windows_open_with, &pages, index_of(&NEW_PAGES, set.new_windows)),
+                        choice(Key::NewTabs, t.new_tabs_open_with, &pages, index_of(&NEW_PAGES, set.new_tabs)),
+                        Row::new(Key::Homepage, t.homepage, Control::Text),
+                        button(Key::SetHomepage, t.set_to_current_page, t.engine_use).off_when(!about.page_open),
+                    ],
+                ),
+                group(
+                    "",
+                    vec![
+                        button(Key::DefaultBrowser, t.default_browser, t.make_default).noted(t.note_default),
+                        opens(info(t.keys_title, ""), Place::Keys),
+                    ],
+                ),
+            ]
+        }
+        Pane::Profiles => {
+            let own = if set.profiles.several() {
+                let row = |profile: &Profile| {
+                    let first = profile.id == profiles::FIRST;
+                    let name = profile_name(profile, t);
+                    let label = if first { fill(t.profile_default, &[&name]) } else { name.to_string() };
+                    opens(info(&label, ""), Place::Profile(profile.id.clone())).marked(RowMark::Profile(profile.symbol, profile.tint, first))
+                };
+                let more = button(Key::ProfileAdd, t.profile_create, t.ext_add).off_when(set.profiles.others.len() >= profiles::MOST);
+                set.profiles.all().map(row).chain([more]).collect()
+            } else {
+                vec![button(Key::ProfileStart, t.profiles_start, t.ext_add)]
+            };
+            vec![
+                group("", own),
+                group(
+                    t.grp_browsers,
+                    vec![
+                        toggle(Key::BrowserSync, t.sync_row, set.browser_sync).noted(t.sync_note),
+                        button(Key::SyncFolder, t.sync_extension, t.sync_show).noted(&about.sync_status).off_when(!set.browser_sync),
+                        button(Key::Import, t.import_title, t.import_open).noted(&about.import_status),
+                    ],
+                ),
+            ]
+        }
+        Pane::AutoFill => {
+            let [saves, brings] = passwords(set, t, about);
+            let mut last = group("", vec![brings]);
+            last.note = t.forms_note.to_string();
             vec![
                 group(
                     "",
                     vec![
-                        choice(Key::OpensWith, t.opens_with, &opens, index_of(&OPENS, set.opens_with)),
-                        choice(Key::NewWindows, t.new_windows_open_with, &pages, index_of(&NEW_PAGES, set.new_windows)),
-                        choice(Key::NewTabs, t.new_tabs_open_with, &pages, index_of(&NEW_PAGES, set.new_tabs)),
-                        Row::new(Key::Homepage, t.homepage, Control::Text),
-                        button(Key::SetHomepage, "", t.set_to_current_page).off_when(!about.page_open),
+                        opens(saves, Place::Kept(Kept::Passwords)),
+                        opens(toggle(Key::AutofillForms, t.autofill_forms, set.autofill_forms).noted(t.note_forms), Place::Kept(Kept::Entries)),
+                        opens(info(t.kept_never, ""), Place::Kept(Kept::Never)),
                     ],
                 ),
+                last,
+            ]
+        }
+        Pane::Privacy => {
+            let kept = [t.after_one_day, t.after_one_week, t.after_two_weeks, t.after_one_month, t.after_one_year, t.manually];
+            vec![
                 group(
-                    "",
+                    t.grp_data,
                     vec![
+                        button(Key::ClearData, t.clear_browsing_data, t.clear_now),
                         choice(Key::HistoryKept, t.remove_history_items, &kept, index_of(&HistoryKept::ALL, set.history_kept)),
-                        choice(Key::StartFolder, t.favorites_on_start, &folders, shown).with_glyph(if shown == 0 { WebIcon::Star } else { WebIcon::Folder }),
-                    ],
-                ),
-                group(
-                    "",
-                    vec![
-                        if set.downloads_ask { place } else { place.with_glyph(WebIcon::Folder) },
+                        opens(info(t.data_title, ""), Place::Data),
                         choice(
-                            Key::DownloadsKept,
-                            t.remove_download_items,
-                            &[t.after_one_day, t.when_sonari_quits, t.upon_success, t.manually],
-                            index_of(&DownloadsKept::ALL, set.downloads_kept),
-                        ),
-                    ],
-                ),
-                Group { near: true, ..group("", vec![toggle(Key::OpenSafe, t.open_safe_files, set.open_safe_downloads).noted(t.open_safe_note)]) },
-                captures(set, t),
-                group(
-                    "",
-                    vec![
-                        button(Key::DefaultBrowser, t.default_browser, t.make_default),
-                        button(Key::Import, t.import_title, t.import_open).noted(&about.import_status),
-                        leads(info(t.keys_title, ""), Place::Keys, t.keys_customize.to_string()),
+                            Key::ThirdPartyCookies,
+                            t.third_party_cookies,
+                            &[t.cookies_allow, t.cookies_block_private, t.cookies_block],
+                            index_of(&COOKIES, set.third_party_cookies),
+                        )
+                        .off_when(set.block_cookies),
+                        toggle(Key::BlockCookies, t.block_cookies, set.block_cookies).noted(t.block_cookies_note),
                     ],
                 ),
                 group(
-                    "",
+                    t.form_tracking,
                     vec![
-                        toggle(Key::BrowserSync, t.sync_row, set.browser_sync).noted(t.sync_note),
-                        button(Key::SyncFolder, t.sync_extension, t.sync_show).noted(&about.sync_status).off_when(!set.browser_sync),
+                        toggle(Key::BlockTrackers, t.prevent_tracking, set.block_trackers),
+                        opens(toggle(Key::BlockAds, t.block_ads, set.block_ads).noted(t.block_ads_note), Place::Topic(Topic::Trackers)),
+                        opens(toggle(Key::CloseNotices, t.close_notices, set.close_notices).noted(t.close_notices_note), Place::Topic(Topic::Notices)),
+                        choice(Key::Tracking, t.tracking_level, &[t.tracking_off, t.tracking_basic, t.tracking_balanced, t.tracking_strict], index_of(&TRACKING, set.tracking)),
+                        button(Key::PrivacyReport, t.privacy_report, t.privacy_show_report),
+                    ],
+                ),
+                group(
+                    t.pane_security,
+                    vec![
+                        toggle(Key::SafeBrowsing, t.fraud_row, set.fraud_warning).noted(t.fraud_note),
+                        toggle(Key::HttpsFirst, t.https_first, set.https_first),
+                        button(Key::Certificates, t.manage_certificates, t.open_button),
+                    ],
+                ),
+                group(t.form_private, vec![toggle(Key::LockPrivate, t.lock_private, set.lock_private).noted(t.lock_private_note)]),
+            ]
+        }
+        Pane::Websites => {
+            let rows = Topic::ALL.into_iter().filter_map(|topic| {
+                let row = default_row(topic, set, t)?;
+                // Trackers and the notices about cookies are found in the section of the privacy.
+                (!matches!(topic, Topic::Trackers | Topic::Notices)).then(|| of_topic(Row { label: topic_label(t, topic).to_string(), ..row }, topic, set, t))
+            });
+            // What every other site gets of these is not to be chosen.
+            let alone = [Topic::Profile, Topic::Hidden, Topic::Apps].into_iter().filter(|topic| *topic != Topic::Profile || set.profiles.several());
+            vec![
+                group("", vec![opens(info(t.sites_all, ""), Place::Sites).marked(RowMark::Sites)]),
+                group(t.grp_everywhere, rows.chain(alone.map(|topic| of_topic(info(topic_label(t, topic), ""), topic, set, t))).collect()),
+                group(
+                    t.form_web_content,
+                    vec![
+                        toggle(Key::JavaScript, t.javascript, set.javascript).noted(t.note_javascript),
+                        toggle(Key::Images, t.site_images, set.images),
+                        toggle(Key::Sound, t.site_sound, set.sound),
                     ],
                 ),
             ]
         }
         Pane::Appearance => {
-            let spoken = SonariSettings::languages();
-            let said: Vec<&str> = spoken.iter().map(|&choice| language_name(choice, t)).collect();
-            let mut names: Vec<&str> = vec![t.language_sonari];
-            names.extend(PAGE_LANGUAGES.iter().map(|(_, name)| *name));
-            let current = PAGE_LANGUAGES.iter().position(|(tag, _)| *tag == set.page_language).map_or(0, |n| n + 1);
-            let mut first = vec![
-                choice(Key::Theme, t.theme_mode, &[t.theme_device, t.theme_light, t.theme_dark], index_of(&THEMES, set.theme)),
-                toggle(Key::DeeperDark, t.deeper_dark, set.deeper_dark).noted(t.deeper_dark_note),
-                choice(Key::Colours, t.colours_row, &[t.colours_comet, t.colours_classic], index_of(&COLOURS, set.colours)),
-                named(Key::WindowButtons, t.caption_buttons, window_buttons(set, t)),
-                choice(Key::AppLanguage, t.app_language, &said, index_of(&spoken, set.language)),
-            ];
-            first.extend(restarts(choice(Key::PageLanguage, t.page_language, &names, current), about.waiting.page_language, t));
             let mut start = vec![choice(
                 Key::StartBackground,
                 t.form_start_background,
@@ -882,30 +961,35 @@ pub(super) fn groups(
             if set.start_pages.pages.is_empty() {
                 start.push(toggle(Key::StartFavorites, t.start_favorites_row, set.start_favorites));
             }
-            let translated = toggle(Key::TranslateOffer, t.translate, !set.translate.quiet).noted(t.tr_offer_detail);
-            vec![
-                group("", first),
-                group(t.translation, vec![leads(translated, Place::Translation, t.tr_settings.to_string())]),
-                super::prefs_toolbar::toolbar(set, t),
-                group("", start),
-                group(t.sec_accessibility, vec![toggle(Key::ReduceMotion, t.reduce_motion_row, set.reduce_motion).noted(t.reduce_motion_note)]),
-            ]
-        }
-        Pane::Tabs => {
-            // What the keys do with a click, as Safari tells it here too: Shift turns round whether the
-            // new tab is gone to.
-            let (plain, turned) = if set.new_tab_comes_forward { (t.click_tab_active, t.click_tab) } else { (t.click_tab, t.click_tab_active) };
-            let tabs = [(t.keys_ctrl, plain), (t.keys_ctrl_shift, turned)].into_iter().filter(|_| set.ctrl_click_opens_tab);
-            let clicks = tabs.chain([(t.keys_shift, t.click_window)]).map(|(keys, does)| (keys.to_string(), does.to_string())).collect();
+            let folders: Vec<&str> = std::iter::once(t.start_favorites).chain(about.folders.iter().map(|(_, name)| name.as_str())).collect();
+            let shown = about.folders.iter().position(|&(id, _)| id == about.start_folder).map_or(0, |n| n + 1);
+            start.push(choice(Key::StartFolder, t.profile_favorites, &folders, shown).with_glyph(if shown == 0 { WebIcon::Star } else { WebIcon::Folder }));
             vec![
                 group(
                     "",
                     vec![
-                        choice(Key::PagesInTabs, t.pages_in_tabs, &[t.never, t.automatically, t.always], index_of(&IN_TABS, set.pages_in_tabs)),
-                        choice(Key::CloseTabs, t.close_tabs, &[t.manually, t.after_one_day, t.after_one_week, t.after_one_month], index_of(&CloseTabs::ALL, set.close_tabs)),
-                        choice(Key::MemorySaver, t.memory_saver, &[t.saver_off, t.saver_moderate, t.saver_balanced, t.saver_maximum], index_of(&SAVERS, set.memory_saver)).noted(t.memory_note),
+                        choice(Key::Theme, t.theme_mode, &[t.theme_device, t.theme_light, t.theme_dark], index_of(&THEMES, set.theme)),
+                        toggle(Key::DeeperDark, t.deeper_dark, set.deeper_dark).noted(t.deeper_dark_note),
+                        choice(Key::Colours, t.colours_row, &[t.colours_comet, t.colours_classic], index_of(&COLOURS, set.colours)),
+                        named(Key::WindowButtons, t.caption_buttons, window_buttons(set, t)),
                     ],
                 ),
+                super::prefs_toolbar::toolbar(set, t),
+                group(t.page_start, start),
+            ]
+        }
+        Pane::Tabs => {
+            // What the keys do with a click: Shift turns round whether the new tab is gone to.
+            let (plain, turned) = if set.new_tab_comes_forward { (t.click_tab_active, t.click_tab) } else { (t.click_tab, t.click_tab_active) };
+            let tabs = [(t.keys_ctrl, plain), (t.keys_ctrl_shift, turned)].into_iter().filter(|_| set.ctrl_click_opens_tab);
+            let clicks = tabs.chain([(t.keys_shift, t.click_window)]).map(|(keys, does)| info(keys, does));
+            let mut links = vec![
+                toggle(Key::CtrlClick, t.ctrl_click_tab, set.ctrl_click_opens_tab),
+                toggle(Key::NewTabActive, t.new_tab_active, set.new_tab_comes_forward),
+                toggle(Key::CtrlNumber, t.ctrl_number_tabs, set.ctrl_number_switches_tabs),
+            ];
+            links.extend(clicks);
+            vec![
                 group(
                     "",
                     vec![
@@ -913,39 +997,21 @@ pub(super) fn groups(
                         toggle(Key::ColorInTabBar, t.color_in_tab_bar, set.color_in_tab_bar),
                         toggle(Key::PageUnderToolbar, t.page_under_toolbar, set.page_under_toolbar),
                         toggle(Key::AlwaysTitles, t.always_show_titles, set.always_show_titles),
-                        toggle(Key::CloseAtEnd, t.close_at_end, set.close_at_end),
                         toggle(Key::WebsiteIcons, t.website_icons, set.website_icons_in_tabs),
+                        toggle(Key::CloseAtEnd, t.close_at_end, set.close_at_end),
                     ],
                 ),
-                Group {
-                    near: true,
-                    table: clicks,
-                    ..group(
-                        t.form_navigation,
-                        vec![
-                            toggle(Key::CtrlClick, t.ctrl_click_tab, set.ctrl_click_opens_tab),
-                            toggle(Key::NewTabActive, t.new_tab_active, set.new_tab_comes_forward),
-                            toggle(Key::CtrlNumber, t.ctrl_number_tabs, set.ctrl_number_switches_tabs),
-                            toggle(Key::TabsComeBack, t.tabs_come_back, set.opens_with == OpensWith::LastSession),
-                        ],
-                    )
-                },
+                group(
+                    "",
+                    vec![
+                        toggle(Key::TabsComeBack, t.tabs_come_back, set.opens_with == OpensWith::LastSession),
+                        choice(Key::PagesInTabs, t.pages_in_tabs, &[t.never, t.automatically, t.always], index_of(&IN_TABS, set.pages_in_tabs)),
+                        choice(Key::CloseTabs, t.close_tabs, &[t.manually, t.after_one_day, t.after_one_week, t.after_one_month], index_of(&CloseTabs::ALL, set.close_tabs)),
+                    ],
+                ),
+                group(t.form_navigation, links),
             ]
         }
-        Pane::AutoFill => vec![group(
-            t.autofill_caption,
-            vec![
-                leads(toggle(Key::SavePasswords, t.autofill_passwords, set.save_passwords), Place::Kept(Kept::Passwords), String::new()),
-                leads(toggle(Key::AutofillForms, t.autofill_forms, set.autofill_forms), Place::Kept(Kept::Entries), String::new()),
-                leads(info(t.kept_never, ""), Place::Kept(Kept::Never), String::new()),
-            ],
-        )],
-        Pane::Passwords => vec![{
-            let how = if about.passwords_status.is_empty() { t.import_passwords_how } else { about.passwords_status.as_str() };
-            let mut own = group("", vec![toggle(Key::SavePasswords, t.autofill_passwords, set.save_passwords), button(Key::ImportPasswords, t.import_title, t.import_choose)]);
-            own.note = format!("{} {how}", t.forms_note);
-            own
-        }],
         Pane::Search => {
             let (engines, chosen) = engine_choices(set);
             let built_in: Vec<&str> = SearchEngine::ALL.iter().map(|e| e.name()).collect();
@@ -956,64 +1022,81 @@ pub(super) fn groups(
                     vec![
                         choice(Key::SearchEngine, t.search_engine, &engines, chosen),
                         toggle(Key::PrivateSame, t.private_same, set.private_engine.is_none()),
+                        choice(Key::PrivateEngine, t.private_engine, &built_in, index_of(&SearchEngine::ALL, private)).off_when(set.private_engine.is_none()),
+                        opens(info(t.engines_custom_title, ""), Place::Engines),
                     ],
                 ),
-                group("", vec![choice(Key::PrivateEngine, t.private_engine, &built_in, index_of(&SearchEngine::ALL, private)).off_when(set.private_engine.is_none())]),
                 group(
                     t.form_address,
                     vec![
                         toggle(Key::EngineSuggestions, t.engine_suggestions, set.engine_suggestions),
                         toggle(Key::SonariSuggestions, t.sonari_suggestions, set.sonari_suggestions),
-                        leads(toggle(Key::QuickSearch, t.quick_search, set.quick_search), Place::Quick, t.form_manage_websites.to_string()),
-                        toggle(Key::PreloadTop, t.preload_top, set.preload_top),
+                        opens(toggle(Key::QuickSearch, t.quick_search, set.quick_search), Place::Quick),
                         toggle(Key::ShowStartPage, t.show_start_page, set.show_favorites_in_search),
                     ],
                 ),
-                group("", vec![leads(info(t.engines_custom_title, ""), Place::Engines, String::new())]),
             ]
         }
-        Pane::Security => vec![
-            group(t.form_fraud, vec![toggle(Key::SafeBrowsing, t.fraud_row, set.fraud_warning).noted(t.fraud_note)]),
-            group(
-                t.form_web_content,
-                vec![
-                    toggle(Key::JavaScript, t.javascript, set.javascript),
-                    toggle(Key::Images, t.site_images, set.images),
-                    toggle(Key::Sound, t.site_sound, set.sound),
-                ],
-            ),
-            group(t.form_connections, vec![toggle(Key::HttpsFirst, t.https_first, set.https_first)]),
-            group("", vec![button(Key::Certificates, t.manage_certificates, t.open_button)]),
-        ],
-        Pane::Privacy => vec![
-            group(
-                t.form_tracking,
-                vec![
-                    toggle(Key::BlockTrackers, t.prevent_tracking, set.block_trackers),
-                    leads(toggle(Key::BlockAds, t.block_ads, set.block_ads).noted(t.block_ads_note), Place::Topic(Topic::Trackers), t.form_manage_websites.to_string()),
-                ],
-            ),
+        Pane::Downloads => {
+            let place = named(Key::DownloadPlace, t.download_location, download_places(set, t));
+            vec![
+                group(
+                    "",
+                    vec![
+                        if set.downloads_ask { place } else { place.with_glyph(WebIcon::Folder) },
+                        toggle(Key::OpenSafe, t.open_safe_files, set.open_safe_downloads).noted(t.open_safe_note),
+                        toggle(Key::DownloadsShowDone, t.downloads_show_done, set.downloads_show_done),
+                        toggle(Key::DownloadsInParts, t.downloads_in_parts, set.downloads_in_parts),
+                        choice(
+                            Key::DownloadsKept,
+                            t.remove_download_items,
+                            &[t.after_one_day, t.when_sonari_quits, t.upon_success, t.manually],
+                            index_of(&DownloadsKept::ALL, set.downloads_kept),
+                        ),
+                    ],
+                ),
+                captures(set, t),
+            ]
+        }
+        Pane::Languages => {
+            let spoken = SonariSettings::languages();
+            let said: Vec<&str> = spoken.iter().map(|&choice| language_name(choice, t)).collect();
+            let mut names: Vec<&str> = vec![t.language_sonari];
+            names.extend(PAGE_LANGUAGES.iter().map(|(_, name)| *name));
+            let current = PAGE_LANGUAGES.iter().position(|(tag, _)| *tag == set.page_language).map_or(0, |n| n + 1);
+            let mut first = vec![choice(Key::AppLanguage, t.app_language, &said, index_of(&spoken, set.language))];
+            first.extend(restarts(choice(Key::PageLanguage, t.page_language, &names, current), about.waiting.page_language, t));
+            let translated = toggle(Key::TranslateOffer, t.translate, !set.translate.quiet).noted(t.tr_offer_detail);
+            vec![group("", first), group(t.translation, vec![opens(translated, Place::Translation)])]
+        }
+        Pane::Accessibility => {
+            let sizes: Vec<String> = LEAST_FONTS.iter().map(u8::to_string).collect();
+            let sheet = last_part(&set.style_sheet);
+            let sheets: Vec<&str> = std::iter::once(t.form_none).chain((!sheet.is_empty()).then_some(sheet)).chain([t.form_other]).collect();
+            vec![
+                group("", vec![toggle(Key::ReduceMotion, t.reduce_motion_row, set.reduce_motion).noted(t.reduce_motion_note)]),
+                group(
+                    t.pane_websites,
+                    vec![
+                        toggle(Key::LeastFontOn, t.least_font, set.least_font != 0),
+                        Row::new(Key::LeastFont, t.font_size, Control::Choice(sizes, index_of(LEAST_FONTS, set.least_font))).off_when(set.least_font == 0),
+                        choice(Key::StyleSheet, t.style_sheet, &sheets, usize::from(!sheet.is_empty())),
+                    ],
+                ),
+            ]
+        }
+        Pane::Performance => vec![
             group(
                 "",
-                vec![leads(toggle(Key::CloseNotices, t.close_notices, set.close_notices).noted(t.close_notices_note), Place::Topic(Topic::Notices), t.form_manage_websites.to_string())],
+                vec![
+                    choice(Key::MemorySaver, t.memory_saver, &[t.saver_off, t.saver_moderate, t.saver_balanced, t.saver_maximum], index_of(&SAVERS, set.memory_saver)).noted(t.memory_note),
+                    toggle(Key::PreloadTop, t.preload_top, set.preload_top),
+                ],
             ),
-            group("", vec![leads(info(t.form_website_data, ""), Place::Data, t.form_manage_data.to_string()), button(Key::ClearData, "", t.clear_now).joined()]),
-            group(t.form_private, vec![toggle(Key::LockPrivate, t.lock_private, set.lock_private).noted(t.lock_private_note)]),
-            Group { foot: true, ..group("", vec![button(Key::MorePrivacy, "", t.form_advanced), button(Key::PrivacyReport, t.privacy_report, t.privacy_show_report)]) },
+            group("", restarts(toggle(Key::HardwareAcceleration, t.hardware_acceleration, set.hardware_acceleration), about.waiting.graphics, t)),
         ],
-        Pane::Websites => {
-            let rows = Topic::ALL.into_iter().filter_map(|topic| {
-                let row = default_row(topic, set, t)?;
-                // Trackers and the notices about cookies are found in the section of the privacy.
-                (!matches!(topic, Topic::Trackers | Topic::Notices)).then(|| of_topic(Row { label: super::prefs_lists::topic_label(t, topic).to_string(), ..row }, topic, set, t))
-            });
-            // What every other site gets of these is not to be chosen.
-            let alone = [(t.topic_profile, Topic::Profile), (t.topic_hidden, Topic::Hidden), (t.site_apps, Topic::Apps)].into_iter().filter(|(_, topic)| *topic != Topic::Profile || set.profiles.several());
-            vec![group("", rows.chain(alone.map(|(label, topic)| of_topic(info(label, ""), topic, set, t))).collect())]
-        }
-        Pane::Profiles => vec![group("", vec![button(Key::ProfileStart, t.pane_profiles, t.profiles_start)])],
-        Pane::Apps => vec![group("", vec![button(Key::App(AppKey::New), "", t.app_add).off_when(!about.page_open)])],
-        Pane::Extensions => vec![{
+        Pane::Extensions => {
+            let waiting = about.elsewhere.iter().filter(|offer| !offer.added).count();
             let mut add = group(
                 t.ext_add_group,
                 vec![
@@ -1022,9 +1105,22 @@ pub(super) fn groups(
                     button(Key::ExtFolder, t.ext_folder, t.ext_choose),
                 ],
             );
+            if !about.elsewhere.is_empty() {
+                let said = if waiting == 0 { String::new() } else { waiting.to_string() };
+                add.rows.push(leads(info(t.ext_from_browsers, ""), Place::Offers, said));
+            }
             add.note = if about.extension_status.is_empty() { t.ext_store_note.to_string() } else { about.extension_status.clone() };
-            add
-        }],
+            vec![add]
+        }
+        Pane::Apps => {
+            let new = button(Key::App(AppKey::New), t.apps_new, t.app_add_button).off_when(!about.page_open || about.apps.len() >= web_apps::MOST);
+            let row = |app: &WebApp| {
+                let said = shell_core::sonari::display_address(&app.url);
+                leads(info(&app.name, ""), Place::App(app.id.clone()), said).marked(RowMark::Extension(app.id.clone(), true))
+            };
+            let all = (!about.apps.is_empty()).then(|| group("", about.apps.iter().map(row).collect()));
+            all.into_iter().chain([group("", vec![new])]).collect()
+        }
         Pane::Advanced => {
             let agents: Vec<&str> = UserAgent::ALL
                 .iter()
@@ -1034,96 +1130,45 @@ pub(super) fn groups(
                     other => other.name().unwrap_or_default(),
                 })
                 .collect();
-            let sizes: Vec<String> = LEAST_FONTS.iter().map(u8::to_string).collect();
-            let sheet = last_part(&set.style_sheet);
-            let sheets: Vec<&str> = std::iter::once(t.form_none).chain((!sheet.is_empty()).then_some(sheet)).chain([t.form_other]).collect();
             vec![
-                group(t.form_address, vec![toggle(Key::FullAddress, t.show_full_address, set.show_full_address)]),
-                group(
-                    t.sec_accessibility,
-                    vec![
-                        toggle(Key::LeastFontOn, t.least_font, set.least_font != 0),
-                        Row::new(Key::LeastFont, t.least_font, Control::Choice(sizes, index_of(LEAST_FONTS, set.least_font))).joined().off_when(set.least_font == 0),
-                    ],
-                ),
-                group(
-                    t.pane_privacy,
-                    vec![
-                        toggle(Key::BlockCookies, t.block_cookies, set.block_cookies).noted(t.block_cookies_note),
-                        choice(
-                            Key::ThirdPartyCookies,
-                            t.third_party_cookies,
-                            &[t.cookies_allow, t.cookies_block_private, t.cookies_block],
-                            index_of(&COOKIES, set.third_party_cookies),
-                        )
-                        .off_when(set.block_cookies),
-                        choice(
-                            Key::Tracking,
-                            t.tracking_level,
-                            &[t.tracking_off, t.tracking_basic, t.tracking_balanced, t.tracking_strict],
-                            index_of(&TRACKING, set.tracking),
-                        ),
-                    ],
-                ),
-                group(t.sidebar_reading_list, vec![toggle(Key::OfflineReading, t.offline_reading, set.offline_reading)]),
                 group(
                     "",
                     vec![
-                        choice(Key::StyleSheet, t.style_sheet, &sheets, usize::from(!sheet.is_empty())),
                         button(Key::Proxy, t.form_proxies, t.form_change),
-                    ],
-                ),
-                group(
-                    t.sec_downloads,
-                    vec![
-                        toggle(Key::DownloadsShowDone, t.downloads_show_done, set.downloads_show_done),
-                        toggle(Key::DownloadsInParts, t.downloads_in_parts, set.downloads_in_parts),
-                    ],
-                ),
-                Group {
-                    near: true,
-                    ..group(t.sec_performance, restarts(toggle(Key::HardwareAcceleration, t.hardware_acceleration, set.hardware_acceleration), about.waiting.graphics, t))
-                },
-                group(
-                    "",
-                    vec![
                         choice(Key::UserAgent, t.user_agent, &agents, index_of(&UserAgent::ALL, set.user_agent)),
                         toggle(Key::Develop, t.show_develop, set.show_develop),
                     ],
                 ),
-                group("", vec![button(Key::Reset, t.reset_settings, t.reset_button)]),
+                group(t.sidebar_reading_list, vec![toggle(Key::OfflineReading, t.offline_reading, set.offline_reading)]),
+                group("", vec![button(Key::Reset, t.reset_settings, t.reset_button).noted(t.note_reset)]),
             ]
         }
-        Pane::About => {
-            let mut auto = group("", vec![toggle(Key::AutoUpdate, t.update_auto, set.auto_update)]);
-            auto.note = t.update_auto_note.to_string();
-            vec![
-                group("", {
-                    let mut rows = vec![update_row(t, about)];
-                    if about.needs_token() {
-                        rows.push(button(Key::TokenPage, t.update_token_make, t.update_token_page));
-                        rows.push(button(Key::UpdateToken, t.update_token, t.update_token_paste).noted(&about.token_status));
-                    }
-                    rows
-                }),
-                auto,
-                group(
-                    "",
-                    vec![
-                        info(t.about_version, &about.sonari),
-                        info(t.about_engine, &about.engine),
-                        info(t.about_engine_updates, t.about_updates_value),
-                        button(Key::UpdateNotes, t.update_notes, t.open_button),
-                        button(Key::Welcome, t.welcome_row, t.open_button),
-                    ],
-                ),
-            ]
-        }
+        Pane::About => vec![
+            group("", {
+                let mut rows = vec![update_row(t, about)];
+                if about.needs_token() {
+                    rows.push(button(Key::TokenPage, t.update_token_make, t.update_token_page));
+                    rows.push(button(Key::UpdateToken, t.update_token, t.update_token_paste).noted(&about.token_status));
+                }
+                rows.push(toggle(Key::AutoUpdate, t.update_auto, set.auto_update).noted(t.update_auto_note));
+                rows
+            }),
+            group(
+                "",
+                vec![
+                    info(t.about_version, &about.sonari),
+                    info(t.about_engine, &about.engine),
+                    info(t.about_engine_updates, t.about_updates_value),
+                    button(Key::UpdateNotes, t.update_notes, t.open_button),
+                    button(Key::Welcome, t.welcome_row, t.open_button),
+                ],
+            ),
+        ],
     }
 }
 
-/// Every section's rows whose label has every word of `query`, each group named after its
-/// section, as Chrome's settings search shows them.
+/// Every section's rows with every word of `query` in their name, what they are set to or what is
+/// said under them, each group named after its section.
 pub(super) fn search(
     query: &str,
     set: &SonariSettings,
@@ -1143,7 +1188,7 @@ pub(super) fn search(
             .filter(|row| {
                 // The updates' row says how they stand, not what it is.
                 let named = if matches!(row.control, Control::Update { .. }) { [t.update_auto, t.about_engine_updates] } else { [""; 2] };
-                let hay = format!("{} {} {}", named.join(" "), row.label, control_text(row)).to_lowercase();
+                let hay = format!("{} {} {} {}", named.join(" "), row.label, control_text(row), row.note).to_lowercase();
                 // The button that starts Sonari again comes with the row it is for.
                 before = if row.key == Key::Relaunch { before } else { !row.label.is_empty() && words.iter().all(|w| hay.contains(w.as_str())) };
                 before
@@ -1296,7 +1341,7 @@ pub(super) fn set_choice(set: &mut SonariSettings, key: Key, index: usize) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PrefHit {
     Pane(Pane),
-    /// The glass at the end of the title, or the field it opens.
+    /// The field over the page.
     Search,
     Control(Key),
     /// One of the pictures of a setting shown as pictures.
@@ -1307,14 +1352,6 @@ pub(super) enum PrefHit {
     Page(usize),
     /// The `n`th of the halves the page is in.
     Half(usize),
-    /// The `n`th of what is listed beside the page, and its box; what adds one there, or takes one
-    /// away.
-    Side(usize),
-    SideCheck(usize),
-    SideAdd,
-    SideRemove,
-    /// The question mark in the corner, which tells what the section is for.
-    Help,
     /// Something of the list that ends the page.
     List(ListHit),
 }
@@ -1409,7 +1446,9 @@ pub(super) mod tests {
         }
         assert_eq!(set.user_agent, UserAgent::SafariIphone);
         assert_eq!(Pane::from_slug("clearBrowserData"), Some(Pane::Privacy));
-        // What Sonari had before its settings were as Safari's is all here still.
+        // Sections there were before are where what they had went.
+        assert_eq!([Pane::from_slug("passwords"), Pane::from_slug("security")], [Some(Pane::AutoFill), Some(Pane::Privacy)]);
+        // Whatever goes from one section to another is still in one.
         for key in [
             Key::OpensWith, Key::TabsComeBack, Key::NewWindows, Key::NewTabs, Key::Homepage, Key::SetHomepage, Key::ShowHome, Key::HistoryKept, Key::DownloadPlace,
             Key::CaptureKeys, Key::CapturePlace, Key::CapturePaper, Key::CaptureCopy,
@@ -1419,7 +1458,9 @@ pub(super) mod tests {
             Key::BlockTrackers, Key::BlockAds, Key::CloseNotices, Key::PrivacyReport, Key::SafeBrowsing, Key::HttpsFirst, Key::JavaScript, Key::Certificates, Key::Import, Key::MemorySaver,
             Key::DownloadsShowDone, Key::DownloadsInParts, Key::DownloadsKept, Key::OpenSafe, Key::AppLanguage, Key::PageLanguage, Key::HardwareAcceleration, Key::Proxy,
             Key::Develop, Key::UserAgent, Key::Reset, Key::StartBackground, Key::StartSoft, Key::StartMonitor, Key::StartFavorites, Key::Colours, Key::ReduceMotion, Key::UpdateNow, Key::AutoUpdate, Key::UpdateNotes,
-            Key::BrowserSync, Key::SyncFolder,
+            Key::BrowserSync, Key::SyncFolder, Key::StartFolder, Key::StartPicture, Key::ProfileStart, Key::OfflineReading, Key::PreloadTop, Key::QuickSearch, Key::PrivateSame,
+            Key::PrivateEngine, Key::CloseTabs, Key::ReduceMotion, Key::LeastFontOn, Key::LeastFont, Key::StyleSheet, Key::LockPrivate, Key::BlockCookies, Key::Images, Key::Sound,
+            Key::ImportPasswords, Key::TranslateOffer, Key::PageZoom, Key::Camera, Key::ExtStore, Key::ExtPackage, Key::ExtFolder, Key::App(AppKey::New),
         ] {
             assert!(keys.contains(&key), "{key:?} is nowhere");
         }
@@ -1445,8 +1486,8 @@ pub(super) mod tests {
         assert_eq!(Waiting::between(&started, &started), Waiting::default());
         type Change = fn(&mut SonariSettings);
         let changes: [(Pane, Key, Change); 2] = [
-            (Pane::Advanced, Key::HardwareAcceleration, |set| set.hardware_acceleration = false),
-            (Pane::Appearance, Key::PageLanguage, |set| set.page_language = "fr".into()),
+            (Pane::Performance, Key::HardwareAcceleration, |set| set.hardware_acceleration = false),
+            (Pane::Languages, Key::PageLanguage, |set| set.page_language = "fr".into()),
         ];
         for (pane, key, change) in changes {
             let mut set = started.clone();
@@ -1477,7 +1518,7 @@ pub(super) mod tests {
     fn the_start_pages_folder_is_among_those_there_are() {
         let t = sonari_strings_in(Language::EnUs);
         let shown = |about: &About| {
-            let rows = groups(Pane::General, &SonariSettings::default(), t, about).into_iter().flat_map(|g| g.rows);
+            let rows = groups(Pane::Appearance, &SonariSettings::default(), t, about).into_iter().flat_map(|g| g.rows);
             rows.into_iter().find(|row| row.key == Key::StartFolder).unwrap().control
         };
         assert_eq!(shown(&About::default()), Control::Choice(vec!["Favorites".into()], 0));
@@ -1492,8 +1533,8 @@ pub(super) mod tests {
     fn the_tabs_section_says_what_each_key_does_with_a_click() {
         let t = sonari_strings_in(Language::EnUs);
         let told = |set: SonariSettings| {
-            let tables: Vec<_> = groups(Pane::Tabs, &set, t, &About::default()).into_iter().flat_map(|g| g.table).collect();
-            let of = |keys: &str| tables.iter().find(|(k, _)| k == keys).map(|(_, does)| does.clone());
+            let rows: Vec<_> = groups(Pane::Tabs, &set, t, &About::default()).into_iter().flat_map(|g| g.rows).collect();
+            let of = |keys: &str| rows.iter().find(|row| row.label == keys).map(|row| control_text(row).to_string());
             [t.keys_ctrl, t.keys_ctrl_shift, t.keys_shift].map(of)
         };
         let set = SonariSettings::default();
@@ -1513,6 +1554,8 @@ pub(super) mod tests {
         assert!(search("", &set, t, &about).is_empty());
         assert!(search("zzzz qqqq", &set, t, &about).is_empty());
         assert!(!search("câmera", &set, t, &about).is_empty());
+        // And by what is said under their names.
+        assert!(search("easylist", &set, t, &about).iter().flat_map(|g| &g.rows).any(|row| row.key == Key::BlockAds));
         // However the updates stand, they are found by their name.
         for (name, update) in stages() {
             let about = About { update, ..About::default() };

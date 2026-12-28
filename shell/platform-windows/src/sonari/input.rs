@@ -133,7 +133,7 @@ impl SonariApp {
                 let new = overview_thumb(geom.new_tab, s).contains(x, y);
                 (new.then_some(PageHit::OverviewNew), None)
             }
-            Surface::Settings => (None, self.surfaces.prefs.as_ref().and_then(|(page, g)| g.hit_on(page, self.prefs_nav.state.choosing, x, y)).filter(|hit| self.prefs_answer(hit))),
+            Surface::Settings => (None, self.surfaces.prefs.as_ref().and_then(|(page, g)| g.hit_on(page, self.prefs_nav.state.choosing, x, y))),
             Surface::Downloads => {
                 let hit = self.surfaces.downloads.as_ref().and_then(|g| g.hit(x, y));
                 (hit.map(PageHit::Download), None)
@@ -425,7 +425,6 @@ impl SonariApp {
         self.history_search_focused = page == Some(PageHit::History(super::history_page::HistoryItem::Search));
         self.fav_page.search_focused = page == Some(PageHit::Favorites(super::favorites_page::FavItem::Search));
         self.page_mods = mods;
-        self.prefs_nav.double = double;
         if page.is_some() || pref.is_some() {
             self.blur_address();
             window.take_keyboard_focus();
@@ -1036,11 +1035,7 @@ impl SonariApp {
             Surface::Start if self.widget_wheel(x, y, by) => return,
             Surface::Start => Scrolls::Start,
             Surface::Overview => Scrolls::Overview,
-            // What is under the pointer: the pages beside the one shown, or it.
-            Surface::Settings => {
-                let beside = self.surfaces.prefs.as_ref().and_then(|(_, geom)| geom.side.as_ref()).is_some_and(|side| side.rect.contains(x, y));
-                if beside { Scrolls::Beside } else { Scrolls::Settings }
-            }
+            Surface::Settings => Scrolls::Settings,
             Surface::Downloads => Scrolls::Downloads,
             Surface::History => Scrolls::History,
             Surface::Favorites => Scrolls::Favorites,
@@ -1320,7 +1315,7 @@ impl AppWindowHandler for SonariApp {
             self.width as f32,
             self.height as f32,
             self.scale,
-            !self.is_settings(),
+            true,
             self.maximized,
             x,
             y,

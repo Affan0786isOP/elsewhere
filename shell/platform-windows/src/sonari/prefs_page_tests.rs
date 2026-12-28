@@ -17,11 +17,12 @@ use shell_core::{IconBitmap, Language, SonariStrings};
 use shell_ports::FontSourcePort;
 
 use super::prefs::{ExtensionRow, Key, OfferRow, Pane, PrefHit};
-use super::prefs_form::{self, PrefsGeom, PrefsView, Shape, WIDTH};
+use super::prefs_form::{self, PrefsGeom, PrefsView, Shape, TALL, WIDTH};
 use super::prefs_list::{ListHit, ListState, Show};
 use super::prefs_lists::tests::Sample;
 use super::prefs_lists::{self, AllData, Page, SiteData};
 use super::prefs_places::{Kept, Place};
+use super::prefs_window::PREFS_MIN;
 use super::scene::Scene;
 use crate::finder_fonts::Win32FontSource;
 
@@ -37,8 +38,6 @@ pub(super) fn at_rest<'a>(
 ) -> PrefsView<'a> {
     PrefsView {
         pane,
-        was: pane,
-        blank: false,
         active: true,
         icons,
         site_icons: icons,
@@ -130,7 +129,7 @@ impl<'a> Shot<'a> {
     pub(super) fn placed(&self, scene: &mut Scene, t: &'static SonariStrings, area: RectF, s: f32) -> (Page, PrefsGeom) {
         let page = self.page(t);
         let searching = !self.query.is_empty();
-        let shape = Shape { scroll: self.scroll, side_scroll: 0.0, inside: !searching && self.place.up().is_some(), searching, state: &self.state, undo: self.undo, end: 0.0 };
+        let shape = Shape { scroll: self.scroll, inside: !searching && self.place.up().is_some(), searching, state: &self.state, undo: self.undo, end: 46.0 };
         let geom = prefs_form::lay_out(&mut scene.text, area, s, &page, &shape, t);
         (page, geom)
     }
@@ -144,10 +143,17 @@ impl<'a> Shot<'a> {
         page
     }
 
-    /// The size the window has for it at `s`.
+    /// A window as wide as it opens at `s`, and tall enough for all of the page.
     pub(super) fn window(&self, scene: &mut Scene, t: &'static SonariStrings, s: f32) -> (usize, usize) {
-        let page = self.page(t);
-        ((WIDTH * s).round() as usize, (prefs_form::wanted(&mut scene.text, &page, t, s) * s).round() as usize)
+        self.window_of(scene, t, WIDTH, s)
+    }
+
+    /// The same, `wide` DIPs across.
+    pub(super) fn window_of(&self, scene: &mut Scene, t: &'static SonariStrings, wide: f32, s: f32) -> (usize, usize) {
+        let area = RectF::new(0.0, 0.0, (wide * s).round(), (TALL * s).round());
+        let tall = self.placed(scene, t, area, s).1.height + (prefs_form::CHROME * s).round();
+        // A list of hundreds goes on past any window.
+        (area.width as usize, tall.clamp(area.height, 2400.0 * s) as usize)
     }
 
     /// The page as arranged, and drawn on `w` by `h` at `s`.
@@ -155,7 +161,7 @@ impl<'a> Shot<'a> {
         let area = RectF::new(0.0, 0.0, w as f32, h as f32);
         let (page, geom) = self.placed(scene, t, area, s);
         let (icons, search) = (super::app_prefs::sample_icons(), TextField::new(self.query, 200));
-        let palette = Palette::from_appearance(&shell_core::Appearance::default(), dark);
+        let palette = super::colours::dressed(Palette::from_appearance(&shell_core::Appearance::default(), dark), false);
         let mut px = vec![palette.background | 0xFF00_0000; w * h];
         let rest = at_rest(self.place.pane(), &page, &geom, &self.state, &search, &icons, t);
         let view = PrefsView { said: self.said, hovered: self.hovered, pressed: self.pressed, focus: self.focus, search_focused: !self.query.is_empty(), ..rest };
@@ -187,7 +193,7 @@ fn every_page_is_drawn_with_a_list_or_rows_and_a_title_of_its_own() {
             let size = shot.window(&mut scene, t, 1.0);
             let (page, px) = shot.draw(&mut scene, t, size, 1.0, false);
             assert!(!page.title.is_empty(), "{place:?}");
-            assert!(page.side.is_some() || page.list.is_some() || page.groups.iter().any(|g| !g.rows.is_empty()), "{place:?}");
+            assert!(page.list.is_some() || page.groups.iter().any(|g| !g.rows.is_empty()), "{place:?}");
             assert!(px.iter().any(|&p| p != px[0]));
         }
     }
@@ -239,6 +245,7 @@ fn with(change: impl FnOnce(&mut ListState)) -> ListState {
 #[test]
 #[ignore = "writes PNGs to look at"]
 fn sonari_prefs_snapshot() {
+    super::colours::set(true);
     let dir = std::env::var_os("MAKO_SETTINGS_SNAPSHOT_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
     let mut scene = Scene::new(&Win32FontSource.load_ui_fonts());
     let (mut full, many, none) = (sample(10, 6), sample(400, 30), Sample::default());
@@ -268,7 +275,7 @@ fn sonari_prefs_snapshot() {
         ("sites-focus", Shot { focus: line(4), pressed: line(3), hovered: line(3), ..sites(&full) }),
         ("sites-many", Shot { scroll: 9_000.0, ..sites(&many) }),
         ("sites-chosen", Shot { state: chosen.clone(), hovered: Some(PrefHit::List(ListHit::Remove)), ..sites(&full) }),
-        ("camera-chosen", Shot { state: chosen, focus: Some(PrefHit::Help), ..Shot::of(&full, camera.clone()) }),
+        ("camera-chosen", Shot { state: chosen, focus: Some(PrefHit::Pane(Pane::Websites)), ..Shot::of(&full, camera.clone()) }),
         ("entries-choosing", Shot { state: choosing, hovered: Some(PrefHit::List(ListHit::Remove)), ..Shot::of(&full, Place::Kept(Kept::Entries)) }),
         ("sites-adding", Shot { state: adding, ..sites(&full) }),
         ("sites-search", Shot { state: sought, ..sites(&many) }),
@@ -297,9 +304,9 @@ fn sonari_prefs_snapshot() {
         ("extension", Shot::of(&full, Place::Extension("ext0".into()))),
         ("extensions-none", Shot::of(&none, Place::Pane(Pane::Extensions))),
         ("profiles-start", Shot::of(&none, Place::Pane(Pane::Profiles))),
-        ("general-none", Shot { hovered: Some(PrefHit::Help), ..Shot::of(&none, Place::Pane(Pane::General)) }),
+        ("general-none", Shot { hovered: Some(PrefHit::Pane(Pane::Tabs)), ..Shot::of(&none, Place::Pane(Pane::General)) }),
         ("profile", Shot::of(&full, Place::Profile("p2".into()))),
-        ("profile-focus", Shot { focus: Some(PrefHit::Half(0)), hovered: Some(PrefHit::SideAdd), ..Shot::of(&full, Place::Profile("p1".into())) }),
+        ("profile-focus", Shot { focus: Some(PrefHit::Half(0)), hovered: Some(PrefHit::Control(Key::ProfileTint)), ..Shot::of(&full, Place::Profile("p1".into())) }),
         ("profile-extensions", Shot { hovered: Some(PrefHit::Half(0)), ..Shot::of(&full, Place::ProfileExtensions("p2".into())) }),
         ("profile-many", Shot { scroll: 60.0, ..Shot::of(&many, Place::ProfileExtensions("p1".into())) }),
         ("profile-none", Shot::of(&alone, Place::ProfileExtensions("p1".into()))),
@@ -320,12 +327,22 @@ fn sonari_prefs_snapshot() {
         }
     }
     for pane in Pane::ALL {
-        let shot = Shot::of(&full, Place::of(pane));
+        let shot = Shot::of(&full, Place::Pane(pane));
         for (look, dark, s) in [("dark", true, 1.0f32), ("light", false, 1.0), ("light-125", false, 1.25), ("dark-150", true, 1.5), ("light-200", false, 2.0)] {
             keep(format!("pane-{}-{look}", pane.slug()), &shot, pt, s, dark);
         }
         for lang in Language::ALL {
             keep(format!("lang-{}-{lang:?}", pane.slug()), &shot, sonari_strings_in(lang), 1.0, false);
+        }
+    }
+    // As narrow as the window can be, and as it opens.
+    for (name, wide, tall) in [("narrow", PREFS_MIN.0 as f32, PREFS_MIN.1 as f32), ("opens", WIDTH, TALL)] {
+        for (pane, dark) in [(Pane::Tabs, true), (Pane::Privacy, false)] {
+            let shot = Shot::of(&full, Place::Pane(pane));
+            let (w, h) = (wide as usize, tall as usize);
+            let (_, px) = shot.draw(&mut scene, pt, (w, h), 1.0, dark);
+            let rgb: Vec<u8> = px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
+            std::fs::write(dir.join(format!("{name}-{}.png", pane.slug())), crate::test_png::encode_png(w as u32, h as u32, &rgb)).unwrap();
         }
     }
 }

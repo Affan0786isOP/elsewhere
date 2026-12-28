@@ -57,7 +57,7 @@ Start-Process $Program "http://localhost:8123/again"; Start-Sleep 4; Click 107 1
 Start-Process $Program "https://chromewebstore.google.com/detail/ublock-origin-lite/ddkjiahejlhfcafbddmgiahcphecmpfh"; Start-Sleep 10; Click 842 62; Start-Sleep 12
 Click 648 357; Start-Sleep 8; Shot added
 Get-ChildItem "$env:APPDATA\Elsewhere\SonariExtensions" -EA SilentlyContinue | % { "SAY extension $($_.Name)" }
-Keys "^,"; Start-Sleep 3; Click 720 48; Shot extensions; Click 904 48; Start-Sleep 5; Shot about; Click 119 48; Start-Sleep 1; $null = [M]::SetCursorPos(500, 400); 1..30 | % { [M]::mouse_event(0x800,0,0,[uint32]4294967176,[UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }; Start-Sleep 1; Shot sync
+Keys "^,"; Start-Sleep 3; Click 119 511; Shot extensions; Click 119 613; Start-Sleep 5; Shot about; Click 119 111; Start-Sleep 1; $null = [M]::SetCursorPos(600, 400); 1..30 | % { [M]::mouse_event(0x800,0,0,[uint32]4294967176,[UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }; Start-Sleep 1; Shot sync
 Stop-Process -Id $app.Id -Force; Start-Sleep 3; $app = Start-Process $Program "https://example.com/" -PassThru; Start-Sleep 10; Shot restarted
 "open: $(-not $app.HasExited)"
 Stop-Process -Id $app.Id -Force

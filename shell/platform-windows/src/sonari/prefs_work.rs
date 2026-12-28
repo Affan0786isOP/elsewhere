@@ -24,7 +24,7 @@ use super::menus::{Action, Builder, PendingMenu};
 use super::prefs::{self, AppKey, Control, Key, Pane, PrefHit};
 use super::prefs_form::{self, PrefsGeom, Shape};
 use super::prefs_list::{ListHit, ListState, Mark, Opens};
-use super::prefs_lists::{self, AllData, Facts, Page, SiteData};
+use super::prefs_lists::{self, AllData, Facts, Page, RowMark, SiteData};
 use super::prefs_places::{Kept, Left, Place, Step, Steps};
 use super::site_data::SiteAsk;
 use super::together::{Errand, Order};
@@ -57,10 +57,8 @@ pub(super) struct PrefsNav {
     /// ring.
     focus: Option<PrefHit>,
     ring: bool,
-    /// What the button went down on: only there does letting go of it do something. And whether it
-    /// was the second click there.
+    /// What the button went down on: only there does letting go of it do something.
     pub pressed: Option<PrefHit>,
-    pub double: bool,
     page: Option<Rc<Page>>,
     visits: HashMap<String, (u32, i64)>,
     data: SiteData,
@@ -70,8 +68,6 @@ pub(super) struct PrefsNav {
     undo: Option<Undo>,
     said: Option<String>,
     slide: Spring1D,
-    /// The page listed beside the one shown is to be seen there, once there is room for it.
-    side_due: bool,
     /// The profile the settings are about, while the extensions of another one are shown.
     home: Option<String>,
 }
@@ -85,7 +81,6 @@ impl Default for PrefsNav {
             focus: None,
             ring: false,
             pressed: None,
-            double: false,
             page: None,
             visits: HashMap::new(),
             data: SiteData::Unknown,
@@ -94,7 +89,6 @@ impl Default for PrefsNav {
             undo: None,
             said: None,
             slide: Spring1D::new(0.0),
-            side_due: true,
             home: None,
         }
     }
@@ -227,22 +221,15 @@ impl SonariApp {
         Step { place: self.prefs_nav.place.clone(), scroll: self.prefs_scroll, query: self.prefs_search.text().to_string(), left: self.prefs_nav.left() }
     }
 
-    /// `place`, or what there is instead of it: the section of the profiles has a page for each once
-    /// there are several, and one may be gone.
+    /// `place`, or its section when what it shows is gone.
     pub(super) fn settled(&self, place: Place) -> Place {
         let all = &self.prefs.settings.profiles;
-        let first = || Place::Profile(profiles::FIRST.to_string());
-        let place = match place {
-            Place::App(id) if self.shared.common.apps.get(&id).is_none() => Place::Pane(Pane::Apps),
-            other => other,
+        let gone = match &place {
+            Place::App(id) => self.shared.common.apps.get(id).is_none(),
+            Place::Profile(id) | Place::ProfileExtensions(id) => !all.several() || all.get(id).is_none(),
+            _ => false,
         };
-        match place {
-            Place::Pane(Pane::Apps) => self.shared.common.apps.all().first().map_or(place, |app| Place::App(app.id.clone())),
-            Place::Profile(_) | Place::ProfileExtensions(_) if !all.several() => Place::Pane(Pane::Profiles),
-            Place::Pane(Pane::Profiles) if all.several() => first(),
-            Place::Profile(id) | Place::ProfileExtensions(id) if all.get(&id).is_none() => first(),
-            other => other,
-        }
+        if gone { Place::Pane(place.pane()) } else { place }
     }
 
     /// Goes to `place`, chosen on the page: Back returns to where it was.
@@ -255,13 +242,10 @@ impl SonariApp {
         let step = self.step_now();
         self.prefs_nav.steps.on_tab(self.tabs.active_id());
         self.prefs_nav.steps.leave(step);
-        // From one beside the page to another, the list of them stays where it is.
-        let beside = place.pane() == self.pane() && self.prefs_nav.place.up().is_none() && place.up().is_none();
         self.prefs_search = TextField::new("", 200);
         self.prefs_search_focused = false;
         let inside = if place.up().is_some() { 1.0 } else { 0.0 };
         self.enter(place, 0.0, inside);
-        self.prefs_nav.side_due = !beside;
         // From the search of the settings to a list with some of it: it goes on there.
         if !query.is_empty() && inside > 0.0 {
             self.prefs_nav.state.search = TextField::new(&query, 200);
@@ -288,10 +272,6 @@ impl SonariApp {
         self.pref_hover = None;
         self.glide.stop();
         self.prefs_scroll = scroll;
-        if other {
-            self.prefs_side_scroll = 0.0;
-        }
-        self.prefs_nav.side_due = true;
         let slide = if self.reduced_motion() { 0.0 } else { from * SLIDE };
         self.prefs_nav.slide = Spring1D::new(slide);
         self.prefs_nav.slide.set_target(0.0);
@@ -362,7 +342,7 @@ impl SonariApp {
 
     /// Shows settings section `pane`, and says so in the address.
     pub(super) fn set_pane(&mut self, pane: Pane) {
-        self.go_to(Place::of(pane));
+        self.go_to(Place::Pane(pane));
     }
 
     /// The place an address of the settings names.
@@ -489,7 +469,7 @@ impl SonariApp {
         let page = self.prefs_page();
         let known = |page: &Page, n: usize| page.list.as_ref().and_then(|list| list.entries.get(n)).map(|entry| entry.id.clone());
         let moved = |hit: Option<PrefHit>| match hit {
-            Some(PrefHit::Control(Key::Line(n)) | PrefHit::List(ListHit::Line(n) | ListHit::Check(n) | ListHit::Drop(n) | ListHit::Open(n))) => known(&old, n) != known(&page, n),
+            Some(PrefHit::Control(Key::Line(n)) | PrefHit::List(ListHit::Line(n) | ListHit::Check(n) | ListHit::Drop(n))) => known(&old, n) != known(&page, n),
             _ => false,
         };
         if moved(self.prefs_nav.pressed) {
@@ -510,9 +490,8 @@ impl SonariApp {
         let looks = !self.prefs_search.is_empty();
         let shape = Shape {
             scroll: self.prefs_scroll,
-            side_scroll: self.prefs_side_scroll,
             inside: !looks && nav.place.up().is_some(),
-            searching: looks || self.prefs_search_focused,
+            searching: looks,
             state: &nav.state,
             undo: nav.undo.is_some(),
             end: super::win_buttons::room(self.prefs.settings.window_buttons, true),
@@ -535,24 +514,16 @@ impl SonariApp {
         self.ask_own_icon(&page.groups);
         let mut geom = self.prefs_geom(&page);
         // What went from it left it shorter than how far down it was.
-        let mut beside = self.prefs_side_scroll;
-        if self.prefs_nav.side_due && !self.prefs_was().1 {
-            self.prefs_nav.side_due = false;
-            if let Some(n) = page.side.as_ref().and_then(|side| side.chosen) {
-                beside += geom.side_reveal(n);
-            }
-        }
-        let now = (self.prefs_scroll.min(geom.most()), beside.clamp(0.0, geom.side_most()));
-        if now != (self.prefs_scroll, self.prefs_side_scroll) {
-            (self.prefs_scroll, self.prefs_side_scroll) = now;
+        if self.prefs_scroll > geom.most() {
+            self.prefs_scroll = geom.most();
             geom = self.prefs_geom(&page);
         }
         let shown = geom.list.iter().flat_map(|g| &g.lines).filter_map(|(n, _)| page.list.as_ref()?.entries.get(*n));
-        let marks = shown.map(|entry| &entry.mark).chain(&page.mark);
-        for mark in marks {
-            if let Mark::Site(site) = mark {
-                self.seek_icon(&site_url(site));
-            }
+        let sites = shown.filter_map(|entry| if let Mark::Site(site) = &entry.mark { Some(site) } else { None });
+        let rows = page.groups.iter().flat_map(|group| &group.rows).filter_map(|row| row.mark.as_ref());
+        let named = rows.chain(&page.mark).filter_map(|mark| if let RowMark::Site(site) = mark { Some(site) } else { None });
+        for site in sites.chain(named) {
+            self.seek_icon(&site_url(site));
         }
         (page, geom)
     }
@@ -729,8 +700,8 @@ impl SonariApp {
                     self.change_site(&site, |own| if on { prefs_lists::choose(own, topic, Some(0), &all) } else { own.forget(topic) });
                 }
             }
-            // The extensions of a profile, each with its box.
-            Key::Line(n) if matches!(self.prefs_nav.place, Place::ProfileExtensions(_)) => {
+            // The extensions of a profile, or of this window's, each with its switch.
+            Key::Line(n) if matches!(self.prefs_nav.place, Place::ProfileExtensions(_) | Place::Pane(Pane::Extensions)) => {
                 let page = self.prefs_page();
                 let id = page.list.as_ref().and_then(|list| list.entries.get(n)).map(|entry| entry.id.as_str());
                 if let Some(at) = self.about.extensions.iter().position(|ext| Some(ext.id.as_str()) == id) {
@@ -843,18 +814,6 @@ impl SonariApp {
             ListHit::Undo => self.undo_removal(window),
             ListHit::Drop(n) => self.remove_lines(window, id_of(n).into_iter().collect()),
             ListHit::Check(n) => nav.state.pick(list, n, mods.shift),
-            ListHit::Open(n) => {
-                nav.focus = Some(PrefHit::List(ListHit::Line(n)));
-                self.open_line_of_list(window, n);
-            }
-            ListHit::Line(n) if list.boxed => {
-                nav.focus = Some(PrefHit::List(hit));
-                if std::mem::take(&mut nav.double) && !mods.ctrl && !mods.shift {
-                    self.open_line_of_list(window, n);
-                } else {
-                    nav.state.select(list, n, mods.ctrl, mods.shift);
-                }
-            }
             ListHit::Line(n) => {
                 nav.focus = Some(PrefHit::List(hit));
                 if mods.ctrl || mods.shift || nav.state.choosing {
@@ -909,10 +868,7 @@ impl SonariApp {
         self.prefs_nav.state.search = TextField::new("", 200);
         self.prefs_nav.page = None;
         let page = self.prefs_page();
-        if let Some((list, n)) = page.list.as_ref().and_then(|list| Some((list, list.find(&site)?))) {
-            if list.boxed {
-                self.prefs_nav.state.select(list, n, false, false);
-            }
+        if let Some(n) = page.list.as_ref().and_then(|list| list.find(&site)) {
             self.prefs_nav.put(PrefHit::List(ListHit::Line(n)));
             self.reveal_focus();
         }
@@ -995,9 +951,6 @@ impl SonariApp {
         let page = self.prefs_page();
         let next = page.list.as_ref().and_then(|list| list.lines().nth(first).or_else(|| list.lines().next_back()));
         self.prefs_nav.focus = next.filter(|_| on_line).map(|n| PrefHit::List(ListHit::Line(n)));
-        if let (Some(PrefHit::List(ListHit::Line(n))), Some(list)) = (self.prefs_nav.focus, page.list.as_ref().filter(|list| list.boxed)) {
-            self.prefs_nav.state.select(list, n, false, false);
-        }
         self.pref_hover = None;
         self.damage.mark(Damage::Full);
     }
@@ -1096,8 +1049,7 @@ impl SonariApp {
                 for id in &asked.ids {
                     self.delete_profile(window, id);
                 }
-                // With the last one gone, the section has no profiles to show.
-                self.enter(Place::Profile(profiles::FIRST.to_string()), 0.0, 0.0);
+                self.enter(Place::Pane(Pane::Profiles), 0.0, 0.0);
             }
             Gone::App { .. } => asked.ids.iter().for_each(|id| self.shared.order(Order::AppGone(id.clone()))),
             Gone::AppData { .. } => asked.ids.iter().for_each(|id| self.shared.order(Order::AppEmpty(id.clone()))),
@@ -1122,16 +1074,11 @@ impl SonariApp {
         nav.ring = false;
         nav.leave_fields();
         let Some(hit) = hit else {
-            // Beside the lines, none of them is chosen any longer.
-            if !nav.state.choosing && !nav.state.chosen.is_empty() {
-                nav.state.choose(false, true);
-                self.damage.mark(Damage::Full);
-            }
             return;
         };
         // The box and the "−" of a line are on the line.
         let on = match hit {
-            PrefHit::List(ListHit::Check(n) | ListHit::Drop(n) | ListHit::Open(n)) | PrefHit::Control(Key::Line(n)) => PrefHit::List(ListHit::Line(n)),
+            PrefHit::List(ListHit::Check(n) | ListHit::Drop(n)) | PrefHit::Control(Key::Line(n)) => PrefHit::List(ListHit::Line(n)),
             other => other,
         };
         nav.focus = Some(on);
@@ -1156,7 +1103,7 @@ impl SonariApp {
 impl SonariApp {
     /// The menu of what is at `(x, y)` in the list, when there is something: shown next.
     pub(super) fn list_menu_at(&mut self, x: f32, y: f32) -> bool {
-        let (_, Some(PrefHit::List(ListHit::Line(n) | ListHit::Check(n) | ListHit::Drop(n) | ListHit::Open(n)) | PrefHit::Control(Key::Line(n)))) = self.page_hit_at(x, y) else {
+        let (_, Some(PrefHit::List(ListHit::Line(n) | ListHit::Check(n) | ListHit::Drop(n)) | PrefHit::Control(Key::Line(n)))) = self.page_hit_at(x, y) else {
             return false;
         };
         let menu = self.line_menu(n).map(|menu| menu.pending((x, y), shell_ui::AnchorPlacement::Cursor));
@@ -1166,13 +1113,6 @@ impl SonariApp {
     fn show_line_menu(&mut self, n: usize, menu: Option<PendingMenu>) -> bool {
         let some = menu.is_some();
         if some {
-            // It is of what is chosen, or of the line alone when that is another.
-            let page = self.prefs_page();
-            if let Some(list) = page.list.as_ref().filter(|list| list.boxed)
-                && !self.prefs_nav.state.chosen.contains(&list.entries[n].id)
-            {
-                self.prefs_nav.state.select(list, n, false, false);
-            }
             self.prefs_nav.focus = Some(PrefHit::List(ListHit::Line(n)));
             self.pending_menu = menu;
             self.damage.mark(Damage::Full);
@@ -1207,7 +1147,7 @@ impl SonariApp {
         }
         if entry.goes {
             b.separator();
-            if !self.prefs_nav.state.choosing && !page.list.as_ref().is_some_and(|list| list.boxed) {
+            if !self.prefs_nav.state.choosing {
                 b.item(t.list_choose, WebIcon::Check, None, act(LineAct::Choose));
             }
             b.item(t.menu_remove, WebIcon::Trash, None, act(LineAct::Remove));
@@ -1223,10 +1163,6 @@ impl SonariApp {
         };
         match act {
             LineAct::Open => self.open_line_of_list(window, n),
-            LineAct::Remove if list.boxed && self.prefs_nav.state.chosen.contains(id) => {
-                let ids = self.prefs_nav.state.going(list);
-                self.remove_lines(window, ids);
-            }
             LineAct::Remove => self.remove_lines(window, HashSet::from([id.to_string()])),
             LineAct::Choose => {
                 let still = self.reduced_motion();
@@ -1243,20 +1179,12 @@ impl SonariApp {
     /// What Tab goes through on the page, in order.
     fn prefs_stops(&mut self, page: &Page, geom: &PrefsGeom) -> Vec<PrefHit> {
         let mut stops = vec![PrefHit::Search, PrefHit::Pane(self.pane())];
-        if let Some(side) = &page.side {
-            // The pages beside it are one stop, as the lines of a list.
-            stops.extend((!side.items.is_empty()).then(|| PrefHit::Side(side.chosen.unwrap_or(0))));
-            stops.extend(side.adds.then_some(PrefHit::SideAdd));
-            stops.extend(side.removes.then_some(PrefHit::SideRemove));
-        }
         stops.extend(geom.up.map(|_| PrefHit::Up));
         // The halves are one stop too, the one shown.
         stops.extend((!page.halves.is_empty()).then_some(PrefHit::Half(page.half)));
-        let before = stops.len();
         for (n, row) in page.groups.iter().flat_map(|g| &g.rows).enumerate() {
             match row.control {
-                // What is typed over the row of a box takes its place.
-                _ if row.off || row.key == Key::Info || geom.rows.len() <= n => {}
+                _ if row.off || row.key == Key::Info => {}
                 // Of several pictures, the chosen one.
                 Control::Pictures(_, chosen) => stops.push(PrefHit::Picture(row.key, chosen)),
                 // Then the button for the rest of them.
@@ -1268,15 +1196,12 @@ impl SonariApp {
             }
         }
         if let (Some(list), Some(at)) = (&page.list, &geom.list) {
-            // Under a box, what every other site gets is at the end.
-            let under = if at.boxed { stops.split_off(before) } else { Vec::new() };
             let mut of_list = at.stops();
             if of_list.first() == Some(&ListHit::Search) {
                 stops.push(PrefHit::List(of_list.remove(0)));
             }
             let own = [Key::ListShow, Key::ListOrder].into_iter().filter(|key| at.controls.iter().any(|(k, _, _)| k == key));
             stops.extend(own.map(PrefHit::Control));
-            let after = if at.boxed { of_list.split_off(usize::from(of_list.first() == Some(&ListHit::Undo))) } else { Vec::new() };
             stops.extend(of_list.into_iter().map(PrefHit::List));
             // The lines are one stop: the one the keyboard was on, or the first.
             let was = self.prefs_nav.focus.and_then(|focus| match focus {
@@ -1284,9 +1209,7 @@ impl SonariApp {
                 _ => None,
             });
             stops.extend(was.or_else(|| list.lines().next()).map(|n| PrefHit::List(ListHit::Line(n))));
-            stops.extend(after.into_iter().map(PrefHit::List).chain(under));
         }
-        stops.extend(geom.help.map(|_| PrefHit::Help));
         stops
     }
 
@@ -1322,30 +1245,17 @@ impl SonariApp {
     fn reveal_focus(&mut self) {
         let page = self.prefs_page();
         let geom = self.prefs_geom(&page);
-        // Only its lines scroll in a box: the rest is always seen.
-        let boxed = geom.list.as_ref().is_some_and(|at| at.boxed);
         let rect = match self.prefs_nav.focus {
-            Some(PrefHit::Control(_)) if boxed => None,
-            Some(PrefHit::List(hit)) if boxed && !hit.is_in_line() => None,
-            Some(PrefHit::List(ListHit::Line(n))) if boxed && page.list.as_ref().is_some_and(|list| list.lines().next() == Some(n)) => {
-                // With the heading over it.
-                self.prefs_scroll = 0.0;
-                None
-            }
             Some(PrefHit::List(hit)) => geom.list.as_ref().zip(page.list.as_ref()).and_then(|(at, list)| at.rect_of(list, hit)),
             Some(PrefHit::Control(key) | PrefHit::Picture(key, _)) => geom.rows.iter().find(|row| row.key == key).map(|row| row.rect),
             Some(PrefHit::Page(n)) => geom.rows.get(n).map(|row| row.rect),
-            Some(PrefHit::Side(n)) => {
-                self.prefs_side_scroll = (self.prefs_side_scroll + geom.side_reveal(n)).clamp(0.0, geom.side_most());
-                None
-            }
             Some(PrefHit::Up) => geom.up,
             _ => None,
         };
         let Some(rect) = rect else {
             return;
         };
-        let margin = if boxed { 4.0 } else { 14.0 } * self.scale;
+        let margin = 14.0 * self.scale;
         let (top, bottom) = (geom.content.y + margin, geom.content.bottom() - margin);
         let by = if rect.y < top { rect.y - top } else { (rect.bottom() - bottom).max(0.0) };
         self.scroll_prefs_to(self.prefs_scroll + by, geom.most());
@@ -1456,15 +1366,12 @@ impl SonariApp {
         };
         let room = self.prefs_geom(&page).content.height;
         let entry = |n: usize| page.list.as_ref().and_then(|list| list.entries.get(n));
-        let boxed = page.list.as_ref().is_some_and(|list| list.boxed);
-        let some_go = lines.iter().any(|&n| boxed || entry(n).is_some_and(|entry| entry.goes));
+        let some_go = lines.iter().any(|&n| entry(n).is_some_and(|entry| entry.goes));
         self.page_mods = mods;
         match key {
             A if mods.ctrl && some_go => {
-                if !boxed {
-                    let still = self.reduced_motion();
-                    self.prefs_nav.state.choose(true, still);
-                }
+                let still = self.reduced_motion();
+                self.prefs_nav.state.choose(true, still);
                 if let Some(list) = &page.list {
                     self.prefs_nav.state.pick_all(list);
                 }
@@ -1481,12 +1388,7 @@ impl SonariApp {
             vk::LEFT | vk::RIGHT => {
                 let by = if key == vk::RIGHT { 1 } else { -1 };
                 match self.prefs_nav.focus {
-                    Some(PrefHit::Pane(pane)) => {
-                        let at = Pane::ALL.iter().position(|&p| p == pane).unwrap_or(0);
-                        let to = Pane::ALL[at.saturating_add_signed(by).min(Pane::ALL.len() - 1)];
-                        self.set_pane(to);
-                        self.focus_pref(PrefHit::Pane(to));
-                    }
+                    Some(PrefHit::Pane(pane)) => self.go_along_sections(pane, by),
                     Some(PrefHit::Picture(of, n)) => self.pick_beside(window, of, n, by),
                     Some(PrefHit::Half(n)) => {
                         let to = n.saturating_add_signed(by);
@@ -1503,7 +1405,7 @@ impl SonariApp {
                 let whole = matches!(key, vk::HOME | vk::END);
                 match line {
                     Some(now) => {
-                        let tall = page.list.as_ref().map_or(1.0, |list| list.line_h()) * self.scale;
+                        let tall = super::prefs_list::LINE_H * self.scale;
                         let by = if whole { lines.len() } else { (room / tall) as usize }.max(2) as isize - 1;
                         if let Some(to) = beside(&lines, Some(now), if down { by } else { -by }) {
                             self.go_to_line(to, mods);
@@ -1538,13 +1440,6 @@ impl SonariApp {
                 };
                 self.prefs_nav.ring = true;
                 match focus {
-                    PrefHit::List(ListHit::Line(n)) if boxed => {
-                        if key == vk::SPACE && entry(n).is_some_and(|entry| entry.control.is_some()) {
-                            self.use_control(window, Key::Line(n));
-                        } else {
-                            self.open_line_of_list(window, n);
-                        }
-                    }
                     PrefHit::List(ListHit::Line(n)) if key == vk::SPACE || self.prefs_nav.state.choosing => {
                         let has = entry(n).is_some_and(|entry| matches!(entry.control, Some(Control::Toggle(_) | Control::Choice(..) | Control::Button(_))));
                         if has && !self.prefs_nav.state.choosing {
@@ -1569,6 +1464,16 @@ impl SonariApp {
         true
     }
 
+    /// The section `by` further along the column from `pane`, which opens as the keyboard gets there.
+    fn go_along_sections(&mut self, pane: Pane, by: isize) {
+        let at = Pane::ALL.iter().position(|&p| p == pane).unwrap_or(0);
+        let to = Pane::ALL[at.saturating_add_signed(by).min(Pane::ALL.len() - 1)];
+        if to != pane {
+            self.set_pane(to);
+            self.focus_pref(PrefHit::Pane(to));
+        }
+    }
+
     /// Up and Down: along the lines, along the sections, or the page itself.
     fn arrow_along(&mut self, down: bool, line: Option<usize>, lines: &[usize], mods: WinModifiers) -> bool {
         let by = if down { 1 } else { -1 };
@@ -1581,17 +1486,7 @@ impl SonariApp {
                     self.go_to_line(to, mods);
                 }
             }
-            Some(PrefHit::Side(n)) => {
-                let page = self.prefs_page();
-                let items = page.side.as_ref().map_or(&[][..], |side| &side.items);
-                let to = n.saturating_add_signed(by).min(items.len().saturating_sub(1));
-                if let Some(item) = items.get(to).filter(|_| to != n) {
-                    self.go_to(item.place.clone());
-                    self.focus_pref(PrefHit::Side(to));
-                }
-            }
-            // The way on from the sections is down, and there is none up.
-            Some(PrefHit::Pane(_)) if !down => {}
+            Some(PrefHit::Pane(pane)) => self.go_along_sections(pane, by),
             Some(_) => self.tab_along(!down),
             None if down && !lines.is_empty() && self.prefs_nav.place.up().is_some() => self.focus_pref(PrefHit::List(ListHit::Line(lines[0]))),
             None => self.scroll_prefs(by as f32 * LINE_SCROLL * self.scale),
@@ -1600,16 +1495,13 @@ impl SonariApp {
         true
     }
 
-    /// The keyboard goes to line `n`: with it goes what is chosen, in a box, or with Shift what lies
-    /// between while lines are chosen.
+    /// The keyboard goes to line `n`: with Shift, what lies between is chosen, while lines are.
     fn go_to_line(&mut self, n: usize, mods: WinModifiers) {
         self.focus_pref(PrefHit::List(ListHit::Line(n)));
         let page = self.prefs_page();
         let state = &mut self.prefs_nav.state;
-        match &page.list {
-            Some(list) if list.boxed => state.select(list, n, false, mods.shift),
-            Some(list) if mods.shift && state.choosing => state.pick(list, n, true),
-            _ => {}
+        if let Some(list) = page.list.as_ref().filter(|_| mods.shift && state.choosing) {
+            state.pick(list, n, true);
         }
     }
 

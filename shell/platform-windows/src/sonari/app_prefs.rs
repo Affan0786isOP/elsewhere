@@ -1,4 +1,4 @@
-//! The sites that are apps, in Sonari's settings: the list of them beside the page of each, with its
+//! The sites that are apps, in Sonari's settings: the page of each, with its
 //! name, its icon, how its window is, what it does while it runs, the keys that call it, and the way
 //! to clear what it keeps or take it away. The sheet that makes one is in `app_sheet.rs`.
 
@@ -11,8 +11,7 @@ use windows::Win32::UI::WindowsAndMessaging::{WM_SYSCHAR, WM_SYSKEYDOWN};
 
 use super::extensions_ui::Pick;
 use super::prefs::{AppKey, Control, Group, Key, KeysAsk, Pane, Row, button, group, info, toggle};
-use super::prefs_list::Mark;
-use super::prefs_lists::{Facts, Page, Side, SideItem, SideMark, profile_name};
+use super::prefs_lists::{Facts, Page, RowMark, profile_name};
 use super::prefs_places::Place;
 use super::prefs_work::{Gone, RemoveAsk};
 use super::together::{AppAsked, Opening, Order};
@@ -79,15 +78,7 @@ pub(super) fn page(id: &str, facts: &Facts<'_>) -> Option<Page> {
         calls(app, facts),
         group("", vec![does(AppKey::Clear, t.apps_data, t.apps_clear), does(AppKey::Remove, t.apps_remove, t.apps_remove_button)]),
     ];
-    Some(Page { title: app.name.clone(), mark: Some(Mark::Extension(app.id.clone(), true)), groups, ..Page::default() })
-}
-
-/// The apps, beside the page of one; none while there are none.
-pub(super) fn side(place: &Place, facts: &Facts<'_>) -> Option<Side> {
-    let item = |app: &WebApp| SideItem { place: Place::App(app.id.clone()), mark: SideMark::Extension(app.id.clone(), true), label: app.name.clone(), head: String::new(), check: None };
-    let items: Vec<SideItem> = facts.about.apps.iter().map(item).collect();
-    let chosen = items.iter().position(|item| item.place == *place)?;
-    Some(Side { chosen: Some(chosen), adds: facts.about.page_open && items.len() < web_apps::MOST, removes: true, items })
+    Some(Page { title: app.name.clone(), mark: Some(RowMark::Extension(app.id.clone(), true)), groups, ..Page::default() })
 }
 
 impl SonariApp {
@@ -330,13 +321,13 @@ mod tests {
     }
 
     #[test]
-    fn each_app_has_a_page_beside_the_list_of_them() {
+    fn each_app_has_a_row_in_the_section_and_a_page() {
         let sample = with_apps();
         let page = prefs_lists::page(&Place::App("a2".into()), &sample.facts(t()));
-        let side = page.side.as_ref().unwrap();
-        assert_eq!((side.items.len(), side.chosen, side.adds, side.removes), (3, Some(1), true, true));
+        let section = prefs_lists::page(&Place::Pane(Pane::Apps), &sample.facts(t()));
+        assert_eq!((section.groups[0].rows.len(), section.leads(1)), (3, Some(&Place::App("a2".into()))));
+        assert!(!section.row(Key::App(AppKey::New), t()).unwrap().off);
         assert_eq!(page.title, "Conversas 2");
-        assert!(!page.help.is_empty(), "what an app cannot do is told");
         let row = |key: AppKey| page.row(Key::App(key), t()).unwrap();
         assert_eq!(row(AppKey::Icon).control, Control::Button(t().app_site_icon.to_string()));
         assert_eq!(row(AppKey::Calls).control, Control::Button(t().apps_keys_set.to_string()));
@@ -353,7 +344,7 @@ mod tests {
             sample.about.page_open = open;
             for place in [Place::Pane(Pane::Apps), Place::App("a1".into())] {
                 let page = prefs_lists::page(&place, &sample.facts(t()));
-                assert!(page.side.is_none() && page.title == t().apps_none);
+                assert_eq!(page.about, t().apps_none_text);
                 assert_eq!(page.row(Key::App(AppKey::New), t()).unwrap().off, off, "there is a page to make it of or not");
             }
         }

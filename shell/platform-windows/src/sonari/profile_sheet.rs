@@ -42,6 +42,7 @@ const FOLDER_W: f32 = 216.0;
 const BUTTON_LEAST: f32 = 79.0;
 /// How tall it is, and what is left under it in the window.
 const HEIGHT: f32 = 265.0;
+#[cfg(test)]
 const UNDER: f32 = 14.0;
 const RADIO: f32 = 16.0;
 
@@ -112,7 +113,8 @@ fn names(t: &SonariStrings) -> [String; 4] {
     [t.profile_name, t.profile_symbol, t.profile_tint, t.profile_favorites].map(|name| fill(t.form_label, &[&name]))
 }
 
-/// How tall a window has to be for the sheet not to be cut, in DIPs.
+/// How tall a window has to be for the sheet not to be cut, in DIPs: the settings' always is.
+#[cfg(test)]
 pub(super) const ROOM: f32 = CHROME + HEIGHT + UNDER;
 
 /// Lays the sheet out over a page of `page_w` by `page_h` pixels.
@@ -128,7 +130,7 @@ pub(super) fn geometry(text: &mut TextEngine, words: &Words, new: &NewProfile, t
     let width = px(WIDTH).max(start + (said + px(PAD)).max(px(FIELD_W + AFTER))).min(page_w - edge * 2.0);
     let height = px(HEIGHT);
     let x = ((page_w - width) * 0.5).round();
-    // It hangs from the row of sections, while there is room.
+    // It hangs from the bar, while there is room.
     let y = px(CHROME).min(page_h - height - edge).max(edge);
     let left = x + start;
     let mut geom = Geom { panel: RectF::new(x, y, width, height), ..Geom::default() };
@@ -424,7 +426,9 @@ mod tests {
     #[test]
     fn the_sheet_is_as_safaris_and_whole_in_every_language() {
         use crate::finder_fonts::Win32FontSource;
+        use super::super::prefs_window::PREFS_MIN;
         use shell_ports::FontSourcePort;
+        assert!(ROOM <= PREFS_MIN.1 as f32);
         let mut text = TextEngine::from_system_fonts(&Win32FontSource.load_ui_fonts());
         for lang in Language::ALL {
             let t = sonari_strings_in(lang);
@@ -433,7 +437,7 @@ mod tests {
                     let new = NewProfile { symbol, ..new() };
                     let sheet = sheet(new.clone());
                     let words = super::super::dialog::words(t, &sheet.ask);
-                    let (w, h) = (973.0 * s, ROOM * s);
+                    let (w, h) = (PREFS_MIN.0 as f32 * s, ROOM * s);
                     let g = geometry(&mut text, &words, &new, t, (w, h), s);
                     assert!(g.panel.bottom() < h && g.panel.x > 0.0, "{lang:?} {s} {:?}", g.panel);
                     let all: Vec<(Part, RectF)> = g.parts.iter().copied().chain([(Part::Field(0), g.fields[0]), (Part::Primary, g.primary), (Part::Secondary, g.secondary.unwrap())]).collect();
@@ -457,7 +461,7 @@ mod tests {
         let g = geometry(&mut text, &super::super::dialog::words(t, &sheet.ask), &new(), t, (973.0, 380.0), 1.0);
         let at = |part: Part| g.parts.iter().find(|(p, _)| *p == part).unwrap().1;
         let from = |r: RectF| (r.x - g.panel.x, r.y - g.panel.y, r.width, r.height);
-        assert_eq!((g.panel.width, g.panel.height, g.panel.y), (410.0, 265.0, 88.0));
+        assert_eq!((g.panel.width, g.panel.height, g.panel.y), (410.0, 265.0, CHROME));
         assert_eq!(from(g.fields[0]), (124.0, 20.0, 236.0, 24.0));
         assert_eq!((at(Part::Mark(0)).center_x() - g.panel.x, at(Part::MoreMarks).center_x() - g.panel.x), (142.0, 342.0));
         assert_eq!(from(at(Part::Folder)), (144.0, 177.0, 216.0, 24.0));

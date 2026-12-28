@@ -111,7 +111,6 @@ mod prefs_page_tests;
 mod prefs_place;
 mod prefs_places;
 mod prefs_press;
-mod prefs_sites;
 mod prefs_toolbar;
 mod prefs_translate;
 mod prefs_window;
@@ -483,9 +482,6 @@ fn opening_rect(
     )
 }
 
-/// The least of the settings' window, whose size is its own to choose.
-const PREFS_MIN: (i32, i32) = (320, 160);
-
 fn window_config(rect: ScreenRect, dark: bool, glass: bool, title: &str, settings: bool, least: (i32, i32)) -> AppWindowConfig {
     AppWindowConfig {
         class_name: "ElsewhereWindow".to_string(),
@@ -501,9 +497,9 @@ fn window_config(rect: ScreenRect, dark: bool, glass: bool, title: &str, setting
     }
 }
 
-/// What the window can be asked for: the settings' is only closed.
+/// What the window can be asked for: the settings' is only closed, and sized by its edges.
 fn capabilities(settings: bool) -> WindowCapabilities {
-    if settings { WindowCapabilities::DIALOG } else { WindowCapabilities::STANDARD }
+    if settings { WindowCapabilities { resizable: true, ..WindowCapabilities::DIALOG } } else { WindowCapabilities::STANDARD }
 }
 
 /// What a key does in Sonari, wherever the keyboard is.
@@ -1072,7 +1068,6 @@ struct SonariApp {
     /// This window is the settings', and what it has for that.
     prefs_window: Option<prefs_window::PrefsWindow>,
     prefs_scroll: f32,
-    prefs_side_scroll: f32,
     /// Where the settings are, and what is being done in their lists.
     prefs_nav: prefs_work::PrefsNav,
     /// The setting being written, and its field.
@@ -2112,6 +2107,7 @@ impl SonariApp {
             .collect();
         self.sync_pages();
         self.prefs.settings_spot = self.shared.settings_spot.get();
+        self.prefs.settings_size = self.shared.settings_size.get();
         if let Some(json) = self.prefs.to_json_pretty() {
             write_atomically(&self.prefs_path, &json);
         }
@@ -4616,7 +4612,6 @@ impl SonariApp {
             || self.web.tells_later()
             || self.bar.moving()
             || self.ext_buttons.moving()
-            || self.prefs_turning()
             || self.prefs_nav.moving()
             || self.fade.moving()
             || self.corner.moving()
@@ -5197,7 +5192,6 @@ impl SonariApp {
         let translate_mark = self.translate_mark();
         let adder_shown = self.adder_shown();
         let reading = self.reader_back();
-        let prefs_was = self.prefs_was();
         let credit_size = (Typography::CAPTION * s).round();
         let credit_w = credit.as_deref().map_or(0.0, |credit| {
             self.scene.text.measure_width(credit, FontFace::Regular, credit_size) + 8.0 * s
@@ -5386,8 +5380,6 @@ impl SonariApp {
                         page,
                         &prefs_form::PrefsView {
                             pane: self.prefs_nav.place.pane(),
-                            was: prefs_was.0,
-                            blank: prefs_was.1,
                             active: self.active,
                             icons: &self.ext_icons,
                             app_icon: self.shared.updates.program().and_then(|exe| self.file_icons.get(&exe.to_string_lossy())),
@@ -5851,7 +5843,7 @@ fn open_window(
         .map(|monitor| monitor.metrics.work_area)
         .collect();
     let place = place.or_else(|| Some(opening_rect(Some(again.as_ref()?.window.rect?), &work_areas, pointer_monitor_metrics(), MIN_SIZE)));
-    let least = if settings.is_some() { PREFS_MIN } else if site.is_some() { APP_MIN } else { MIN_SIZE };
+    let least = if settings.is_some() { prefs_window::PREFS_MIN } else if site.is_some() { APP_MIN } else { MIN_SIZE };
     let place = place.or_else(|| Some(opening_rect(Some(site.as_ref()?.0.place?), &work_areas, pointer_monitor_metrics(), APP_MIN)));
     let rect = place.unwrap_or_else(|| {
         let rect = opening_rect(prefs.window_rect.filter(|_| site.is_none()), &work_areas, pointer_monitor_metrics(), MIN_SIZE);
@@ -6010,10 +6002,9 @@ fn open_window(
         copied_widgets: Vec::new(),
         picking: None,
         writing: None,
-        prefs_window: settings.as_ref().map(prefs_window::PrefsWindow::new),
+        prefs_window: settings.is_some().then(prefs_window::PrefsWindow::default),
         web_app: site.as_ref().map(|(app, asked)| web_apps::Here::new(&window, app.clone(), asked, popup.is_some())),
         prefs_scroll: 0.0,
-        prefs_side_scroll: 0.0,
         prefs_nav: prefs_work::PrefsNav::default(),
         pref_field: None,
         drag: None,
@@ -6341,7 +6332,7 @@ fn rebuild_window(shared: &Rc<together::Shared>, window: MakoAppWindow, app: &mu
     let rect = window.placed_rect().unwrap_or_else(|| window.window_rect());
     app.take_off();
     drop(window);
-    let least = if app.is_settings() { PREFS_MIN } else if app.is_app() { APP_MIN } else { MIN_SIZE };
+    let least = if app.is_settings() { prefs_window::PREFS_MIN } else if app.is_app() { APP_MIN } else { MIN_SIZE };
     let mut window = MakoAppWindow::create(&window_config(rect, app.host_dark, false, window_title(app.lang, app.private), app.is_settings(), least))?;
     app.put_on(&window);
     if !app.is_settings() {

@@ -14,8 +14,6 @@ pub(super) enum Scrolls {
     Start,
     Overview,
     Settings,
-    /// The pages beside the one shown in the settings.
-    Beside,
     Downloads,
     History,
     Favorites,
@@ -111,9 +109,9 @@ impl SonariApp {
             Scrolls::Downloads => (self.downloads_scroll, page(Surface::Downloads).and(self.surfaces.downloads.as_ref())?.height - room),
             Scrolls::History => (self.history_scroll, page(Surface::History).and(self.surfaces.history.as_ref())?.height - room),
             Scrolls::Favorites => (self.fav_page.scroll, page(Surface::Favorites).and(self.surfaces.favorites.as_ref())?.height - room),
-            Scrolls::Settings | Scrolls::Beside => {
-                let (_, geom) = page(Surface::Settings).and(self.surfaces.prefs.as_ref()).filter(|_| !self.prefs_was().1)?;
-                if what == Scrolls::Beside { (self.prefs_side_scroll, geom.side_most()) } else { (self.prefs_scroll, geom.most()) }
+            Scrolls::Settings => {
+                let (_, geom) = page(Surface::Settings).and(self.surfaces.prefs.as_ref())?;
+                (self.prefs_scroll, geom.most())
             }
             Scrolls::Welcome => self.welcome.scroll()?,
             Scrolls::Report => self.privacy.report_scroll()?,
@@ -139,7 +137,6 @@ impl SonariApp {
             Scrolls::History => self.history_scroll = to,
             Scrolls::Favorites => self.fav_page.scroll = to,
             Scrolls::Settings => self.prefs_scroll = to,
-            Scrolls::Beside => self.prefs_side_scroll = to,
             Scrolls::Welcome => {
                 self.welcome.scroll_to(to);
                 self.list_dirty = true;

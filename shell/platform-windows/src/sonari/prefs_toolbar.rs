@@ -76,7 +76,11 @@ fn key_of(item: Item) -> Key {
 }
 
 pub(super) fn toolbar(set: &SonariSettings, t: &SonariStrings) -> Group {
-    let bars = [toggle(Key::FavoritesBar, t.show_favorites_bar, set.favorites_bar), toggle(Key::StatusBar, t.show_status_bar, set.status_bar)];
+    let bars = [
+        toggle(Key::FavoritesBar, t.show_favorites_bar, set.favorites_bar),
+        toggle(Key::FullAddress, t.show_full_address, set.show_full_address),
+        toggle(Key::StatusBar, t.show_status_bar, set.status_bar),
+    ];
     let mut rows = Vec::new();
     if set.tab_layout == TabLayout::Top {
         let preset = set.preset();

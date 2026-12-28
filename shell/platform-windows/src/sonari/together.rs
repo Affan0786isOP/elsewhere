@@ -250,6 +250,8 @@ pub(super) struct Shared {
     pub(super) sync: super::sync_work::Sync,
     /// Where the window of the settings was left on the screen, and in the settings.
     pub(super) settings_spot: Cell<Option<(i32, i32)>>,
+    /// And how big it was, in DIPs.
+    pub(super) settings_size: Cell<Option<(i32, i32)>>,
     pub(super) settings_place: RefCell<Place>,
     /// The sites open in the windows that browse and the address of the page used last, told to the
     /// settings while they are open; and what tells whether they changed.
@@ -415,6 +417,7 @@ pub(super) fn run(args: &[String], version: &str) -> Result<(), PortError> {
     shared.updates.tidy();
     let kept = kept_preferences();
     shared.settings_spot.set(kept.settings_spot);
+    shared.settings_size.set(kept.settings_size);
     shared.left.load(super::default_library_path().with_file_name(left::FILE), &kept);
     shared.left.keep_profiles(&kept.settings.profiles);
     profile_work::sweep(&kept.settings.profiles);
@@ -560,7 +563,7 @@ fn show_settings(shared: &Rc<Shared>, place: Option<Place>, near: Option<ScreenR
     }
     let near = near.or_else(|| last_used(windows)?.with(|window, _| window.window_rect()));
     let settings = place.unwrap_or_else(|| shared.settings_place.borrow().clone());
-    let rect = opening_place(shared.settings_spot.get(), near, crate::pointer_rest::pointer_at());
+    let rect = opening_place(shared.settings_spot.get(), shared.settings_size.get(), near, crate::pointer_rest::pointer_at());
     let window = open(shared, Opening { settings: Some(settings), place: Some(rect), profile: profile.unwrap_or_default(), ..Opening::default() }, windows)?;
     windows.push(window);
     shared.count(windows);
