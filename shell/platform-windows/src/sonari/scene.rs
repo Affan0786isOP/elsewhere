@@ -1036,6 +1036,10 @@ impl Scene {
                 let (cx, cy) = at(RELOAD);
                 super::marks::reload(canvas, cx, cy, small, view.reload_turn, sign_ink);
             }
+        } else if flat {
+            // Always in its place among the arrows, and faint as they are where there is nothing to load.
+            let ink = super::glass::ink(palette.dark, Weight::Soft, false, view.lights.state.focused);
+            super::marks::reload(canvas, layout.reload.center_x(), layout.reload.center_y(), s, 0.0, ink);
         }
         if view.add_extension {
             // An extension's page in the store: add it from here.
