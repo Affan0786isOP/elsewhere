@@ -831,7 +831,7 @@ impl Scene {
         }
         let flat = layout.on_top();
         if flat && !view.private {
-            super::tab_top::draw_field(canvas, field, palette, view.field_focused, s);
+            super::tab_top::draw_field(canvas, field, palette, band_colours(view, palette).0, view.field_focused, s);
         }
         // Otherwise the Smart Search field's fill is in the cached part.
         let _ = (top, bottom);

@@ -250,15 +250,15 @@ fn behind(bar: u32, dark: bool) -> u32 {
 }
 
 /// The address field: a quiet fill, clearer while it is typed in.
-pub(super) fn draw_field(canvas: &mut Canvas<'_>, field: RectF, palette: &Palette, typing: bool, s: f32) {
+pub(super) fn draw_field(canvas: &mut Canvas<'_>, field: RectF, palette: &Palette, bar: u32, typing: bool, s: f32) {
     let radius = (field.height * 0.5).round();
     if !typing {
         return canvas.fill_rounded_rect(field, radius, field_fill(palette.dark));
     }
-    let line = (1.5 * s).round().max(1.0);
-    canvas.fill_rounded_rect(field, radius, palette.blue);
+    let line = s.round().max(1.0);
+    canvas.fill_rounded_rect(field, radius, mix(bar, palette.blue, 0.55));
     let inside = RectF::new(field.x + line, field.y + line, field.width - line * 2.0, field.height - line * 2.0);
-    canvas.fill_rounded_rect(inside, radius - line, palette.background | 0xFF00_0000);
+    canvas.fill_rounded_rect(inside, radius - line, mix(bar, 0xFF_FFFFFF, if palette.dark { 0.04 } else { 0.7 }) | 0xFF00_0000);
 }
 
 fn field_fill(dark: bool) -> u32 {
