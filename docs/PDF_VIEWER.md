@@ -1,0 +1,82 @@
+# The PDF viewer (1.4)
+
+Until 1.4 a PDF opens in the engine's own viewer. This is the plan for ours, and the contract between its parts. The model for what it does and how it is laid out is [PdfCraft](https://github.com/storytold/pdfcraft) (MIT or Apache-2.0); no code of it is used.
+
+## Decisions
+
+- **An interface of ours over Mozilla's pdf.js** (Apache-2.0, `pdfjs-dist` 6.5.438, pinned). PdfCraft's engine is 650,000 lines with an interface toolkit of its own. pdf.js has the rendering, text, forms, markup and page extraction, and a broken or hostile file stays in the engine's sandbox, not in our process.
+- **The address stays the PDF's.** DevTools' `Fetch.enable` with `{resourceType: "Document", requestStage: "Response"}` pauses each page's response. A PDF for the tab itself is answered with our page (`Fetch.fulfillRequest`, 200, `text/html`); everything else is continued at once. Tried in Chromium: Back, Forward and `file:` work. Not tried in WebView2.
+- **The viewer runs with the site's origin, so it is trusted no more than the site.** No message from it may do what a page cannot. Saving is a download like any other.
+- **Left to the engine's viewer**: PDFs in frames, answers to a form (POST), and whatever ours fails to open. An answer with `Content-Disposition: attachment` stays a download.
+- Scripts inside PDFs never run. No assistant, no accounts, nothing sent anywhere.
+- A setting chooses between ours (the usual) and the engine's.
+
+## Parts
+
+| Part | Where | What |
+| --- | --- | --- |
+| The page | `shell/platform-windows/src/sonari/pdf/ui/` | `viewer.css`, `viewer.mjs` and one module for each thing it does; no framework, no build but the packing |
+| Packing | `pdf/pack.mjs` | makes `pdf/ui.zip` from `ui/` and pdf.js: `pdf.min.mjs`, `pdf.worker.min.mjs`, `pdf_viewer.mjs`, what is used of `pdf_viewer.css`, `cmaps`, `standard_fonts`, `wasm`, `iccs`. Same bytes each time. As `inspector/pack.mjs` |
+| The host | `pdf/mod.rs` and small hooks in `web.rs` | takes PDFs over, serves the files, hands over settings and texts, remembers the place |
+| Decisions | `shell/shell-core/src/sonari/pdf.rs` | whether an answer is ours to show, the document's name, what is remembered; with tests |
+| Texts | `shell/shell-core/src/i18n/pdf/<lang>.json` | flat `{"key": "text"}`, `{n}` for numbers; the same keys in six languages, checked by a test |
+| Its tests | `tools/pdf-test/` | made PDFs, and Playwright over the page with a small server in the host's place |
+
+## Contract
+
+Files come from `https://pdf.elsewhere.invalid/`, answered in the program (`WebResourceRequested`) with `Access-Control-Allow-Origin: *`. Nothing goes to the network.
+
+- `/ui/<path>`: what is in `ui.zip`.
+- `/file/<token>`: a local PDF, for `file:` pages only, which may not read themselves. The token is random, for one path and one tab, and dies with the page. With `Accept-Ranges`.
+
+The page the host answers with is only this:
+
+```html
+<!doctype html><html lang="en" data-theme="dark"><meta charset="utf-8"><title>NAME</title>
+<link rel="stylesheet" href="https://pdf.elsewhere.invalid/ui/viewer.css">
+<script type="application/json" id="setup">{…}</script>
+<script type="module" src="https://pdf.elsewhere.invalid/ui/viewer.mjs"></script>
+```
+
+`setup`: `{"file": address to read, "name": "x.pdf", "lang": "en", "texts": {…}, "theme": "dark"|"light", "accent": "#2BB3C0", "place": null | {"page":1,"top":0,"zoom":"auto"|"page-width"|"page-fit"|1.25,"layout":"scroll"|"single"|"two","side":""|"pages"|"outline"|…,"paper":"plain"|"sepia"|"night"}}`. `<` in it is written `\u003c`.
+
+Its policy: `default-src 'none'; script-src https://pdf.elsewhere.invalid blob: 'wasm-unsafe-eval'; worker-src blob:; style-src https://pdf.elsewhere.invalid 'unsafe-inline'; img-src blob: data: https://pdf.elsewhere.invalid; font-src blob: data: https://pdf.elsewhere.invalid; connect-src 'self' https://pdf.elsewhere.invalid blob:; form-action 'none'; base-uri 'none'`.
+
+The worker is of another origin, and on `file:` a worker may import nothing: its text is fetched and run from a `blob:`.
+
+Page to host, `window.chrome.webview.postMessage(object)`, each with `"sonari":"pdf"`. Without `chrome.webview` (the tests) nothing is sent.
+
+| `do` | With | Means |
+| --- | --- | --- |
+| `ready` | `pages` | the first page shows |
+| `place` | `place` | as in `setup`, at most once a second |
+| `engine` | | it could not be opened: load it again in the engine's viewer |
+| `dirty` | `on` | there are changes not saved |
+
+Host to page, `PostWebMessageAsJson`: `{"sonari":"pdf","do":…}` with `find`, `print`, `save`, `zoom` (`by`: 1, -1 or 0), `theme` (`theme`, `accent`).
+
+## What it looks like
+
+Quiet glass, as the rest of Elsewhere: teal, rounded, few things in sight. The page is what one looks at.
+
+- **Bar** on top, 44 px, floating glass: side panel, the name; page `n / N` (typed in) and zoom in the middle; find, mark up, arrange pages and ⋮ at the end. It goes away while scrolling down to read and comes back going up, or when the pointer touches the top.
+- **Side panel** left: Pages, Outline (with a filter), Comments, Attachments, Layers. Only those the file has.
+- **Mark up**: a floating rail with select, highlight, draw, text, note, signature and picture, and the chosen one's colour and width beside it.
+- **Arrange pages**: a grid to choose, drag, turn, delete, extract, and add pages or files, with undo.
+- **Find**: a pill on the right, "3 of 16", as one types; case, whole words, all marked.
+- **Ctrl+K**: every command by name. ⋮: layouts, paper (plain, sepia, night), turn, properties, print, save a copy, open in the engine's viewer.
+- Password, error and progress are cards in the middle. Changes not saved: a dot at the name, and a question before leaving.
+- Keyboard for everything, visible focus, names for screen readers, `prefers-reduced-motion`.
+
+## Order of work
+
+1. **Reading** (the page): opening, layouts, zoom, text, links, find, side panel, paper, place, properties, password, print, forms filled in, save a copy, Ctrl+K.
+2. **The host**, at the same time, against this contract.
+3. **Made PDFs** for the tests, at the same time.
+4. **Mark up and arrange**, on top of 1.
+5. **Texts** in the other five languages, once the keys are settled.
+6. Joined, reviewed, run on Windows, looked at. The owner sees it before 1.4 is released.
+
+## Limits meant for 1.4
+
+It fills in, marks up, arranges and saves a copy. It does not edit the text of a PDF, recognise scans, redact, or sign with a certificate, which PdfCraft does.
