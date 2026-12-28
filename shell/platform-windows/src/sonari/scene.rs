@@ -998,7 +998,8 @@ impl Scene {
             // A web page's address comes after its lock, which opens the site panel.
             let lock = view.notice.is_none() && url.starts_with("http");
             let chip_w = if lock { (22.0 * s).round() } else { 0.0 };
-            let chip_w = if flat { 0.0 } else { chip_w };
+            // On top it stands where the page menu's sign was: the address keeps a little clear of it.
+            let chip_w = if flat && lock { (5.0 * s).round() } else if flat { 0.0 } else { chip_w };
             let centred = !flat && wide + chip_w + 8.0 * s < room.width
                 && field.center_x() - (wide + chip_w) * 0.5 > room.x
                 && field.center_x() + (wide + chip_w) * 0.5 < room.right();

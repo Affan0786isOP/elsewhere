@@ -45,6 +45,24 @@
     const beacon = navigator.sendBeacon.bind(navigator);
     navigator.sendBeacon = (url, data) => (isLog(url) ? true : beacon(url, data));
   }
+  // The store tells every browser that is not Google's own to switch to it: the line over an item
+  // and the card from Google's bar. Extensions are added here just as well, so neither shows.
+  const quiet = () => {
+    const style = document.createElement("style");
+    style.textContent = 'iframe[name="callout"] { display: none !important; }';
+    (document.head || document.documentElement).append(style);
+    const hide = () => {
+      const link = document.querySelector('[jslog^="276336;"]');
+      let line = link;
+      // As far out as the line itself goes, and never what the item is in.
+      while (line && line.parentElement && line.parentElement.offsetHeight < 160 && !line.parentElement.querySelector("h1, main")) line = line.parentElement;
+      if (line && line !== document.body) line.style.setProperty("display", "none", "important");
+    };
+    new MutationObserver(hide).observe(document.documentElement, { childList: true, subtree: true });
+    hide();
+  };
+  if (document.documentElement) quiet();
+  else document.addEventListener("DOMContentLoaded", quiet, { once: true });
   let next = 0;
   const waiting = new Map();
   // What the store hands over goes as plain data: a value that cannot be copied (the store's
