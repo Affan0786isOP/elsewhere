@@ -468,7 +468,6 @@ impl SonariApp {
                 Hit::Favorites => t.tip_favorites,
                 Hit::FavoritesMore => t.tip_more_favorites,
                 Hit::Privacy => t.tip_privacy,
-                Hit::Assistant => t.tip_assistant,
                 Hit::TabClose(_) => t.tip_close_tab,
                 Hit::TabAudio(n) if self.tabs.all().get(n)?.muted => t.tip_unmute,
                 Hit::Sound if self.tabs.active()?.muted => t.tip_unmute,

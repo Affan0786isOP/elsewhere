@@ -21,7 +21,13 @@ impl SonariApp {
             return;
         }
         self.update_seen = round;
+        let asked = self.about.needs_token();
         let before = std::mem::replace(&mut self.about.update, look.stage);
+        if self.is_settings() && asked != self.about.needs_token() {
+            // The rows of the token come or go.
+            self.relayout();
+            self.damage.mark(Damage::Full);
+        }
         self.about.update_checked = look.checked.map_or(String::new(), |at| {
             history_page::time_of(at, self.library.utc_offset, self.lang.uses_24h())
         });

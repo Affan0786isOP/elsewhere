@@ -759,6 +759,8 @@ impl SonariPreferences {
         }
         if !prefs.settings.comet_look {
             prefs.settings.wear_comet();
+        } else if !prefs.settings.glass_top {
+            (prefs.settings.glass_top, prefs.settings.color_in_tab_bar) = (true, true);
         }
         Some(prefs)
     }
@@ -857,7 +859,7 @@ mod tests {
         let old = r#"{"settings":{"tab_layout":"Compact","window_buttons":"Marbles","glass_tabs":true,"start_pages":{"pages":[{"widgets":[{"id":1,"kind":"Favorites"},{"id":2,"kind":"Search"}]}]}}}"#;
         let mut worn = SonariPreferences::from_json(old).unwrap();
         assert_eq!((worn.settings.tab_layout, worn.settings.window_buttons), (TabLayout::Top, WindowButtons::Windows));
-        assert!(worn.settings.favorites_button && !worn.settings.start_favorites && !worn.settings.color_in_tab_bar);
+        assert!(worn.settings.favorites_button && !worn.settings.start_favorites && worn.settings.color_in_tab_bar);
         assert!(worn.settings.start_pages.pages.iter().all(|page| !page.has(start::Kind::Favorites)));
         // What is chosen after that stays.
         worn.settings.tab_layout = TabLayout::Vertical;

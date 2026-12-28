@@ -1526,7 +1526,6 @@ impl SonariApp {
             home: settings.show_home_button,
             favorites_button: settings.favorites_button,
             privacy_button: settings.privacy_button,
-            assistant: tab_top::has_assistant(settings.assistant, self.private),
             buttons: settings.window_buttons,
             slide,
             drops: if settings.tab_layout == TabLayout::Drops { &self.drop_list } else { &[] },
@@ -5448,12 +5447,18 @@ impl SonariApp {
             .and_then(|id| self.tints.get(&id).copied())
             // Until its page says one, the app's own.
             .or_else(|| self.web_app.as_ref()?.app.color);
+        // On top, over the Start Page, the bar is of the sky's own colour at its edge.
+        let sky = self
+            .start_backdrop
+            .as_ref()
+            .filter(|b| surface == Surface::Start && !self.private && self.layout.on_top() && b.0.cover.dark == dark)
+            .and_then(|b| start_backdrop::edge(&b.1.picture));
         // From one colour to the next, never a jump.
         let base = palette.background | 0xFF00_0000;
         // The Reader's back goes on into the toolbar, whatever the page's own colour.
         let back = reading.filter(|_| !self.private);
         let own = tone.map(|(colour, _)| colour);
-        self.fade.aim(own.or(back).or(tint.map(|t| night::under(fade::toolbar_tint(base, t, dark), dark))).unwrap_or(base));
+        self.fade.aim(own.or(back).or(sky).or(tint.map(|t| night::under(fade::toolbar_tint(base, t, dark), dark))).unwrap_or(base));
         let shown = self.fade.now();
         let tint = (!self.private && shown != base).then_some(shown);
         let (chrome_palette, chrome_dark) = match tint {
@@ -5463,6 +5468,17 @@ impl SonariApp {
             Some(tint) => (tokens(&self.appearance, is_dark_color(tint)), is_dark_color(tint)),
             None => (palette, dark),
         };
+        let over_page = self
+            .start_backdrop
+            .as_ref()
+            .filter(|b| surface == Surface::Start && !self.private && self.layout.on_top() && tone.is_none() && b.0.cover.dark == dark)
+            .and_then(|b| b.1.above.as_ref())
+            .map(|picture| scene::Sky {
+                picture,
+                round: self.start_pictures,
+                x: (page.x + page.width * 0.5).round() - (picture.width as f32 * 0.5).round(),
+                foot: page.y,
+            });
         let view = View {
             lights: Lights {
                 state: self.chrome_state,
@@ -5508,6 +5524,7 @@ impl SonariApp {
             }),
             app: app_title.as_deref(),
             tint,
+            sky: over_page,
             buttons: &self.buttons,
             glass: self.appearance.glass,
             asleep: &self.asleep,
@@ -5922,7 +5939,6 @@ fn open_window(
             home: false,
             favorites_button: false,
             privacy_button: false,
-            assistant: false,
             buttons: Default::default(),
             drops: &[],
         }, start_buttons::Beside::Arrow),

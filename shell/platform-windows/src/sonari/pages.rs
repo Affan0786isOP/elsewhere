@@ -341,6 +341,12 @@ impl Scene {
             let mask = self.glyphs.mask(cup::FOLDER, rect.height.round() as u32);
             canvas.blit_centered_mask(mask, rect.center_x(), rect.center_y(), palette.blue);
         } else if let Some(icon) = site_key(&entry.url).and_then(|key| icons.get(&key)) {
+            if palette.dark && super::tab_bar::is_lost(icon) {
+                // A black one would not be seen.
+                let by = (rect.height * 0.08).round().max(1.0);
+                let plate = RectF::new(rect.x - by, rect.y - by, rect.width + by * 2.0, rect.height + by * 2.0);
+                canvas.fill_rounded_rect(plate, plate.height * 0.24, with_alpha(0xFF_FFFFFF, 0.92));
+            }
             canvas.blit_bitmap(icon, rect, 1.0);
         } else {
             self.draw_site_icon(canvas, rect, &entry.url, &entry.title, icons, palette);

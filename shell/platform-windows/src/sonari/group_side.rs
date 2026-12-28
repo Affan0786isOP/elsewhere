@@ -1097,7 +1097,6 @@ mod tests {
                         home: false,
                         favorites_button: false,
                         privacy_button: false,
-                        assistant: false,
                         buttons: Default::default(),
                         drops: &[],
                     };
@@ -1162,6 +1161,7 @@ mod tests {
                         bar: Default::default(),
                         app: None,
                         start: StartView { name: word, disabled: false, open: *open, focus: *focus, face, side_dark: Some(dark) },
+                        sky: None,
                     };
                     scene.draw_chrome(&mut canvas, &layout, &view, &palette, chrome_dark);
                     // The glass of the sidebar over what a window would have behind it.

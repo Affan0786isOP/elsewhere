@@ -90,13 +90,17 @@ impl Source {
     }
 
     /// Asks GitHub for `path`: what it knows of something, or with `file` the file itself.
-    fn ask(&self, path: &str, file: bool, part: impl FnMut(&[u8]) -> bool) -> Streamed {
+    fn ask(&self, path: &str, file: bool, mut part: impl FnMut(&[u8]) -> bool) -> Streamed {
         let kind = if file { "application/octet-stream" } else { "application/vnd.github+json" };
-        let mut headers = format!("Accept: {kind}\r\n");
+        let plain = format!("Accept: {kind}\r\n");
         if let Some(token) = (self.token)() {
-            headers.push_str(&format!("Authorization: Bearer {token}\r\n"));
+            let asked = stream_with(&self.server, path, &format!("{plain}Authorization: Bearer {token}\r\n"), &mut part);
+            // An old token is refused even where none is needed: a public repository.
+            if asked != Streamed::Nothing {
+                return asked;
+            }
         }
-        stream_with(&self.server, path, &headers, part)
+        stream_with(&self.server, path, &plain, part)
     }
 
     /// The same, for a few lines of text.
@@ -786,13 +790,18 @@ mod tests {
                     token |= line == "Authorization: Bearer a-token";
                 }
                 let path = first.split(' ').nth(1).unwrap().to_string();
-                assert_eq!(token, path != FILE, "GitHub alone is told the token: {path}");
+                let found = files.iter().find(|(at, _)| *at == path);
+                if found.is_some() || path == PROGRAM {
+                    assert_eq!(token, path != FILE, "GitHub alone is told the token: {path}");
+                } else {
+                    // Asked with it, and then without: it may be an old one.
+                    assert_eq!(token, !asked.contains(&path), "{path}");
+                }
                 if path == PROGRAM {
                     let _ = write!(socket, "HTTP/1.1 302 Found\r\nLocation: {FILE}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
                     asked.push(path);
                     continue;
                 }
-                let found = files.iter().find(|(at, _)| *at == path);
                 let (status, body) = found.map_or(("404 Not Found", &[][..]), |(_, body)| ("200 OK", body));
                 let _ = write!(socket, "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
                 let _ = socket.write_all(body);
@@ -944,7 +953,7 @@ mod tests {
     fn a_look_that_fails_says_why_and_leaves_what_was_ready() {
         let signer = Signer::new();
         let folder = folder("fails");
-        let (port, served) = serve(Vec::new(), 1);
+        let (port, served) = serve(Vec::new(), 2);
         let about = about(&folder, port, signer.public);
         let told = Told::default();
         assert_eq!(find(&about, &told, true).0, Stage::Failed(Trouble::Token), "no release yet, or none it shows");

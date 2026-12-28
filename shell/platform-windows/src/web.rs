@@ -119,6 +119,8 @@ pub(crate) fn stream_with(server: &Server, path: &str, headers: &str, mut part: 
     match asked {
         Some(Asked::Read) if stopped => Streamed::Stopped,
         Some(Asked::Read) => Streamed::Whole,
+        // Too busy to say: not the same as having nothing.
+        Some(Asked::Later(_)) => Streamed::Stopped,
         Some(_) => Streamed::Nothing,
         None => Streamed::Unreachable,
     }

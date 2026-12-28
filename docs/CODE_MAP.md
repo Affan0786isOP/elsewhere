@@ -21,7 +21,7 @@ Each file starts with `//!` lines that say what it is for; `head -5 *.rs` is a g
 | --- | --- |
 | Program and windows | `together.rs` (all windows of one program, what one asks of the others: `Order`), `mod.rs` (`SonariApp`, the state of one window, its frame loop and commands), `desk.rs` (a second start hands its address to the first) |
 | Pages | `web.rs` and `web_*.rs` (WebView2), `*.js` (what is put into pages), `page_rules.rs` |
-| Toolbar and tabs | `scene.rs` (drawing), `layout.rs`, `input.rs`, `tab_*.rs` (`tab_top.rs` is the usual look: tabs on top and a flat toolbar, with the Assistant's button; the others are choices in Settings), `colours.rs` (Comet's colours), `drops_view.rs`, `group_*.rs`, `halves.rs` (two pages side by side) |
+| Toolbar and tabs | `scene.rs` (drawing), `layout.rs`, `input.rs`, `tab_*.rs` (`tab_top.rs` is the usual look: tabs on top and a glass toolbar with Chrome's controls; the others are choices in Settings), `colours.rs` (Comet's colours), `drops_view.rs`, `group_*.rs`, `halves.rs` (two pages side by side) |
 | Start Page | `pages.rs`, `start_*.rs`, `sky/` (the four pictures), `widgets/` |
 | Settings | `prefs.rs` (what each section has), `prefs_form.rs` (how it looks), `prefs_press.rs` (what a click does), `prefs_window.rs` |
 | Sync with other browsers | `sync_work.rs`, `companion/` (the extension) → [SYNC.md](SYNC.md) |

@@ -287,7 +287,9 @@ impl SonariApp {
             Some((had, _)) if had.cover.source.is_of(&behind) && (had.cover.width, had.cover.height) == (width, height) => had.cover.source.clone(),
             _ => self.source_key(&behind, width, height, shown),
         };
-        let cover = CoverKey { source, width, height, page, dark, deeper: self.settings().deeper_dark, blur: behind.blur, dim: behind.dim };
+        // A profile's colour is the toolbar's already.
+        let over = if self.layout.on_top() && !self.private && source.colors.is_none() { super::tab_top::most_over(self.scale) } else { 0 };
+        let cover = CoverKey { source, width, height, page, over, dark, deeper: self.settings().deeper_dark, blur: behind.blur, dim: behind.dim };
         let key = BackdropKey { cover, glass };
         // What was asked for and came: the one with the glass, or on another picture.
         let came = self.start_wanted.as_ref() == Some(&key);
@@ -439,6 +441,17 @@ impl SonariApp {
                     changed.push(panel.rect);
                 }
                 inks.insert(item.id, now);
+            }
+        }
+        // The name by itself: it is on the picture in any case, and has no say in the widgets' words.
+        if let Some((word, (_, made))) = there.word.zip(self.start_backdrop.as_ref()) {
+            use super::widgets::draw::{WORD, unders};
+            let were = self.start_inks.get(&WORD).map(|u| u.light);
+            if let Some(&now) = unders(&made.picture, &[(word, were)], dark, edge).first() {
+                if were != Some(now.light) {
+                    changed.push(word);
+                }
+                inks.insert(WORD, now);
             }
         }
         self.start_inks = inks;
