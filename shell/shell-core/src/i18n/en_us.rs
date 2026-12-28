@@ -1444,6 +1444,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     update_restart_title: "Restart Elsewhere now?",
     update_restart_files: "Files still downloading will stop.",
     update_restart_private: "Private windows do not come back.",
+    update_restart_pdf: "Unsaved PDF changes will be lost.",
     update_restart_tabs: "Your tabs come back.",
     developer_title: "Developer",
     downloads_summary_active: "{0} downloading",

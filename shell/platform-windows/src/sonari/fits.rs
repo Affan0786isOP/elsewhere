@@ -11,7 +11,7 @@ use mako_ui::widgets::text_field::TextField;
 use shell_core::i18n::{sonari_strings_in};
 use shell_core::sonari::privacy::{Entry, Summary};
 use shell_core::sonari::settings::{PermissionKind, SonariSettings};
-use shell_core::sonari::update::{Stage, Trouble, Version};
+use shell_core::sonari::update::{RestartWarnings, Stage, Trouble, Version};
 use shell_core::{GlassProfile, Language};
 use shell_ports::FontSourcePort;
 
@@ -228,7 +228,7 @@ fn the_questions() {
         AskKind::Downloads { files: 1, kept: false },
         AskKind::Downloads { files: 3, kept: true },
         AskKind::Unsaved { window: false },
-        AskKind::Restart { files: true, private: true },
+        AskKind::Restart(RestartWarnings { files: true, private: true, pdf: true }),
         AskKind::Password(login(false)),
         AskKind::Password(login(true)),
     ]);

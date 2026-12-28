@@ -1,7 +1,7 @@
 //! What a window does with Sonari's newer versions: the section about Sonari in the Settings, the word
 //! that one is ready, and starting again for it.
 
-use shell_core::sonari::update::{ReopenWindow, Stage, Trouble};
+use shell_core::sonari::update::{ReopenWindow, RestartWarnings, Stage, Trouble};
 
 use super::dialog::{Ask, AskKind};
 use super::prefs::{Control, Group, Pane};
@@ -78,19 +78,25 @@ impl SonariApp {
 
     /// Starts again as the new version, asking first when something would be lost.
     pub(super) fn ask_restart(&mut self, window: &mut MakoAppWindow) {
+        self.shared.order(together::Order::Restart { from: window.hwnd(), confirmed: RestartWarnings::default() });
+    }
+
+    pub(super) fn confirm_restart(&mut self, window: &mut MakoAppWindow, pdf: bool, confirmed: RestartWarnings) -> bool {
         let files = self.library.downloads.items.iter().any(|d| d.live && d.is_active());
-        let private = self.shared.has_private();
-        let tab = self.tabs.active_id().filter(|_| files || private);
-        let Some(tab) = tab else {
-            self.shared.order(together::Order::Restart);
-            return;
-        };
-        if self.sheets.iter().any(|s| matches!(s.ask.kind, AskKind::Restart { .. })) {
-            return;
+        let warnings = RestartWarnings { files, private: self.shared.has_private(), pdf };
+        if !warnings.needs_confirmation(confirmed) {
+            return true;
         }
-        self.overview = false;
-        let kind = AskKind::Restart { files, private };
-        self.ask(window, Ask { request: 0, tab, url: String::new(), origin: String::new(), kind, message: String::new() });
+        let Some(tab) = self.tabs.active_id() else {
+            return false;
+        };
+        if !self.sheets.iter().any(|s| matches!(s.ask.kind, AskKind::Restart(_))) {
+            self.overview = false;
+            let kind = AskKind::Restart(warnings);
+            self.ask(window, Ask { request: 0, tab, url: String::new(), origin: String::new(), kind, message: String::new() });
+            self.paint(window);
+        }
+        false
     }
 
     /// This window, for the next Sonari to open again.

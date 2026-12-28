@@ -14,6 +14,7 @@ use mako_ui::widgets::text_field::TextField;
 use shell_core::SonariStrings;
 use shell_core::i18n::fill;
 use shell_core::sonari::settings::PermissionKind;
+use shell_core::sonari::update::RestartWarnings;
 
 use super::app_sheet::NewApp;
 use super::favorites::FavoriteAsk;
@@ -83,8 +84,8 @@ pub(super) enum AskKind {
     /// Sonari's own: a tab, or its whole `window`, closes with changes to a PDF not saved.
     Unsaved { window: bool },
     /// Sonari's own: whether to start again for its new version, with what that costs: files still
-    /// coming, private windows.
-    Restart { files: bool, private: bool },
+    /// coming, private windows and unsaved PDF changes.
+    Restart(RestartWarnings),
     /// Sonari's own: whether to keep the password just sent, in the middle of the page as a Mac's
     /// alert.
     Password(Login),
@@ -501,8 +502,13 @@ pub(super) fn words(t: &SonariStrings, ask: &Ask) -> Words {
             t.downloads_leave,
         ),
         AskKind::Unsaved { .. } => (t.pdf_leaving_title.to_string(), t.pdf_leaving_message.to_string(), Vec::new(), t.pdf_stay, t.pdf_leave),
-        AskKind::Restart { files, private } => {
-            let said = [Some(t.update_restart_tabs), files.then_some(t.update_restart_files), private.then_some(t.update_restart_private)];
+        AskKind::Restart(RestartWarnings { files, private, pdf }) => {
+            let said = [
+                Some(t.update_restart_tabs),
+                files.then_some(t.update_restart_files),
+                private.then_some(t.update_restart_private),
+                pdf.then_some(t.update_restart_pdf),
+            ];
             (
                 t.update_restart_title.to_string(),
                 said.into_iter().flatten().collect::<Vec<_>>().join("\n"),
@@ -1095,10 +1101,11 @@ mod tests {
         use shell_core::i18n::sonari_strings_in;
         use shell_ports::FontSourcePort;
         let mut text = TextEngine::from_system_fonts(&Win32FontSource.load_ui_fonts());
-        let s = sheet(AskKind::Restart { files: true, private: true });
+        let s = sheet(AskKind::Restart(RestartWarnings { files: true, private: true, pdf: true }));
         for lang in shell_core::Language::ALL {
             let words = words(sonari_strings_in(lang), &s.ask);
-            assert_eq!(words.message.lines().count(), 3, "{lang:?}");
+            assert_eq!(words.message.lines().count(), 4, "{lang:?}");
+            assert!(words.message.ends_with(sonari_strings_in(lang).update_restart_pdf));
             for scale in [1.0, 1.5, 2.0] {
                 for (w, h) in [(1280.0, 720.0), (480.0, 320.0)] {
                     let g = geometry(&mut text, &words, &s, w * scale, h * scale, scale);
@@ -1205,7 +1212,7 @@ mod tests {
             ("install", AskKind::Install, "Ela pode:\n•  Ler e alterar todos os seus dados em todos os sites\n•  Ver as abas abertas e seus endereços\n•  Gerenciar seus downloads"),
             ("password", AskKind::Password(login()), ""),
             ("files", AskKind::Files, ""),
-            ("restart", AskKind::Restart { files: true, private: true }, ""),
+            ("restart", AskKind::Restart(RestartWarnings { files: true, private: true, pdf: true }), ""),
             ("forgood", AskKind::Remove(RemoveAsk { what: Gone::Profile, ids: vec!["p1".into()], name: "Escola".into() }), t.profile_delete_message),
             ("openapp", AskKind::OpenApp { app: "Roblox Game Client".into(), site: "https://www.roblox.com/".into() }, ""),
         ];
