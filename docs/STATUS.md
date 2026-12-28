@@ -15,7 +15,7 @@ Keep this file true: it is what a fresh start knows of the state of things.
 
 ## Being worked on (28 December 2026)
 
-- Next, not released: the toolbar whose buttons can be hidden, and the new settings screen, together on `claude/settings-redesign`. Dragging the toolbar's buttons into another order is not made; the order is read from the settings already.
+- 1.3.3 has the toolbar whose buttons can be hidden and the new settings screen (`toolbar-*` and `*-settings-*` screenshots). Not tried: sizing the settings by hand, and changing between a window and a tab while they are open. Dragging the toolbar's buttons into another order is not made; the order is read from the settings already.
 
 ## Never tried
 

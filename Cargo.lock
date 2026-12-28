@@ -1801,7 +1801,7 @@ dependencies = [
 
 [[package]]
 name = "sonari-bin"
-version = "1.3.2"
+version = "1.3.3"
 dependencies = [
  "anyhow",
  "platform-windows",
