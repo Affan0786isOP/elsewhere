@@ -2786,7 +2786,10 @@ impl SonariApp {
             Some(at) => {
                 let _ = layer.show(at.x as i32, at.y as i32, at.width as u32, at.height as u32, &self.list_pixels);
             }
-            None => layer.hide(),
+            None => {
+                layer.hide();
+                self.list_pixels = Vec::new();
+            }
         }
     }
 
