@@ -10,6 +10,7 @@ Elsewhere is a personal web browser for Windows 11, written in Rust, for one per
 | [docs/PDF_VIEWER.md](docs/PDF_VIEWER.md) | it is about PDFs |
 | [docs/RELEASES.md](docs/RELEASES.md) | you build, test, release, or something is wrong with updates |
 | [docs/STATUS.md](docs/STATUS.md) | you want to know what works, what was never tried, what is next |
+| [docs/HANDOFF.md](docs/HANDOFF.md) | you start in a fresh chat: what was just done, what is next, what cost time |
 | [docs/mako/](docs/mako/README.md) | the browser's code leads you into the older code it came from |
 
 ## What it is
