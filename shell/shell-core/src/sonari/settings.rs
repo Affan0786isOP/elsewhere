@@ -319,6 +319,19 @@ impl HistoryKept {
     }
 }
 
+/// What opens a PDF that would show in a tab.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PdfViewer {
+    #[default]
+    Elsewhere,
+    /// The engine's own.
+    Engine,
+}
+
+impl PdfViewer {
+    pub const ALL: [Self; 2] = [Self::Elsewhere, Self::Engine];
+}
+
 /// How long a finished download stays in the list.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DownloadsKept {
@@ -831,6 +844,8 @@ pub struct SonariSettings {
     pub downloads_show_done: bool,
     /// Large files come over several connections, from the sites that allow it.
     pub downloads_in_parts: bool,
+    /// Who shows a PDF.
+    pub pdf_viewer: PdfViewer,
     pub captures: Captures,
     /// How pages are read out loud.
     pub listen: Listen,
@@ -1121,6 +1136,7 @@ impl Default for SonariSettings {
             memory_saver: MemorySaver::Balanced,
             downloads_ask: false,
             downloads_show_done: true,
+            pdf_viewer: PdfViewer::default(),
             downloads_in_parts: true,
             captures: Captures::default(),
             listen: Listen::default(),

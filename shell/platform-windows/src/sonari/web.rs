@@ -480,6 +480,8 @@ pub(super) struct MenuTarget {
     pub capture: CaptureKeys,
     /// Its window can have two pages side by side.
     pub halves: bool,
+    /// The page is the PDF viewer, which saves and prints its document itself.
+    pub viewer: bool,
 }
 
 /// Reads where a right click landed.
@@ -516,6 +518,7 @@ unsafe fn menu_target(args: &ICoreWebView2ContextMenuRequestedEventArgs) -> Menu
             hides: None,
             capture: CaptureKeys::default(),
             halves: false,
+            viewer: false,
         }
     }
 }
@@ -1316,6 +1319,8 @@ mod under;
 mod inspect;
 #[path = "web_viewport.rs"]
 mod viewport;
+#[path = "web_pdf.rs"]
+mod viewer;
 
 /// The window a page is in now, as its handlers reach it.
 #[derive(Clone)]
@@ -1330,6 +1335,7 @@ struct Owner {
     kept_out: Rc<RefCell<Wanted>>,
     cut: Rc<RefCell<HashMap<u64, String>>>,
     backdrop: Rc<Cell<u32>>,
+    viewer_look: Rc<Cell<shell_core::sonari::pdf::Look>>,
     /// Where links go from here.
     links: Rc<Links>,
 }
@@ -1536,6 +1542,8 @@ pub(super) struct Page {
     giver: Option<Giver>,
     /// What its keys go by, with the page wherever it goes.
     reading: Rc<Cell<Reading>>,
+    /// Its PDF viewer: only the pages of tabs have one.
+    pdf: Option<Rc<super::pdf::Viewer>>,
     /// It has no page yet, or an empty one: the interface's colour shows there.
     bare: Rc<Cell<bool>>,
     /// The user's own style sheet, which it is given.
@@ -1945,6 +1953,8 @@ pub(super) struct Web {
     /// Hosts that answered over HTTPS with an error: they are let through on `http://`.
     http_allowed: Rc<RefCell<std::collections::HashSet<String>>>,
     /// The interface's colour, which a tab shows until it has a page.
+    /// How the PDF viewer is dressed in this window.
+    viewer_look: Rc<Cell<shell_core::sonari::pdf::Look>>,
     backdrop: Rc<Cell<u32>>,
     /// Chrome's User-Agent for this engine, and the DevTools parameters for its client hints.
     chrome: (String, String),
@@ -2149,6 +2159,7 @@ impl Web {
             says: Rc::new(RefCell::new(said_by(settings, &chrome))),
             chrome,
             backdrop: Rc::new(Cell::new(0xFF_1C1C1E)),
+            viewer_look: Rc::default(),
             parked: RefCell::default(),
             environment,
             common,
@@ -2946,6 +2957,7 @@ impl Web {
             policy: self.policy.clone(),
             http_allowed: self.http_allowed.clone(),
             backdrop: self.backdrop.clone(),
+            viewer_look: self.viewer_look.clone(),
             middle: self.middle.clone(),
             chosen: self.chosen.clone(),
             kept_out: self.kept_out.clone(),
@@ -3413,6 +3425,7 @@ impl Web {
     /// What the pages said since the last time, with the engine's own work done first.
     pub(super) fn take_notes(&mut self) -> Vec<Note> {
         inspector::apart::sweep();
+        super::pdf::sweep();
         if self.cloak.as_ref().is_some_and(CloakWatch::heard) {
             self.sync_away();
         }
@@ -3628,7 +3641,8 @@ impl Web {
         }
         let line = Line::new(self.owner());
         let reading = Rc::new(Cell::new(Reading::No));
-        self.wire(id, &line, &controller, composition.as_ref(), &view, reading.clone())?;
+        let viewing = Rc::new(Cell::new(false));
+        self.wire(id, &line, &controller, composition.as_ref(), &view, reading.clone(), viewing.clone())?;
         let bare = self.keep_behind(&line, &controller, &view, matches!(start, Start::Popup(_)));
         // Before the engine is asked to tell of the frames.
         let frames = if id == SERVICE_PAGE || id == OVERLAY { media::Frames::default() } else { media::Frames::hear(&view) };
@@ -3641,6 +3655,8 @@ impl Web {
         self.apply_to(&view);
         let sheet = self.sheet.as_deref().filter(|_| giver.is_some()).map(|js| page_looks::give(&view, String::new(), js));
         self.block_images(&view);
+        // After the other handlers of requests, so that its answers to its own are the last.
+        let pdf = self.viewer_for(id, &view, &line, giver.as_ref(), viewing);
         // Sound off for every site: new pages start muted. So does one nobody asked for yet.
         if (!self.policy.borrow().sound || self.is_early(id))
             && let Ok(view8) = view.cast::<ICoreWebView2_8>()
@@ -3678,6 +3694,7 @@ impl Web {
                 heard,
                 giver,
                 reading,
+                pdf,
                 bare,
                 sheet,
                 ear: work::Ear::default(),
@@ -3727,6 +3744,7 @@ impl Web {
         composition: Option<&ICoreWebView2CompositionController>,
         view: &ICoreWebView2,
         reading: Rc<Cell<Reading>>,
+        viewing: Rc<Cell<bool>>,
     ) -> windows_core_wv::Result<()> {
         let note = line.teller();
         let mut token = 0i64;
@@ -4382,10 +4400,13 @@ impl Web {
                         || kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN;
                     let mods = modifiers_now();
                     let vk = vk as u16;
-                    if down && (claims(vk, mods) || super::reader_ui::claims(reading.get(), vk, mods)) {
+                    // Over the PDF viewer the engine's zoom and print are the app's to hand on, and
+                    // the search's next match is the page's.
+                    let (ours, pages) = if viewing.get() { super::viewer_keys(vk, mods) } else { (false, false) };
+                    if down && !pages && (ours || claims(vk, mods) || super::reader_ui::claims(reading.get(), vk, mods)) {
                         let _ = args.SetHandled(true);
                         tell(Note::Key { vk, mods });
-                    } else if down && super::shortcuts::is_freed(vk, mods) {
+                    } else if down && (pages || super::shortcuts::is_freed(vk, mods)) {
                         // The page's alone: the engine is not to do what the user took from them.
                         if let Ok(args) = args.cast::<ICoreWebView2AcceleratorKeyPressedEventArgs2>() {
                             let _ = args.SetIsBrowserAcceleratorKeyEnabled(false);
@@ -4891,6 +4912,11 @@ impl Web {
         let changed = said != *self.says.borrow();
         let sheet = page_style::read(&settings.style_sheet).map(|css| page_style::script(Some(&css)));
         let dressed = std::mem::replace(&mut self.sheet, sheet.clone()) != sheet;
+        for page in self.pages.values() {
+            if let Some(viewer) = &page.pdf {
+                viewer.sync();
+            }
+        }
         for page in self.pages.values_mut() {
             if dressed && page.giver.is_some() {
                 if let Some(old) = page.sheet.take() {
@@ -4902,7 +4928,8 @@ impl Web {
                 // SAFETY: Runs a script in this thread's page.
                 let _ = unsafe { page.view.ExecuteScript(&HSTRING::from(js), None) };
             }
-            if let Some(giver) = &page.giver {
+            // What is done to sites' pages is not done to the PDF viewer.
+            if let Some(giver) = page.giver.as_ref().filter(|_| !page.pdf.as_ref().is_some_and(|viewer| viewer.shows())) {
                 // SAFETY: Reads this thread's page.
                 let url = read(|out| unsafe { page.view.Source(out) });
                 giver.darken(&page.view, darkens(settings, &url));
@@ -5004,6 +5031,8 @@ impl Web {
     /// Sets page `id`'s zoom (1.0 is actual size).
     pub(super) fn set_zoom(&self, id: u64, zoom: f64) {
         if let Some(page) = self.page(id) {
+            // The PDF viewer has a zoom of its own.
+            let zoom = if page.pdf.as_ref().is_some_and(|viewer| viewer.is_ours()) { 1.0 } else { zoom };
             let mut now = 0.0f64;
             // SAFETY: Zoom of this thread's page.
             unsafe {
@@ -5468,6 +5497,9 @@ impl Web {
             self.lean.borrow_mut().insert(id);
         }
         let view = page.view.clone();
+        if let Some(viewer) = &page.pdf {
+            viewer.say(shell_core::sonari::pdf::Say::Theme(self.viewer_look.get()));
+        }
         self.pages.insert(id, page);
         self.run_extension_queue(&view);
         // It is never hidden on its way: a film would stop, a call would go black.

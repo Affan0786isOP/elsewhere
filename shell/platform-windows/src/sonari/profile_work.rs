@@ -18,7 +18,7 @@ use shell_ui::WebIcon;
 
 /// The files a profile has of its own.
 pub(super) const LIBRARY: &str = "sonari-library.json";
-const FILES: [&str; 3] = [LIBRARY, super::tab_groups::FILE, super::privacy_ui::FILE];
+const FILES: [&str; 4] = [LIBRARY, super::tab_groups::FILE, super::privacy_ui::FILE, super::pdf::FILE];
 
 /// Where `profile` has its own `file`: the first has it by that very name.
 pub(super) fn own_file(profile: &str, file: &str) -> PathBuf {

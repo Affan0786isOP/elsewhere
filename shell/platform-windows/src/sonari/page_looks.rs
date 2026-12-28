@@ -239,6 +239,20 @@ impl Giver {
         }
     }
 
+    /// The page about to come is Sonari's own, at a site's address: what is done to that site's
+    /// pages is taken back, until it sets off again.
+    pub(super) fn stand_aside(&self, view: &ICoreWebView2) {
+        self.darken(view, false);
+        let mut state = self.state.borrow_mut();
+        state.host = None;
+        for given in state.scripts.drain(..) {
+            take_back(view, &given);
+        }
+        drop(state);
+        self.hidden.take(view);
+        self.consent.take(view);
+    }
+
     fn says(&self) -> Option<Rc<str>> {
         self.says.borrow().borrow().clone()
     }

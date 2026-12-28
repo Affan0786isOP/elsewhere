@@ -20,7 +20,7 @@ impl SonariApp {
         let Some(id) = self.page_in_front() else {
             return false;
         };
-        self.page_url(id).and_then(site_key).is_some() && !self.is_responsive() && !self.reader.is_open(id) && !self.errors.contains_key(&id)
+        self.page_url(id).and_then(site_key).is_some() && !self.web.shows_pdf(id) && !self.is_responsive() && !self.reader.is_open(id) && !self.errors.contains_key(&id)
     }
 
     /// How many things are hidden in the site of the page in front; none where nothing can be.

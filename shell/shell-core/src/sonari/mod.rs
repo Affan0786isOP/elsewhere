@@ -20,6 +20,7 @@ pub mod looks;
 pub mod omnibox;
 pub mod open_tabs;
 pub mod parts;
+pub mod pdf;
 pub mod privacy;
 pub mod profiles;
 pub mod reader;

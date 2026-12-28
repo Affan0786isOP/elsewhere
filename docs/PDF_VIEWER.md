@@ -19,7 +19,7 @@ Until 1.4 a PDF opens in the engine's own viewer. This is the plan for ours, and
 | Packing | `pdf/pack.mjs` | makes `pdf/ui.zip` from `ui/` and pdf.js: `pdf.min.mjs`, `pdf.worker.min.mjs`, `pdf_viewer.mjs`, what is used of `pdf_viewer.css`, `cmaps`, `standard_fonts`, `wasm`, `iccs`. Same bytes each time. As `inspector/pack.mjs` |
 | The host | `pdf/mod.rs` and small hooks in `web.rs` | takes PDFs over, serves the files, hands over settings and texts, remembers the place |
 | Decisions | `shell/shell-core/src/sonari/pdf.rs` | whether an answer is ours to show, the document's name, what is remembered; with tests |
-| Texts | `shell/shell-core/src/i18n/pdf/en.json` | flat `{"key": "text"}`, `{n}` for numbers; English only |
+| Texts | `shell/shell-core/src/i18n/pdf/en.json` | flat `{"key": "text"}`, `{0}`-style marks for numbers; English only, none empty, checked by a test |
 | Its tests | `tools/pdf-test/` | made PDFs, and Playwright over the page with a small server in the host's place |
 
 ## Contract
@@ -54,6 +54,16 @@ Page to host, `window.chrome.webview.postMessage(object)`, each with `"sonari":"
 | `dirty` | `on` | there are changes not saved |
 
 Host to page, `PostWebMessageAsJson`: `{"sonari":"pdf","do":…}` with `find`, `print`, `save`, `zoom` (`by`: 1, -1 or 0), `theme` (`theme`, `accent`).
+
+## What the host adds to this
+
+- A response is the tab's own when its address is where the main frame last set off for (`NavigationStarting`), and `Sec-Fetch-Dest` does not say a frame. It is decided with no further question to the engine.
+- While the Web Inspector uses `Fetch` on a tab, the host stands back (one DevTools session, one `Fetch`): PDFs loaded then go to the engine's viewer.
+- With JavaScript off in the settings, PDFs are the engine's.
+- `/ui/` answers only in a tab that shows, or is about to show, the viewer; elsewhere 404.
+- The page is answered with `Cache-Control: no-store`, and the server's `Set-Cookie` and `Strict-Transport-Security`.
+- `find`, `print`, `save` and `zoom` come from the app's keys and menus; Ctrl+G stays with the page.
+- A dirty tab is not put to sleep. Closing it asks nothing yet.
 
 ## What it looks like
 

@@ -18,6 +18,8 @@ Keep this file true: it is what a fresh start knows of the state of things.
 - 1.3.4 is small things: dragging the toolbar's buttons, names in Recently Closed Tabs, the browser's own pages with their signs in lists, and `elsewhere://` in the address field (kept and stored as `mako://`, `shown` in `shell-core/src/sonari/mod.rs`).
 - 1.3.3 has the toolbar whose buttons can be hidden and the new settings screen (`toolbar-*` and `*-settings-*` screenshots). Not tried: sizing the settings by hand, and changing between a window and a tab while they are open.
 
+- 1.4, the PDF viewer ([PDF_VIEWER.md](PDF_VIEWER.md)): the host is written (branch `claude/pdf-host`) with a placeholder `pdf/ui.zip`; never run in WebView2, and `look.ps1` has no steps for it yet. Known gap: closing a tab whose PDF has changes not saved asks nothing.
+
 ## Never tried
 
 - Whether the Claude extension does all it does in Chrome: it wants sign-in, tab groups and a native program.
