@@ -238,6 +238,7 @@ impl SonariApp {
         // As the page counts, which in a viewport is not as the window does.
         let dot = self.web.dot(tab);
         target.at = ((target.at.0 as f32 / dot).round() as i32, (target.at.1 as f32 / dot).round() as i32);
+        target.viewer = self.web.shows_pdf(tab);
         let ask = self.next_ask();
         // Words and fields have menus of their own, whatever they lie over.
         let asked = !target.editable && target.selection.is_none() && self.web.media_at(tab, ask, target.at);

@@ -12,7 +12,7 @@ use shell_core::sonari::downloads::format_size;
 use shell_core::sonari::groups::GroupId;
 use shell_core::sonari::profiles::{self, Profile, Symbol, Tint};
 use shell_core::sonari::settings::{
-    AutoPlay, CaptureKeys, CapturePaper, CapturePlace, CloseTabs, Colours, DownloadsKept, FONT_SIZES, HistoryKept, MemorySaver, NewPage, OpensWith, PAGE_LANGUAGES,
+    AutoPlay, CaptureKeys, CapturePaper, CapturePlace, CloseTabs, Colours, DownloadsKept, FONT_SIZES, HistoryKept, MemorySaver, NewPage, OpensWith, PAGE_LANGUAGES, PdfViewer,
     PagesInTabs, Permission, PermissionKind, PopUps, SearchEngine, SonariSettings, StartBackground, TabLayout, ThemeChoice, WindowButtons,
     ThirdPartyCookies, TrackingLevel, UserAgent, ZOOM_STEPS,
 };
@@ -236,6 +236,7 @@ pub(super) enum Key {
     Darken,
     Sensors,
     SiteDownloads,
+    PdfViewer,
     FileEditing,
     Clipboard,
     LocalFonts,
@@ -1050,6 +1051,7 @@ pub(super) fn groups(
                         toggle(Key::OpenSafe, t.open_safe_files, set.open_safe_downloads).noted(t.open_safe_note),
                         toggle(Key::DownloadsShowDone, t.downloads_show_done, set.downloads_show_done),
                         toggle(Key::DownloadsInParts, t.downloads_in_parts, set.downloads_in_parts),
+                        choice(Key::PdfViewer, t.pdf_open, &[t.app_title, t.pdf_engine], index_of(&PdfViewer::ALL, set.pdf_viewer)),
                         choice(
                             Key::DownloadsKept,
                             t.remove_download_items,
@@ -1297,6 +1299,7 @@ pub(super) fn set_choice(set: &mut SonariSettings, key: Key, index: usize) {
         Key::ThirdPartyCookies => {
             set.third_party_cookies = pick(&COOKIES, index).unwrap_or_default();
         }
+        Key::PdfViewer => set.pdf_viewer = pick(&PdfViewer::ALL, index).unwrap_or_default(),
         // The third is another folder, which is asked for.
         Key::DownloadPlace => set.downloads_ask = index == 1,
         Key::CaptureKeys => set.captures.keys = pick(&CaptureKeys::ALL, index).unwrap_or_default(),
@@ -1460,7 +1463,7 @@ pub(super) mod tests {
             Key::TabLayout, Key::AlwaysTitles, Key::CloseAtEnd, Key::PagesInTabs, Key::CtrlClick, Key::NewTabActive, Key::CtrlNumber, Key::WebsiteIcons, Key::SearchEngine,
             Key::EngineSuggestions, Key::SonariSuggestions, Key::ShowStartPage, Key::SavePasswords, Key::AutofillForms, Key::ClearData, Key::Tracking, Key::ThirdPartyCookies,
             Key::BlockTrackers, Key::BlockAds, Key::CloseNotices, Key::PrivacyReport, Key::SafeBrowsing, Key::HttpsFirst, Key::JavaScript, Key::Certificates, Key::Import, Key::MemorySaver,
-            Key::DownloadsShowDone, Key::DownloadsInParts, Key::DownloadsKept, Key::OpenSafe, Key::AppLanguage, Key::PageLanguage, Key::HardwareAcceleration, Key::Proxy,
+            Key::DownloadsShowDone, Key::DownloadsInParts, Key::PdfViewer, Key::DownloadsKept, Key::OpenSafe, Key::AppLanguage, Key::PageLanguage, Key::HardwareAcceleration, Key::Proxy,
             Key::Develop, Key::UserAgent, Key::Reset, Key::StartBackground, Key::StartSoft, Key::StartMonitor, Key::StartFavorites, Key::Colours, Key::ReduceMotion, Key::UpdateNow, Key::AutoUpdate, Key::UpdateNotes,
             Key::BrowserSync, Key::SettingsIn, Key::SyncFolder, Key::StartFolder, Key::StartPicture, Key::ProfileStart, Key::OfflineReading, Key::PreloadTop, Key::QuickSearch, Key::PrivateSame,
             Key::PrivateEngine, Key::CloseTabs, Key::ReduceMotion, Key::LeastFontOn, Key::LeastFont, Key::StyleSheet, Key::LockPrivate, Key::BlockCookies, Key::Images, Key::Sound,

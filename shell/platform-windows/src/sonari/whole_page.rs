@@ -400,7 +400,7 @@ pub(super) struct Taking {
 impl SonariApp {
     /// Whether the page in front can be taken.
     pub(super) fn can_take_page(&self) -> bool {
-        self.page_in_front().is_some_and(|id| !self.errors.contains_key(&id))
+        self.page_in_front().is_some_and(|id| !self.errors.contains_key(&id) && !self.web.shows_pdf(id))
     }
 
     /// Takes the page in front whole.

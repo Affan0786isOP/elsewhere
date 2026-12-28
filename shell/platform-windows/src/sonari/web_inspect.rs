@@ -138,6 +138,7 @@ impl Web {
         let had_keyboard = inspector.window.take().is_none_or(|window| window.is_active());
         if let Some(page) = self.pages.get(&id) {
             inspector.let_go(&page.view);
+            self.lend_responses(id, false);
         }
         if self.shows(id) {
             self.on_inspector &= self.mouse_tab() != Some(id);
@@ -189,6 +190,7 @@ impl Web {
             heard: guard::Heard::default(),
             giver: None,
             reading: Rc::new(Cell::new(Reading::No)),
+            pdf: None,
             bare: Rc::new(Cell::new(true)),
             sheet: None,
             ear: work::Ear::default(),
@@ -349,7 +351,12 @@ impl Web {
         let (Some(inspector), Some(page)) = (self.inspectors.get(&id), self.pages.get(&id)) else {
             return;
         };
-        let Some(said) = inspector.page.as_ref().and_then(|ui| inspector.hear(message, &ui.view, &page.view, &page.heard)) else {
+        let said = inspector.page.as_ref().and_then(|ui| inspector.hear(message, &ui.view, &page.view, &page.heard));
+        // It holds responses through the same door as the PDF viewer's host: one at a time.
+        if let Some(lent) = holds_responses(message) {
+            self.lend_responses(id, lent);
+        }
+        let Some(said) = said else {
             return;
         };
         match said {
@@ -750,4 +757,23 @@ fn near(hwnd: HWND) -> NearWindow {
     // SAFETY: Reads the scale of this thread's window.
     let dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) };
     NearWindow { rect, screen, screens, scale: if dpi == 0 { 1.0 } else { dpi as f32 / 96.0 } }
+}
+
+/// Whether `message` of the inspector's takes over the holding of the page's own responses
+/// (`Some(true)`), or gives it up.
+fn holds_responses(message: &str) -> Option<bool> {
+    if !message.contains(of_devtools("Fetch.")) {
+        return None;
+    }
+    let asked: serde_json::Value = serde_json::from_str(message).ok()?;
+    if asked["session"].as_str().is_some_and(|session| !session.is_empty()) {
+        return None;
+    }
+    let method = asked["method"].as_str()?;
+    (method == of_devtools("Fetch.enable")).then_some(true).or_else(|| (method == of_devtools("Fetch.disable")).then_some(false))
+}
+
+/// The name of a method, or a domain, of the DevTools protocol: no words for the screen.
+const fn of_devtools(name: &'static str) -> &'static str {
+    name
 }

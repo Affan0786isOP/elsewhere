@@ -99,6 +99,7 @@ mod page_looks;
 mod page_rules;
 mod page_style;
 mod pages;
+mod pdf;
 mod picture;
 mod pane_marks;
 mod popups;
@@ -244,6 +245,7 @@ use shell_core::sonari::toolbar::Item;
 use self::prefs::{Pane, PrefHit};
 use self::prefs_form::PrefsGeom;
 use self::profile_work::own_file;
+use shell_core::sonari::pdf::{Look, Say};
 use self::scene::{Scene, View};
 use self::shortcuts::command_for;
 use self::downloads_view::DownloadHit;
@@ -721,6 +723,14 @@ fn claims(key: u16, mods: WinModifiers) -> bool {
             )
         );
     leaves_full_screen(key, mods) || command.is_some() && !engines
+}
+
+/// How a key goes over the PDF viewer: whether the app takes it, to hand it to the viewer in place
+/// of the engine's zoom and print, or it is left to the viewer itself.
+fn viewer_keys(key: u16, mods: WinModifiers) -> (bool, bool) {
+    let command = command_for(key, mods);
+    let ours = matches!(command, Some(Command::ZoomIn | Command::ZoomOut | Command::ActualSize | Command::Print));
+    (ours, matches!(command, Some(Command::FindNext | Command::FindPrevious)))
 }
 
 /// The keys Sonari keeps while the Web Inspector has the keyboard: those about tabs and windows. The
@@ -2147,6 +2157,13 @@ impl SonariApp {
         forget_kept(&self.prefs_path, since);
     }
 
+    /// The PDF viewer's places go with the history. A private window leaves both as they are.
+    fn forget_places(&self, since: Option<i64>) {
+        if !self.private {
+            pdf::forget(&own_file(&self.profile, pdf::FILE), since, self.web.wakes());
+        }
+    }
+
     fn write_library(&mut self) {
         if self.private {
             return;
@@ -3168,6 +3185,7 @@ impl SonariApp {
     /// Pages show the interface's colour before they draw.
     fn sync_backdrop(&mut self) {
         let palette = tokens(&self.appearance, self.dark());
+        self.web.set_viewer_look(Look { dark: self.dark(), accent: palette.blue & 0x00FF_FFFF });
         self.web.set_backdrop(palette.background | 0xFF00_0000);
         self.dress_inspectors();
         inspector::turn(self.settings().show_develop);
@@ -3623,6 +3641,36 @@ impl SonariApp {
         }
     }
 
+    /// Hands `command` to the PDF viewer, when that is what is in front and the command is one it
+    /// does itself. Whether it was.
+    fn viewer_runs(&mut self, window: &mut MakoAppWindow, command: Command) -> bool {
+        let Some(id) = self.page_in_front().filter(|&id| self.web.shows_pdf(id)) else {
+            return false;
+        };
+        let say = match command {
+            Command::Find => Say::Find,
+            Command::Print => Say::Print,
+            Command::SaveAs => {
+                // Chosen by the person: its site is not asked about it.
+                self.saving = Some(may_download::Saving::of_viewer(id));
+                Say::Save
+            }
+            Command::ZoomIn => Say::Zoom(1),
+            Command::ZoomOut => Say::Zoom(-1),
+            Command::ActualSize => Say::Zoom(0),
+            _ => return false,
+        };
+        if say == Say::Find {
+            if self.find.is_some() {
+                self.close_find(window, false);
+            }
+            self.blur_address();
+            self.web.focus(id);
+        }
+        self.web.tell_pdf(id, say);
+        true
+    }
+
     fn zoom(&mut self, window: &mut MakoAppWindow, how: Option<bool>) {
         if self.reader_zoom(window, how) {
             return;
@@ -3756,6 +3804,9 @@ impl SonariApp {
     fn run(&mut self, window: &mut MakoAppWindow, command: Command) {
         if self.is_settings() {
             return self.run_in_prefs(window, command);
+        }
+        if self.viewer_runs(window, command) {
+            return;
         }
         if self.run_in_app(window, command) {
             return;
@@ -4031,6 +4082,7 @@ impl SonariApp {
                 self.forget_left(window, None);
                 self.clear_privacy(None);
                 self.web.clear_browsing_data(None);
+                self.forget_places(None);
                 self.favicons.clear();
                 self.forget_form_entries(None);
             }
@@ -4043,6 +4095,7 @@ impl SonariApp {
                 self.forget_left(window, Some(since));
                 self.clear_privacy(Some(since));
                 self.web.clear_browsing_data(Some(since));
+                self.forget_places(Some(since));
                 self.forget_form_entries(Some(since));
             }
             Action::ToggleFavorite => {
@@ -4251,8 +4304,10 @@ impl SonariApp {
                     self.load_ended(id, ok, status, http);
                     // What it wrote as it loaded may be its article.
                     if ok {
-                        self.look_for_article(id, 0);
-                        self.look_again_for_tongue(id);
+                        if !self.web.shows_pdf(id) {
+                            self.look_for_article(id, 0);
+                            self.look_again_for_tongue(id);
+                        }
                     }
                 }
                 Note::Source { id, url } => {
@@ -4422,6 +4477,7 @@ impl SonariApp {
                 }
                 Note::Zoom { id, zoom } => {
                     if let Some(url) = self.tabs.get(id).map(|t| t.url.clone())
+                        && !self.web.shows_pdf(id)
                         && (self.zoom_of(&url) - zoom).abs() > 0.001
                     {
                         self.store_zoom(&url, zoom);
@@ -4477,9 +4533,12 @@ impl SonariApp {
                     self.taken_page_began(id);
                 }
                 Note::Built { id } => {
-                    self.look_for_article(id, 0);
-                    self.look_for_tongue(id, 0);
-                    self.web.hear_media(id);
+                    // The PDF viewer is no site's page: nothing is looked for in it.
+                    if !self.web.shows_pdf(id) {
+                        self.look_for_article(id, 0);
+                        self.look_for_tongue(id, 0);
+                        self.web.hear_media(id);
+                    }
                 }
                 Note::Reader { id, can, open } => self.reader_said(id, can, open),
                 Note::Translation { id, told } => self.translation_said(id, told),
@@ -5019,6 +5078,8 @@ impl SonariApp {
                 || Some(tab.id) == beside
                 || tab.playing_audio
                 || self.listens_to(tab.id)
+                // Its changes would go with the page.
+                || self.web.unsaved_pdf(tab.id)
                 || tab.loading
                 || self.sheets.iter().any(|s| s.ask.tab == tab.id)
                 || self.web.waits_for_answer(tab.id)

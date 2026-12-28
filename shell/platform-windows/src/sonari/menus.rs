@@ -814,10 +814,16 @@ pub(super) fn page_context_menu(t: &'static SonariStrings, target: &MenuTarget, 
             now.first_line(&mut b, t, false);
             b.separator();
         }
-        engine_item(&mut b, t.ctx_save_page, "saveAs");
-        engine_item(&mut b, t.menu_print, "print");
-        if !target.page.is_empty() {
-            whole_page(&mut b, t, target.capture);
+        if target.viewer {
+            // The engine's own would save and print the viewer, not the PDF.
+            b.item(t.ctx_save_page, WebIcon::Save, keys(t, Command::SaveAs).as_deref(), Action::Run(Command::SaveAs))
+                .item(t.menu_print, WebIcon::Print, keys(t, Command::Print).as_deref(), Action::Run(Command::Print));
+        } else {
+            engine_item(&mut b, t.ctx_save_page, "saveAs");
+            engine_item(&mut b, t.menu_print, "print");
+            if !target.page.is_empty() {
+                whole_page(&mut b, t, target.capture);
+            }
         }
         b.separator();
         hiding(&mut b, t, target.hides);

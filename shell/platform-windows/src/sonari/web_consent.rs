@@ -46,6 +46,13 @@ impl Consent {
         true
     }
 
+    /// The next page is given nothing.
+    pub(in super::super) fn take(&self, view: &ICoreWebView2) {
+        if let Some(old) = self.0.borrow_mut().take() {
+            take_back(view, &old);
+        }
+    }
+
     /// The settings changed: the page that is there follows them at once.
     pub(super) fn changed(&self, view: &ICoreWebView2, set: &SonariSettings, url: &str) {
         if self.follow(view, set, url) {
