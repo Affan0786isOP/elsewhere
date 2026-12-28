@@ -47,9 +47,10 @@
   }
   // The store tells every browser that is not Google's own to switch to it: the line over an item
   // and the card from Google's bar. Extensions are added here just as well, so neither shows.
+  // The card's box goes with it: by itself it would lie over the Add button, unseen.
   const quiet = () => {
     const style = document.createElement("style");
-    style.textContent = 'iframe[name="callout"] { display: none !important; }';
+    style.textContent = 'div:has(> iframe[name="callout"]) { display: none !important; }';
     (document.head || document.documentElement).append(style);
     const hide = () => {
       const link = document.querySelector('[jslog^="276336;"]');
