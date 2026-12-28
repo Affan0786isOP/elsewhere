@@ -227,6 +227,19 @@ foreach ($f in 8, 16) { [Look.Win]::mouse_event($f, 0, 0, 0, [UIntPtr]::Zero); S
 Start-Sleep 2
 Save-Screen "toolbar-4-its-menu"
 Assert-Open "with the toolbar's menu"
+# Reload is dragged past Share, to the end of the toolbar.
+[System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+Start-Sleep 1
+$null = [Look.Win]::SetCursorPos($r.Left + 172, $r.Top + 54)
+Start-Sleep -Milliseconds 300
+[Look.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+foreach ($step in 1..20) {
+    $null = [Look.Win]::SetCursorPos([int]($r.Left + 172 + ($r.Right - $r.Left - 172 - 50) * $step / 20), $r.Top + 54)
+    Start-Sleep -Milliseconds 40
+}
+[Look.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+Start-Sleep 2
+Save-Screen "toolbar-5-arranged"
 
 # The settings, dark and light, by keys alone: Ctrl+Tab goes to the next section.
 function Save-Settings([string]$Look) {

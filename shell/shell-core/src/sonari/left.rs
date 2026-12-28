@@ -165,7 +165,7 @@ mod tests {
     }
 
     fn closed(url: &str, when: i64) -> Closed {
-        Closed { url: url.into(), group: None, at: 0, when }
+        Closed { url: url.into(), title: String::new(), group: None, at: 0, when }
     }
 
     fn tabs(left: &[LeftWindow]) -> Vec<&str> {

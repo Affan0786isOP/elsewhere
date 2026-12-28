@@ -162,6 +162,7 @@ mod taskbar_tasks;
 mod tells;
 mod together;
 mod toolbar_marks;
+mod toolbar_drag;
 mod toolbar_menu;
 #[cfg(test)]
 mod toolbar_tests;
@@ -1174,6 +1175,8 @@ struct SonariApp {
     picked: dialogs::Reply<Picked>,
     /// The extensions' buttons in the toolbar, and their icons in the settings.
     ext_buttons: extension_buttons::ExtButtons,
+    /// A button of the toolbar held, to be put elsewhere on it.
+    piece: Option<toolbar_drag::Piece>,
     ext_icons: HashMap<String, IconBitmap>,
     /// An extension was changed here: once the engine tells them, the other windows ask too.
     extensions_changed: bool,
@@ -6023,6 +6026,7 @@ fn open_window(
         selected: None,
         // Made first, so it lies under the layer of the sheets and popovers.
         ext_buttons: Default::default(),
+        piece: None,
         ext_icons: HashMap::new(),
         extensions_changed: false,
         site_panel: None,

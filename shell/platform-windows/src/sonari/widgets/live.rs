@@ -434,7 +434,11 @@ impl SonariApp {
             data.reading = unread.map(|r| Entry { detail: display_address(&r.url), ..Entry::new(&r.title, &r.url) }).collect();
         }
         if has(Kind::Closed) {
-            data.closed = self.tabs.closed().take(rows).map(|url| Entry::new("", url)).collect();
+            data.closed = self.tabs.closed_tabs().iter().rev().take(rows).map(|tab| {
+                // One closed by an older version has no name: the history may know it.
+                let known = if tab.title.trim().is_empty() && !self.private { self.library.title_of(&tab.url) } else { None };
+                Entry::new(known.unwrap_or(&tab.title), &tab.url)
+            }).collect();
         }
         match board {
             Some(board) => {

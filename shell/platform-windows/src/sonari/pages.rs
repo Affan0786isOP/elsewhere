@@ -319,6 +319,13 @@ impl Scene {
                 );
                 canvas.blit_bitmap(icon, inner, 1.0);
             }
+            None if super::scene::own_sign(url).is_some() => {
+                canvas.fill_rounded_rect(rect, radius, palette.card | 0xFF00_0000);
+                canvas.stroke_rounded_rect_specular(rect, radius, palette.card_rim, palette.card_rim_low);
+                if let Some(sign) = super::scene::own_sign(url) {
+                    self.sign(canvas, sign, (rect.height * 0.62).round(), rect.center_x(), rect.center_y(), with_alpha(palette.primary, 0.75));
+                }
+            }
             None => {
                 canvas.fill_rounded_rect(rect, radius, site_colour(url));
                 let letter = monogram(url, title);
