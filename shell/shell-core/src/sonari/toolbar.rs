@@ -89,6 +89,19 @@ impl Preset {
     }
 }
 
+/// How it looks, each of these off being the usual.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Looks {
+    /// The address field is in the middle and no wider than an address is, not all there is.
+    pub centred: bool,
+    /// It and the row of tabs are lower, which leaves the page more.
+    pub low: bool,
+    /// The signs have all their ink, not the quiet of the usual ones.
+    pub clear: bool,
+    /// The tab in front has its × without the pointer on it.
+    pub cross: bool,
+}
+
 /// What the settings' file has of it. Names and not kinds: one this version does not know is kept
 /// for the version that does, and nothing written wrong here loses the other settings.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,6 +109,7 @@ impl Preset {
 pub struct Toolbar {
     order: Vec<String>,
     hidden: Vec<String>,
+    pub looks: Looks,
 }
 
 impl From<serde_json::Value> for Toolbar {
@@ -104,7 +118,9 @@ impl From<serde_json::Value> for Toolbar {
             let list = file.get(key).and_then(serde_json::Value::as_array);
             list.into_iter().flatten().filter_map(|name| name.as_str().map(str::to_string)).collect()
         };
-        Self { order: names("order"), hidden: names("hidden") }
+        let on = |key: &str| file.get("looks").and_then(|looks| looks.get(key)).and_then(serde_json::Value::as_bool).unwrap_or(false);
+        let looks = Looks { centred: on("centred"), low: on("low"), clear: on("clear"), cross: on("cross") };
+        Self { order: names("order"), hidden: names("hidden"), looks }
     }
 }
 
@@ -215,6 +231,10 @@ mod tests {
         }
         let half = read(r#"{"toolbar":{"order":"no","hidden":[5,"share"]}}"#);
         assert!(!half.shows(Item::Share), "what is right of it is kept");
+        for wrong in ["7", "[]", r#"{"centred":"yes","low":true}"#] {
+            let looks = read(&format!(r#"{{"toolbar":{{"hidden":["share"],"looks":{wrong}}}}}"#)).toolbar.looks;
+            assert_eq!(looks, Looks { low: wrong.len() > 2, ..Default::default() }, "{wrong}");
+        }
     }
 
     #[test]
@@ -222,7 +242,7 @@ mod tests {
         let mut set = read(r#"{"toolbar":{"order":["later","share","share","back",""],"hidden":["later","later"]}}"#);
         set.sanitize();
         let kept = serde_json::to_string(&set.toolbar).unwrap();
-        assert_eq!(kept, r#"{"order":["later","share","back"],"hidden":["later"]}"#);
+        assert_eq!(kept, r#"{"order":["later","share","back"],"hidden":["later"],"looks":{"centred":false,"low":false,"clear":false,"cross":false}}"#);
         set.toolbar.order = (0..5000).map(|n| n.to_string()).collect();
         set.sanitize();
         assert_eq!(set.toolbar.order.len(), MOST);
@@ -244,6 +264,8 @@ mod tests {
         assert_eq!(set.preset(), Some(Preset::Minimal));
         let shown: Vec<Item> = Item::ALL.into_iter().filter(|&item| set.shows(item)).collect();
         assert_eq!(shown, [Item::Back, Item::Forward, Item::Reload, Item::Address, Item::Extensions]);
+        set.toolbar.looks.centred = true;
+        assert_eq!(set.preset(), Some(Preset::Minimal), "its looks are something else");
         set.show(Item::Home, true);
         assert_eq!(set.preset(), None);
         set.wear(Preset::Usual);

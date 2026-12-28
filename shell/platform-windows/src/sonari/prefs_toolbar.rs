@@ -1,9 +1,9 @@
-//! The settings' group "Toolbar": which buttons it has. With the tabs on top that is all of them;
-//! the other layouts have three that can be hidden.
+//! The settings' group "Toolbar": which buttons it has and how it looks. With the tabs on top that is
+//! all of them; the other layouts have three that can be hidden.
 
 use shell_core::i18n::SonariStrings;
 use shell_core::sonari::settings::{SonariSettings, TabLayout};
-use shell_core::sonari::toolbar::{Item, Preset};
+use shell_core::sonari::toolbar::{Item, Looks, Preset};
 
 use super::prefs::{Group, Key, choice, group, index_of, toggle};
 
@@ -13,6 +13,38 @@ pub(super) enum BarKey {
     /// Which buttons to start from.
     Preset,
     Shows(Item),
+    Look(Look),
+}
+
+/// One of the toolbar's looks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Look {
+    Centred,
+    Low,
+    Clear,
+    Cross,
+}
+
+impl Look {
+    const ALL: [Self; 4] = [Self::Centred, Self::Low, Self::Clear, Self::Cross];
+
+    const fn of(self, looks: &mut Looks) -> &mut bool {
+        match self {
+            Self::Centred => &mut looks.centred,
+            Self::Low => &mut looks.low,
+            Self::Clear => &mut looks.clear,
+            Self::Cross => &mut looks.cross,
+        }
+    }
+
+    const fn name(self, t: &SonariStrings) -> &'static str {
+        match self {
+            Self::Centred => t.bar_centred,
+            Self::Low => t.bar_low,
+            Self::Clear => t.bar_clear,
+            Self::Cross => t.bar_cross,
+        }
+    }
 }
 
 /// What `item` is called, here and in the toolbar's own menu.
@@ -51,10 +83,12 @@ pub(super) fn toolbar(set: &SonariSettings, t: &SonariStrings) -> Group {
         let mut starts = vec![t.bar_usual, t.bar_minimal];
         // It is said that the buttons are the person's own, and not offered.
         starts.extend(preset.is_none().then_some(t.bar_own));
-        rows.push(choice(Key::Bar(BarKey::Preset), t.bar_buttons, &starts, preset.map_or(starts.len() - 1, |preset| index_of(&Preset::ALL, preset))));
+        rows.push(choice(Key::Bar(BarKey::Preset), t.form_toolbar, &starts, preset.map_or(starts.len() - 1, |preset| index_of(&Preset::ALL, preset))));
         let buttons = Item::ALL.into_iter().filter(|&item| item != Item::Address);
         rows.extend(buttons.map(|item| toggle(key_of(item), name(item, t), set.shows(item))));
         rows.extend(bars);
+        let mut looks = set.toolbar.looks;
+        rows.extend(Look::ALL.map(|look| toggle(Key::Bar(BarKey::Look(look)), look.name(t), *look.of(&mut looks))));
     } else {
         rows.extend([
             toggle(Key::ShowHome, t.show_home_button, set.show_home_button),
@@ -67,8 +101,10 @@ pub(super) fn toolbar(set: &SonariSettings, t: &SonariStrings) -> Group {
 }
 
 pub(super) fn turn(set: &mut SonariSettings, key: BarKey, on: bool) {
-    if let BarKey::Shows(item) = key {
-        set.show(item, on);
+    match key {
+        BarKey::Preset => {}
+        BarKey::Shows(item) => set.show(item, on),
+        BarKey::Look(look) => *look.of(&mut set.toolbar.looks) = on,
     }
 }
 
@@ -102,6 +138,12 @@ mod tests {
         assert_eq!(super::super::prefs::control_text(&all.rows[0]), t.bar_own);
         choose(&mut set, BarKey::Preset, 2);
         assert_eq!(set.preset(), None, "one's own is no choice");
+        for look in Look::ALL {
+            let before = set.toolbar.looks;
+            turn(&mut set, BarKey::Look(look), true);
+            assert!(set.toolbar.looks != before, "{look:?}");
+        }
+        assert_eq!(set.toolbar.looks, Looks { centred: true, low: true, clear: true, cross: true });
         set.tab_layout = TabLayout::Separate;
         assert!(!keys(&set).iter().any(|key| matches!(key, Key::Bar(_))));
     }

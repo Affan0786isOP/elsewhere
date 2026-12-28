@@ -10,7 +10,7 @@
 use mako_chrome::TrafficLightsLayout;
 use shell_core::sonari::drops::{Drop, drop_of};
 use shell_core::sonari::settings::{TabLayout, WindowButtons};
-use shell_core::sonari::toolbar::Item;
+use shell_core::sonari::toolbar::{Item, Looks};
 use shell_ui::RectF;
 
 use super::glass::{EDGE, GAP, ITEM};
@@ -32,7 +32,7 @@ pub(super) const ITEM_W: f32 = ITEM;
 /// Left clear at each end of the last capsule, whose symbols are the widest: Safari's stand 10.5 to
 /// 11 points in from its glass.
 const ACTIONS_END: f32 = 1.5;
-const FIELD_MOST_W: f32 = 640.0;
+pub(super) const FIELD_MOST_W: f32 = 640.0;
 /// The shield gives its place up before the field is narrower than this.
 const FIELD_LEAST_W: f32 = 180.0;
 /// From the buttons before Compact's bar to it.
@@ -154,6 +154,8 @@ pub(super) struct LayoutInput<'a> {
     /// What the toolbar of the tabs on top has, in its order. What is told above of what may be there
     /// is so for it too.
     pub items: Vec<Item>,
+    /// How the tabs on top and their toolbar look.
+    pub looks: Looks,
     /// Whose the window's own buttons are, and so at which end of the toolbar.
     pub buttons: WindowButtons,
     /// How far open the sliding parts are while they move; None when they are where they go.
@@ -181,6 +183,8 @@ pub(super) struct Layout {
     pub actions_group: RectF,
     /// With the tabs on top, all the capsules but those at the start, in their order.
     pub capsules: Vec<RectF>,
+    /// How the tabs on top look; the usual in the other layouts.
+    pub looks: Looks,
     /// The Smart Search field: in Compact, the tab in front.
     pub address: RectF,
     pub page_menu: RectF,
@@ -465,6 +469,7 @@ impl Layout {
             forward,
             nav_group,
             actions_group,
+            looks: Looks::default(),
             capsules: Vec::new(),
             address,
             page_menu,
@@ -869,6 +874,7 @@ mod tests {
             favorites_button: false,
             privacy_button: false,
             items: shell_core::sonari::toolbar::Item::ALL.into(),
+            looks: Default::default(),
             buttons: WindowButtons::Marbles,
             drops: &[],
         }
@@ -905,6 +911,7 @@ mod tests {
             favorites_button: false,
             privacy_button: false,
             items: shell_core::sonari::toolbar::Item::ALL.into(),
+            looks: Default::default(),
             buttons: WindowButtons::Marbles,
             drops: &drops,
         });
@@ -1076,6 +1083,7 @@ mod tests {
                     favorites_button: false,
                     privacy_button: false,
                     items: shell_core::sonari::toolbar::Item::ALL.into(),
+                    looks: Default::default(),
                     buttons: WindowButtons::Marbles,
                     drops: &[],
                 });
@@ -1221,6 +1229,7 @@ mod tests {
                     favorites_button: false,
                     privacy_button: false,
                     items: shell_core::sonari::toolbar::Item::ALL.into(),
+                    looks: Default::default(),
                     buttons: WindowButtons::Marbles,
                     drops: &[],
                 });
@@ -1258,6 +1267,7 @@ mod tests {
             favorites_button: false,
             privacy_button: false,
             items: shell_core::sonari::toolbar::Item::ALL.into(),
+            looks: Default::default(),
             buttons: WindowButtons::Marbles,
             drops: &[],
         });
@@ -1290,6 +1300,7 @@ mod tests {
                 favorites_button: true,
                 privacy_button: false,
                 items: shell_core::sonari::toolbar::Item::ALL.into(),
+                looks: Default::default(),
                 buttons: WindowButtons::Marbles,
                 drops: &[],
             });
@@ -1357,6 +1368,7 @@ mod tests {
             favorites_button: false,
             privacy_button: false,
             items: shell_core::sonari::toolbar::Item::ALL.into(),
+            looks: Default::default(),
             buttons: WindowButtons::Marbles,
             drops: &[],
         });
@@ -1387,6 +1399,7 @@ mod tests {
                         favorites_button: false,
                         privacy_button,
                         items: shell_core::sonari::toolbar::Item::ALL.into(),
+                        looks: Default::default(),
                         buttons: WindowButtons::Marbles,
                         slide: None,
                         drops: &[],
@@ -1453,6 +1466,7 @@ mod tests {
                         favorites_button: true,
                         privacy_button,
                         items: shell_core::sonari::toolbar::Item::ALL.into(),
+                        looks: Default::default(),
                         buttons: WindowButtons::Marbles,
                         slide: None,
                         drops: &[],

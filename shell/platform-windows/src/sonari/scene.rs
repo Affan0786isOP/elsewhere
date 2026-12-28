@@ -597,7 +597,7 @@ impl Scene {
             }
             let ink = |weight: Weight, enabled: bool| {
                 let ink = super::glass::ink(palette.dark, weight, enabled, front);
-                if flat && enabled { with_alpha(ink, super::tab_top::QUIET) } else { ink }
+                if flat && enabled { with_alpha(ink, layout.quiet()) } else { ink }
             };
             self.draw_start_buttons(canvas, layout, view, palette);
             let (back, forward) = view.history;
@@ -895,7 +895,7 @@ impl Scene {
         // No ring around the Smart Search field while typing, as in Safari 26: the caret says it.
         let tab = view.tabs.active();
         let url = tab.map_or("", |tab| tab.url.as_str());
-        let sign_ink = if flat { with_alpha(field_ink(palette.dark), super::tab_top::QUIET) } else { field_ink(palette.dark) };
+        let sign_ink = if flat { with_alpha(field_ink(palette.dark), layout.quiet()) } else { field_ink(palette.dark) };
         // The page menu.
         let menu = layout.first_sign();
         let over = matches!(view.hovered, Some(Hit::PageMenu)) && !flat;
@@ -1472,6 +1472,7 @@ mod bench {
                 favorites_button: false,
                 privacy_button: false,
                 items: shell_core::sonari::toolbar::Item::ALL.into(),
+                looks: Default::default(),
                 buttons: Default::default(),
                 drops: &drops,
             });
@@ -1673,6 +1674,7 @@ mod bench {
                 favorites_button: false,
                 privacy_button: false,
                 items: shell_core::sonari::toolbar::Item::ALL.into(),
+                looks: Default::default(),
                 buttons: Default::default(),
                 drops: &[],
             });
@@ -1848,6 +1850,7 @@ mod bench {
             favorites_button: false,
             privacy_button: false,
             items: shell_core::sonari::toolbar::Item::ALL.into(),
+            looks: Default::default(),
             buttons: Default::default(),
             drops: &[],
         });
@@ -1930,6 +1933,7 @@ mod bench {
                     favorites_button: false,
                     privacy_button: false,
                     items: shell_core::sonari::toolbar::Item::ALL.into(),
+                    looks: Default::default(),
                     buttons: Default::default(),
                     drops: &[],
                 });
@@ -2029,6 +2033,7 @@ mod bench {
                 favorites_button: false,
                 privacy_button: false,
                 items: shell_core::sonari::toolbar::Item::ALL.into(),
+                looks: Default::default(),
                 buttons: Default::default(),
                 drops: &[],
             });

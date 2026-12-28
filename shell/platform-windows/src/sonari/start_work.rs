@@ -288,7 +288,7 @@ impl SonariApp {
             _ => self.source_key(&behind, width, height, shown),
         };
         // A profile's colour is the toolbar's already.
-        let over = if self.layout.on_top() && !self.private && source.colors.is_none() { super::tab_top::most_over(self.scale) } else { 0 };
+        let over = if self.layout.on_top() && !self.private && source.colors.is_none() { super::tab_top::most_over(self.layout.looks, self.scale) } else { 0 };
         let cover = CoverKey { source, width, height, page, over, dark, deeper: self.settings().deeper_dark, blur: behind.blur, dim: behind.dim };
         let key = BackdropKey { cover, glass };
         // What was asked for and came: the one with the glass, or on another picture.

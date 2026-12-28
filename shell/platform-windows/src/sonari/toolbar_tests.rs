@@ -15,7 +15,7 @@ use shell_core::i18n::sonari_strings_in;
 use shell_core::sonari::extension_bar::Face;
 use shell_core::sonari::Tabs;
 use shell_core::sonari::settings::TabLayout;
-use shell_core::sonari::toolbar::Item;
+use shell_core::sonari::toolbar::{Item, Looks};
 use shell_core::{Appearance, GlassProfile, Language};
 use shell_ports::FontSourcePort;
 
@@ -154,6 +154,7 @@ fn sonari_toolbar_snapshot() {
                     favorites_button: row.all,
                     privacy_button: row.all,
                     items: Item::ALL.into(),
+                    looks: Default::default(),
                     buttons: Default::default(),
                     drops: &[],
                 });
@@ -266,7 +267,7 @@ fn sonari_toolbar_snapshot() {
 }
 
 /// The top of a window with its tabs on top, and `items` in the toolbar.
-fn top_of(scene: &mut Scene, (width, scale): (f32, f32), items: Vec<Item>, dark: bool) -> (Layout, Vec<u32>) {
+fn top_of(scene: &mut Scene, (width, scale): (f32, f32), items: Vec<Item>, looks: Looks, dark: bool) -> (Layout, Vec<u32>) {
     let (w, h) = ((width * scale).round() as u32, (120.0 * scale).round() as u32);
     let palette = ThemeTokens::from_appearance(&Appearance::default(), dark);
     let mut tabs = Tabs::new();
@@ -291,6 +292,7 @@ fn top_of(scene: &mut Scene, (width, scale): (f32, f32), items: Vec<Item>, dark:
         favorites_button: has(Item::Favorites),
         privacy_button: has(Item::Privacy),
         items,
+        looks,
         buttons: Default::default(),
         drops: &[],
     });
@@ -372,7 +374,7 @@ fn a_hidden_button_leaves_no_ink() {
         sets.extend(Item::ALL.into_iter().filter(|&gone| gone != Item::Address).map(|gone| Item::ALL.into_iter().filter(|&item| item != gone).collect()));
         sets.push(vec![Item::Back, Item::Forward, Item::Reload, Item::Address, Item::Extensions]);
         sets.push(vec![Item::Share, Item::Forward, Item::Back, Item::Address, Item::Reload, Item::Extensions]);
-        let shots: Vec<(Layout, Vec<u32>)> = sets.into_iter().map(|items| top_of(&mut scene, (wide, scale), items, dark)).collect();
+        let shots: Vec<(Layout, Vec<u32>)> = sets.into_iter().map(|items| top_of(&mut scene, (wide, scale), items, Looks::default(), dark)).collect();
         if let Some(dir) = std::env::var_os("MAKO_SETTINGS_SNAPSHOT_DIR") {
             let rgb: Vec<u8> = shots.iter().flat_map(|shot| &shot.1).flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
             let (w, h) = ((wide * scale) as u32, (120.0 * scale) as u32 * shots.len() as u32);
@@ -381,6 +383,36 @@ fn a_hidden_button_leaves_no_ink() {
         for (n, (layout, px)) in shots.iter().enumerate() {
             assert!(corner(px) == corner(&shots[0].1), "something is at the corner in {n} at {scale}: {:?}", layout.capsules);
         }
+    }
+}
+
+/// Each of the toolbar's looks changes what it says it does and leaves the rest. With
+/// `MAKO_SETTINGS_SNAPSHOT_DIR` they are there to look at.
+#[test]
+fn each_look_changes_its_own() {
+    let mut scene = Scene::new(&Win32FontSource.load_ui_fonts());
+    let (wide, scale) = (1300.0f32, 1.0f32);
+    for dark in [false, true] {
+        let usual = Looks::default();
+        let every = Looks { centred: true, low: true, clear: true, cross: true };
+        let all = [usual, Looks { centred: true, ..usual }, Looks { low: true, ..usual }, Looks { clear: true, ..usual }, Looks { cross: true, ..usual }, every];
+        let shots = all.map(|looks| top_of(&mut scene, (wide, scale), Item::ALL.into(), looks, dark));
+        if let Some(dir) = std::env::var_os("MAKO_SETTINGS_SNAPSHOT_DIR") {
+            let rgb: Vec<u8> = shots.iter().flat_map(|shot| &shot.1).flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
+            std::fs::write(PathBuf::from(dir).join(format!("sonari-looks-{dark}.png")), crate::test_png::encode_png(wide as u32, 120 * shots.len() as u32, &rgb)).unwrap();
+        }
+        let of = |n: usize, rect: RectF| -> Vec<u32> {
+            let row = |y: usize| y * wide as usize + rect.x as usize..y * wide as usize + rect.right() as usize;
+            (rect.y as usize..rect.bottom() as usize).flat_map(|y| shots[n].1[row(y)].to_vec()).collect()
+        };
+        let l = &shots[0].0;
+        let close = l.bar_close(0).unwrap();
+        for sign in [l.back, l.share, l.page_menu] {
+            assert!(of(3, sign) != of(0, sign), "clear signs have more ink");
+            assert!(of(4, sign) == of(0, sign) && of(1, sign) == of(0, sign));
+        }
+        assert!(of(4, close) != of(0, close), "the × is there");
+        assert!(of(3, close) == of(0, close) && of(1, close) == of(0, close));
     }
 }
 
@@ -423,6 +455,7 @@ fn sonari_app_bar_snapshot() {
                     favorites_button: false,
                     privacy_button: false,
                     items: Item::ALL.into(),
+                    looks: Default::default(),
                     buttons: Default::default(),
                     drops: &[],
                 };

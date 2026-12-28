@@ -192,3 +192,39 @@ Start-Sleep 12
 Save-Screen "store-4-panel"
 Assert-Open "with an extension"
 Stop-Process -Id $app.Id -Force
+Start-Sleep 3
+
+# The toolbar as somebody may have it: with the fewest buttons, and then with all its looks and the menu it has where it is empty.
+$all = Get-Content $kept -Raw | ConvertFrom-Json -AsHashtable
+$set = $all["settings"]
+foreach ($button in "show_home_button", "favorites_button", "privacy_button") { $set[$button] = $false }
+$set["toolbar"] = @{ order = @(); hidden = @("sidebar", "share", "downloads", "tabs") }
+$all | ConvertTo-Json -Depth 50 | Set-Content $kept -Encoding utf8NoBOM
+Start-Elsewhere
+Start-Process $exe "https://example.com/"
+Start-Sleep 8
+Save-Screen "toolbar-1-minimal"
+Press-FromEnd 28 62
+Start-Sleep 2
+Save-Screen "toolbar-2-minimal-menu"
+Assert-Open "with the fewest buttons"
+Stop-Process -Id $app.Id -Force
+Start-Sleep 3
+$all = Get-Content $kept -Raw | ConvertFrom-Json -AsHashtable
+$all["settings"]["toolbar"] = @{ order = @(); hidden = @(); looks = @{ centred = $true; low = $true; clear = $true; cross = $true } }
+$all | ConvertTo-Json -Depth 50 | Set-Content $kept -Encoding utf8NoBOM
+Start-Elsewhere
+Start-Process $exe "https://example.com/"
+Start-Sleep 8
+Save-Screen "toolbar-3-compact"
+# Beside the field in the middle nothing is.
+$r = New-Object Look.Win+RECT
+$app.Refresh()
+$null = [Look.Win]::GetWindowRect($app.MainWindowHandle, [ref]$r)
+$null = [Look.Win]::SetCursorPos([int](($r.Left + $r.Right) / 2) + 340, $r.Top + 54)
+Start-Sleep -Milliseconds 300
+foreach ($f in 8, 16) { [Look.Win]::mouse_event($f, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
+Start-Sleep 2
+Save-Screen "toolbar-4-its-menu"
+Assert-Open "with the toolbar's menu"
+Stop-Process -Id $app.Id -Force

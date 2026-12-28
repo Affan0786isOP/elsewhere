@@ -1098,6 +1098,7 @@ mod tests {
                         favorites_button: false,
                         privacy_button: false,
                         items: shell_core::sonari::toolbar::Item::ALL.into(),
+                        looks: Default::default(),
                         buttons: Default::default(),
                         drops: &[],
                     };

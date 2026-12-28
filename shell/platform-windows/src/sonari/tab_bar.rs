@@ -901,7 +901,7 @@ impl Scene {
         let s = layout.scale;
         let dx = rect.x - layout.tabs.get(index).map_or(rect.x, |r| r.x);
         let held = view.drag.is_some_and(|(n, _)| n == index);
-        let cross = view.bar.crosses.get(&tab.id).copied().unwrap_or(0.0);
+        let cross = layout.cross_of(view, index, tab.id);
         if cross > 0.004
             && !held
             && let Some(close) = layout.bar_close(index)
@@ -1300,6 +1300,7 @@ mod tests {
             favorites_button: false,
             privacy_button: false,
             items: shell_core::sonari::toolbar::Item::ALL.into(),
+            looks: Default::default(),
             buttons: Default::default(),
             slide: None,
             drops: &[],

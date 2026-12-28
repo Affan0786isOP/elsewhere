@@ -10,18 +10,21 @@ use mako_ui::text::FontFace;
 use mako_ui::tokens::{ThemeTokens as Palette, Typography};
 use shell_core::sonari::Tab;
 use shell_core::sonari::settings::TabLayout;
-use shell_core::sonari::toolbar::Item;
+use shell_core::sonari::toolbar::{Item, Looks};
 
 use super::glass::{EDGE, GAP};
-use super::layout::{Hit, ITEM_W, Layout, LayoutInput, SIDEBAR_W, snap};
+use super::layout::{FIELD_MOST_W, Hit, ITEM_W, Layout, LayoutInput, SIDEBAR_W, snap};
 use super::scene::{Scene, View, band_colours};
 use super::start_buttons::{Beside, StartButtons};
 use super::tab_bar::{self, Ask, Look, Row, Widths, has_speaker};
 use super::win_buttons;
 
 /// Sizes in DIPs. The row of tabs, and the toolbar under it.
-pub(super) const TABS_H: f32 = 39.0;
+const TABS_H: f32 = 39.0;
 const BAR_H: f32 = 46.0;
+/// The same, lower.
+const LOW_TABS_H: f32 = 34.0;
+const LOW_BAR_H: f32 = 40.0;
 /// From the window's top to the tabs.
 const TAB_TOP: f32 = 6.0;
 const TAB_MOST: f32 = 240.0;
@@ -31,16 +34,22 @@ const FRONT_LEAST: f32 = 110.0;
 const PINNED: f32 = 42.0;
 const ROUND: f32 = 10.0;
 /// How much of the usual ink the signs up here have: Comet's are this quiet, and the page is not.
-pub(super) const QUIET: f32 = 0.70;
+const QUIET: f32 = 0.70;
 /// Over how much of its end a name that is too long fades away.
 const FADES: f32 = 26.0;
 /// Kept free after the tabs, to move the window by.
 const GRIP: f32 = 44.0;
 const FIELD_LEAST: f32 = 180.0;
 
+/// How high the row of tabs and the toolbar are, in DIPs.
+const fn heights(looks: Looks) -> (f32, f32) {
+    if looks.low { (LOW_TABS_H, LOW_BAR_H) } else { (TABS_H, BAR_H) }
+}
+
 /// The most there is over a page, with the Favorites bar and some to spare, in pixels.
-pub(super) fn most_over(s: f32) -> u32 {
-    ((TABS_H + BAR_H + super::layout::FAVORITES_H + 4.0) * s).ceil() as u32
+pub(super) fn most_over(looks: Looks, s: f32) -> u32 {
+    let (tabs, bar) = heights(looks);
+    ((tabs + bar + super::layout::FAVORITES_H + 4.0) * s).ceil() as u32
 }
 
 /// Where the tabs go in the row `strip`, from its start, each as wide as a tab is until there is no
@@ -95,9 +104,9 @@ pub(super) fn place(ask: &Ask, strip: RectF, s: f32) -> Row {
 }
 
 /// Where the "+" and the list of the tabs start, from the window's top.
-fn plus_top(s: f32) -> f32 {
+fn plus_top(looks: Looks, s: f32) -> f32 {
     let px = |v: f32| (v * s).round();
-    ((px(TABS_H) - px(ITEM_W)) * 0.5).round() + px(1.0)
+    (((px(heights(looks).0) - px(ITEM_W)) * 0.5).round() + px(1.0)).max(0.0)
 }
 
 /// Something in the toolbar.
@@ -215,8 +224,10 @@ impl Layout {
         let s = l.scale;
         let px = |v: f32| (v * s).round();
         let w = l.width;
-        let (tabs_h, all_h) = (px(TABS_H), px(TABS_H + BAR_H));
+        let (tabs_h, bar_h) = heights(input.looks);
+        let (tabs_h, all_h) = (px(tabs_h), px(tabs_h + bar_h));
         l.mode = TabLayout::Top;
+        l.looks = input.looks;
         l.close_right = true;
         l.lights = win_buttons::place(input.buttons, w, tabs_h - px(1.0), 18.0, s, false);
         let theirs = win_buttons::are_windows(&l.lights);
@@ -275,7 +286,7 @@ impl Layout {
         let after = item + px(4.0);
         let listed = has(Item::Tabs) && strip_end - after - px(GRIP) - item - tabs_x >= px(FRONT_LEAST);
         let strip_end = if listed { strip_end - after } else { strip_end };
-        l.overview = if listed { RectF::new(strip_end, plus_top(s), item, item) } else { RectF::default() };
+        l.overview = if listed { RectF::new(strip_end, plus_top(l.looks, s), item, item) } else { RectF::default() };
         let strip = RectF::new(tabs_x, 0.0, (strip_end - px(GRIP) - item - tabs_x).max(0.0), tabs_h);
         l.tab_strip = Some(strip);
         l.pinned = input.pinned.min(input.tabs);
@@ -309,7 +320,11 @@ impl Layout {
             places[n] = stop;
             stop -= gap;
         }
-        self.address = snap(RectF::new(start, top, (stop - start).max(0.0), item));
+        let room = (stop - start).max(0.0);
+        // In the middle of the window, or as near to it as what is beside it lets it be.
+        let wide_field = if self.looks.centred { room.min((FIELD_MOST_W * self.scale).round()) } else { room };
+        let field_x = ((self.width - wide_field) * 0.5).max(start).min(stop.max(start) - wide_field);
+        self.address = snap(RectF::new(field_x, top, wide_field, item));
         for (run, &x) in runs.iter().zip(&places).filter(|(run, _)| run[0] != Piece::Field) {
             let capsule = snap(RectF::new(x, top, wide(run), item));
             self.capsules.push(capsule);
@@ -341,6 +356,16 @@ impl Layout {
         }
     }
 
+    /// How much of their ink the signs of the toolbar have.
+    pub(super) const fn quiet(&self) -> f32 {
+        if self.looks.clear { 1.0 } else { QUIET }
+    }
+
+    /// How much of the × of tab `index` there is.
+    pub(super) fn cross_of(&self, view: &View<'_>, index: usize, id: u64) -> f32 {
+        if self.looks.cross && index == self.front { 1.0 } else { view.bar.crosses.get(&id).copied().unwrap_or(0.0).clamp(0.0, 1.0) }
+    }
+
     /// What is on this toolbar.
     pub(super) fn has_button(&self, item: Item) -> bool {
         match item {
@@ -367,7 +392,7 @@ impl Layout {
         let last = self.tabs.iter().filter(|r| r.width > 0.0).map(|r| r.right()).fold(strip.x, f32::max);
         let gap = (3.0 * self.scale).round();
         let side = (ITEM_W * self.scale).round();
-        self.new_tab = RectF::new(last.min(strip.right()) + gap, plus_top(self.scale), side, side);
+        self.new_tab = RectF::new(last.min(strip.right()) + gap, plus_top(self.looks, self.scale), side, side);
     }
 
     /// Where what stands at the end of the address field ends: before Reload, when that is in it.
@@ -472,8 +497,8 @@ impl Scene {
         }
         let x = if shows { cx + icon * 0.5 + 8.0 * s } else { rect.x + 15.0 * s };
         let sounds = has_speaker(tab, view.tabs.active_id(), layout.mode);
-        // The × is there under the pointer only: until then the name has its room.
-        let cross = view.bar.crosses.get(&tab.id).copied().unwrap_or(0.0).clamp(0.0, 1.0);
+        // The × is there under the pointer only, unless it is asked for: until then the name has its room.
+        let cross = layout.cross_of(view, index, tab.id);
         let end = rect.right() - if sounds { 50.0 } else { 12.0 + 18.0 * cross } * s;
         let label = tab_bar::name(tab, view.strings);
         let ink = if index == view.tabs.active_index() { with_alpha(look.ink | 0xFF00_0000, if look.focused { 0.95 } else { 0.6 }) } else { with_alpha(look.ink, 0.80) };
@@ -519,7 +544,7 @@ impl Scene {
         let menu = layout.page_menu;
         let motion = view.buttons.motion(Hit::PageMenu);
         super::glass::well(canvas, menu, motion.hover, motion.press, palette.dark, s);
-        let ink = with_alpha(super::glass::ink(palette.dark, super::glass::Weight::Full, true, front), QUIET);
+        let ink = with_alpha(super::glass::ink(palette.dark, super::glass::Weight::Full, true, front), layout.quiet());
         for n in [-1.0, 0.0, 1.0] {
             canvas.fill_circle(menu.center_x(), menu.center_y() + 5.0 * n * s, 1.55 * s, ink);
         }
@@ -552,6 +577,7 @@ mod tests {
             favorites_button: true,
             privacy_button: all,
             items: Item::ALL.into(),
+            looks: Default::default(),
             buttons: WindowButtons::Windows,
             drops: &[],
         })
@@ -618,7 +644,7 @@ mod tests {
     const EVERY: [Item; 12] = Item::ALL;
 
     /// The toolbar with only `items`, and what goes with them.
-    fn only(width: u32, scale: f32, extensions: usize, items: &[Item], beside: Beside, sidebar: bool) -> Layout {
+    fn only(width: u32, scale: f32, extensions: usize, items: &[Item], beside: Beside, sidebar: bool, looks: Looks) -> Layout {
         let has = |item| items.contains(&item);
         let input = LayoutInput {
             width: (width as f32 * scale) as u32,
@@ -639,6 +665,7 @@ mod tests {
             favorites_button: has(Item::Favorites),
             privacy_button: has(Item::Privacy),
             items: items.into(),
+            looks,
             buttons: WindowButtons::Windows,
             drops: &[],
         };
@@ -665,11 +692,12 @@ mod tests {
         // Ordered as somebody may: the field first, and what usually is together apart.
         sets.push(vec![Item::Sidebar, Item::Address, Item::Back, Item::Share, Item::Forward, Item::Extensions, Item::Home, Item::Privacy, Item::Reload, Item::Downloads, Item::Favorites, Item::Tabs]);
         sets.push(vec![Item::Sidebar, Item::Share, Item::Extensions, Item::Forward, Item::Privacy, Item::Back, Item::Address]);
-        for items in &sets {
+        let other = Looks { centred: true, low: true, ..Default::default() };
+        for (items, looks) in sets.iter().flat_map(|items| [(items, Looks::default()), (items, other)]) {
             for (width, scale) in [500, 560, 640, 760, 1000, 1251, 1900, 2600].into_iter().flat_map(|w| [(w, 1.0), (w, 1.25), (w, 1.5), (w, 2.0)]) {
                 for (extensions, beside, sidebar) in [(0, Beside::Arrow, false), (12, Beside::Arrow, false), (3, Beside::Named(150.0 * scale), false), (12, Beside::Arrow, true)] {
-                    let l = only(width, scale, if items.contains(&Item::Extensions) { extensions } else { 0 }, items, beside, sidebar);
-                    let told = format!("{width} x{scale} {extensions} {beside:?} {sidebar} {items:?}");
+                    let l = only(width, scale, if items.contains(&Item::Extensions) { extensions } else { 0 }, items, beside, sidebar, looks);
+                    let told = format!("{width} x{scale} {extensions} {beside:?} {sidebar} {looks:?} {items:?}");
                     let mut all = buttons(&l);
                     for &(rect, hit) in &all {
                         assert_eq!(l.hit_test(rect.center_x(), rect.center_y(), &[]), Some(hit), "{told}");
@@ -699,12 +727,45 @@ mod tests {
     }
 
     #[test]
+    fn a_centred_field_is_in_the_middle_while_there_is_room() {
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            let looks = Looks { centred: true, ..Default::default() };
+            let of = |width| (only(width, scale, 3, &EVERY, Beside::Arrow, false, looks), only(width, scale, 3, &EVERY, Beside::Arrow, false, Looks::default()));
+            let (wide, usual) = of(1900);
+            assert_eq!(wide.address.width, 640.0 * scale);
+            assert!((wide.address.center_x() - wide.width * 0.5).abs() <= 1.0);
+            assert_eq!((wide.reload, wide.page_menu, wide.toolbar), (usual.reload, usual.page_menu, usual.toolbar));
+            assert!(wide.address_text.x > wide.address.x && wide.address_text.right() < wide.address.right());
+            let (narrow, usual) = of(700);
+            assert_eq!(narrow.address, usual.address, "no room to be in the middle of");
+        }
+    }
+
+    #[test]
+    fn a_lower_top_gives_the_page_what_it_gives_up() {
+        for scale in [1.0f32, 1.25, 1.5, 1.75, 2.0, 3.0] {
+            let of = |low| only(1251, scale, 3, &EVERY, Beside::Arrow, false, Looks { low, ..Default::default() });
+            let (low, usual) = (of(true), of(false));
+            assert!((usual.page.y - low.page.y - 11.0 * scale).abs() <= 1.0, "{scale}");
+            assert_eq!(low.page.bottom(), usual.page.bottom());
+            assert_eq!(low.address.height, usual.address.height, "what is pressed is as big");
+            assert!(low.address.bottom() <= low.toolbar.bottom() && low.address.y >= low.new_tab.bottom() - 1.0, "{scale} {:?} {:?}", low.address, low.new_tab);
+            assert!(low.new_tab.y >= 0.0 && low.lights.close.bottom() <= low.address.y, "{scale}");
+            assert!(low.page.y <= most_over(low.looks, scale) as f32 && most_over(low.looks, scale) < most_over(usual.looks, scale));
+            for n in 0..3 {
+                let close = low.bar_close(n).unwrap();
+                assert!(close.y >= low.tabs[n].y && close.bottom() <= low.tabs[n].bottom(), "{scale}");
+            }
+        }
+    }
+
+    #[test]
     fn a_narrow_window_loses_first_what_is_missed_least() {
         let order: [fn(&Layout) -> bool; 5] =
             [|l| l.home.is_some(), |l| l.extensions_more.is_none(), |l| l.privacy.is_some(), |l| l.share.width > 0.0, |l| l.favorites_button.is_some()];
         let mut before = [true; 5];
         for width in (400..1300).rev() {
-            let l = only(width, 1.0, 6, &EVERY, Beside::Arrow, false);
+            let l = only(width, 1.0, 6, &EVERY, Beside::Arrow, false, Looks::default());
             let now = order.map(|there| there(&l));
             assert!(now.iter().zip(now.iter().skip(1)).all(|(first, second)| *second || !*first), "{width}: {now:?}");
             assert!(now.iter().zip(before).all(|(&now, before)| before || !now), "{width}: nothing comes back");

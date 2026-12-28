@@ -166,7 +166,7 @@ mod tests {
             Layout::compute(super::super::layout::LayoutInput {
                 width: 1251, height: 900, scale: 1.0, mode, tabs: 1, pinned: 0, active: 0, favorites: None, sidebar: false, full_screen: false,
                 close_right: false, downloads: false, slide: None, extensions: 0, home: false, favorites_button: true, privacy_button: true,
-                items: Item::ALL.into(), buttons: Default::default(), drops: &[],
+                items: Item::ALL.into(), looks: Default::default(), buttons: Default::default(), drops: &[],
             })
         };
         let l = of(TabLayout::Top);

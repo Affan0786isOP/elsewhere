@@ -36,7 +36,7 @@ Each file starts with `//!` lines that say what it is for; `head -5 *.rs` is a g
 
 ## The logic: `shell/shell-core/src/sonari`
 
-`settings.rs` (every setting, and the sky that follows the time), `library.rs`/`favorites.rs`/`history.rs`, `site_names.rs` (what a site is called), `open_tabs.rs`, `groups.rs`, `omnibox.rs` + `suggest.rs` (the address field), `start/` (the widgets), `sync.rs` + `sync_door.rs`, `update.rs`, `autofill.rs`, `profiles.rs`, `toolbar.rs` (the toolbar's buttons: which show, their order).
+`settings.rs` (every setting, and the sky that follows the time), `library.rs`/`favorites.rs`/`history.rs`, `site_names.rs` (what a site is called), `open_tabs.rs`, `groups.rs`, `omnibox.rs` + `suggest.rs` (the address field), `start/` (the widgets), `sync.rs` + `sync_door.rs`, `update.rs`, `autofill.rs`, `profiles.rs`, `toolbar.rs` (the toolbar's buttons: which show, their order; its looks).
 
 ## What it keeps on the PC
 

@@ -2757,11 +2757,14 @@ catalog! {
         // The toolbar's buttons, and which of them to start from.
         bar_sidebar,
         bar_share,
-        bar_buttons,
         bar_usual,
         bar_minimal,
         bar_own,
         bar_customize,
+        bar_centred,
+        bar_low,
+        bar_clear,
+        bar_cross,
         // Tooltips.
         tip_sidebar_show,
         tip_sidebar_hide,
