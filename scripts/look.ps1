@@ -157,4 +157,24 @@ Assert-Open "on a page in the dark"
 Press-FromEnd 28 62
 Start-Sleep 2
 Save-Screen "dark-4-menu"
+[System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+Start-Sleep 1
+
+# The Chrome Web Store's own button adds an extension, and its button opens its side panel.
+Start-Process $exe "https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn"
+Start-Sleep 14
+Save-Screen "store-1-page"
+Press-FromEnd 100 262
+Start-Sleep 15
+Save-Screen "store-2-asked"
+[System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+Start-Sleep 12
+Save-Screen "store-3-added"
+$added = @(Get-ChildItem "$env:APPDATA\Elsewhere\ElsewhereExtensions" -Recurse -Filter manifest.json -ErrorAction SilentlyContinue)
+"The store added $($added.Count) extensions"
+if (-not $added.Count) { Write-Warning "The store's button added nothing: see the pictures" }
+Press-FromEnd 172 62
+Start-Sleep 12
+Save-Screen "store-4-panel"
+Assert-Open "with an extension"
 Stop-Process -Id $app.Id -Force

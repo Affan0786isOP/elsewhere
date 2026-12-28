@@ -325,7 +325,9 @@ impl SonariApp {
         let again = self.fav_menu.as_ref().is_some_and(|m| m.from == from);
         self.close_favorites_menu();
         if !again {
-            self.close_popup();
+            if !self.web.has_panel() {
+                self.close_popup();
+            }
             self.close_site_panel();
             self.close_translate_card();
             self.downloads_open = false;

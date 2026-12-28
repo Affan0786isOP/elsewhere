@@ -1489,6 +1489,7 @@ impl AppWindowHandler for SonariApp {
         // One on the window's own controls is `press`'s to answer.
         if matches!(msg, 0x0201 | 0x0204 | 0x0207)
             && self.layout.page.contains(self.page_pointer.0, self.page_pointer.1)
+            && !self.web.has_panel()
             && self.web.overlay().is_some_and(|popup| !popup.contains(self.page_pointer.0 as i32, self.page_pointer.1 as i32))
         {
             self.close_popup();

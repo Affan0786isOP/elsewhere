@@ -64,6 +64,8 @@ struct Known {
     hosts: Vec<String>,
     popup: Option<String>,
     options: Option<String>,
+    /// The page of its side panel.
+    panel: Option<String>,
     worker: bool,
 }
 
@@ -310,7 +312,8 @@ impl SonariApp {
                 bar::face(&super::image::decode_bytes(&bytes, 256)?, side)
             };
             let face = manifest.button_icon.as_ref().and_then(read).or_else(|| manifest.icon.as_ref().and_then(read));
-            let known = Known { face, title: manifest.title, hosts: manifest.hosts, popup: manifest.popup, options: manifest.options, worker: manifest.worker };
+            let panel = manifest.panels().into_iter().find(|path| folder.join(path).is_file()).map(str::to_string);
+            let known = Known { panel, face, title: manifest.title, hosts: manifest.hosts, popup: manifest.popup, options: manifest.options, worker: manifest.worker };
             self.ext_buttons.known.insert(id, known);
         }
     }
@@ -376,7 +379,7 @@ impl SonariApp {
         }
     }
 
-    /// Opens the popup of extension `id` under its button. One with no popup is told of the click, and
+    /// Opens the popup of extension `id` under its button, or its side panel. One with neither is told of the click, and
     /// one that listens for none opens its options.
     fn click_extension(&mut self, window: &mut MakoAppWindow, id: &str) {
         let place = self.ext_buttons.row.iter().position(|r| r == id);
@@ -389,10 +392,11 @@ impl SonariApp {
         };
         self.close_popovers();
         self.list_dirty = true;
-        if let Some(popup) = known.popup {
+        let panel = known.popup.is_none() && known.panel.is_some();
+        if let Some(popup) = known.popup.or(known.panel) {
             let top = (self.layout.chrome.bottom() + UNDER * self.scale) as i32;
             let page = self.tabs.active().map(|t| t.url.clone());
-            self.web.open_overlay(&format!("chrome-extension://{id}/{popup}"), (button.center_x().round() as i32, top), page.as_deref());
+            self.web.open_overlay(&format!("chrome-extension://{id}/{popup}"), (button.center_x().round() as i32, top), page.as_deref(), panel);
             self.ext_buttons.open = Some((id.to_string(), from));
         } else if known.worker {
             let page = self.tabs.active().map(|t| t.url.clone()).filter(|url| url.starts_with("http"));
@@ -416,8 +420,13 @@ impl SonariApp {
         if self.web.overlay().is_none_or(|popup| popup.contains(x as i32, y as i32)) {
             return false;
         }
+        let own = self.ext_buttons.open.as_ref().is_some_and(|(_, from)| self.chrome_at(x, y) == Some(*from));
+        // A side panel stays beside what is done meanwhile.
+        if !own && self.web.has_panel() {
+            return false;
+        }
         self.web.close_overlay();
-        let own = self.ext_buttons.open.take().is_some_and(|(_, from)| self.chrome_at(x, y) == Some(from));
+        self.ext_buttons.open = None;
         self.mark_chrome();
         if own {
             self.focus_page(window);

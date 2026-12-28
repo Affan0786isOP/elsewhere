@@ -19,7 +19,7 @@ Keep this file true: it is what a fresh start knows of the state of things.
 
 ## Known limits
 
-- WebView2 does not give extensions everything Chrome does. Most work; ones that need `chrome.identity`, side panels or native programs may not.
+- WebView2 does not give extensions everything Chrome does. Most work; ones that need `chrome.identity`, `chrome.tabGroups` or native programs may not. A side panel is opened by Elsewhere itself, as a popup that stays at the page's end; the extension's own `chrome.sidePanel` calls are the engine's to answer.
 - Extensions cannot read or write the other browsers' passwords; they come once, by a CSV file.
 - Elsewhere's history does not go to Comet and Chrome.
 - Films with strong copy protection (some 4K streams) depend on WebView2.

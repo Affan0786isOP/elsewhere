@@ -335,20 +335,14 @@ pub(super) struct PageNow {
     pub listens: bool,
 }
 
-/// How many lines about the page its menu has, as few as Safari's: those over them wait in its last
-/// submenu.
-const LINES: usize = 5;
-
-/// The menu of the button at the start of the Smart Search field: the first [`LINES`] of what there
-/// is to do to the page now, the settings of its site, and a submenu with what is over and what is
-/// done now and then. One of Sonari's own pages has only the window's. `film` is the film or sound
+/// The menu of the button at the end of the toolbar, or at the start of the Smart Search field: what
+/// there is to do to the page now, the settings of its site, and the window's own, all in one. One of Sonari's own pages has only the window's. `film` is the film or sound
 /// the page is most about.
 pub(super) fn page_menu(t: &'static SonariStrings, now: &PageNow, film: Option<&media_menu::Subject>, apps: &Option<Vec<WebApp>>) -> Builder {
     let mut b = Builder::default();
     if now.update {
         b.item(t.update_menu, WebIcon::Reload, None, Action::RestartToUpdate).separator();
     }
-    let first = b.entries.len();
     match now.page {
         Page::Own => {
             b.submenu(t.menu_look, WebIcon::SideBar, |b| looks(b, t, now));
@@ -362,38 +356,25 @@ pub(super) fn page_menu(t: &'static SonariStrings, now: &PageNow, film: Option<&
         Page::Open => read_lines(&mut b, t, now),
         Page::Plain | Page::Can => page_lines(&mut b, t, now, film),
     }
-    let mut over = b.entries.split_off(lines_end(&b.entries, first));
-    if over.first() == Some(&GlassMenuEntry::Separator) {
-        over.remove(0);
-    }
-    b.separator().item(t.reader_site, WebIcon::Gear, None, Action::SiteSettings).submenu(t.reader_more, WebIcon::More, |b| {
-        b.entries.extend(over);
-        b.submenu(t.menu_save_print, WebIcon::Save, |b| {
-            b.item(t.menu_print, WebIcon::Print, keys(t, Command::Print).as_deref(), Action::Run(Command::Print))
-                .item(t.menu_save_as, WebIcon::Save, keys(t, Command::SaveAs).as_deref(), Action::Run(Command::SaveAs));
-            whole_page(b, t, now.capture);
-            if let Some(apps) = apps {
-                app_rows(b, t, apps);
-            }
-        })
-        .separator()
-        .submenu(t.menu_look, WebIcon::SideBar, |b| {
-            looks(b, t, now);
-            b.separator();
-            places(b, t);
-        });
-        clear_history_line(b, t, now);
-        develop(b, t, now);
+    b.item(t.reader_site, WebIcon::Gear, None, Action::SiteSettings).separator();
+    b.submenu(t.menu_save_print, WebIcon::Save, |b| {
+        b.item(t.menu_print, WebIcon::Print, keys(t, Command::Print).as_deref(), Action::Run(Command::Print))
+            .item(t.menu_save_as, WebIcon::Save, keys(t, Command::SaveAs).as_deref(), Action::Run(Command::SaveAs));
+        whole_page(b, t, now.capture);
+        if let Some(apps) = apps {
+            app_rows(b, t, apps);
+        }
+    })
+    .submenu(t.menu_look, WebIcon::SideBar, |b| {
+        looks(b, t, now);
         b.separator();
-        settings_lines(b, t);
+        places(b, t);
     });
+    clear_history_line(&mut b, t, now);
+    develop(&mut b, t, now);
+    b.separator();
+    settings_lines(&mut b, t);
     b
-}
-
-/// Where the first [`LINES`] of `entries` from `first` on end: what divides them is no line.
-fn lines_end(entries: &[GlassMenuEntry], first: usize) -> usize {
-    let lines = entries.iter().enumerate().skip(first).filter(|(_, entry)| **entry != GlassMenuEntry::Separator);
-    lines.map(|(at, _)| at).nth(LINES).unwrap_or(entries.len())
 }
 
 /// What there is to do to a page, what is for it the most first.
@@ -1179,10 +1160,9 @@ mod tests {
             .collect()
     }
 
-    /// The menu was too long twice: whatever there is to do, five lines are about the page, and
-    /// none of what is over is lost.
+    /// All of it is in the one menu, with nothing about more of it.
     #[test]
-    fn the_pages_menu_is_never_longer_than_five_lines_and_two() {
+    fn the_pages_menu_has_everything_and_no_more_options() {
         let t = sonari_strings_in(Language::PtBr);
         let film = media_menu::sample_film();
         for page in [Page::Plain, Page::Can, Page::Open] {
@@ -1191,22 +1171,17 @@ mod tests {
                 let b = page_menu(t, &now, film, &Some(Vec::new()));
                 tidy(&b);
                 let all = names(&b.entries, None);
-                assert!(all.len() <= LINES + 2, "{page:?}: {all:?}");
-                assert_eq!(all[all.len() - 2..], [t.reader_site, t.reader_more], "{page:?}");
-                let more = names(&b.entries, Some(t.reader_more));
-                assert!(more.len() <= 11, "{page:?}: {more:?}");
+                assert!(!all.iter().any(|name| name == t.reader_more), "{page:?}: {all:?}");
+                assert!(all.len() <= 20, "{page:?}: {all:?}");
+                assert_eq!(all[all.len() - 2..], [t.menu_extensions, t.menu_settings], "{page:?}");
                 if hides.is_some() && page != Page::Open {
-                    assert_eq!(all[0], t.hide_items, "it is the first, as in Safari");
-                    let own = 1 + usize::from(hides > Some(0));
-                    assert_eq!(b.entries.iter().position(|entry| *entry == GlassMenuEntry::Separator), Some(own), "with a division of its own");
+                    assert_eq!(all[0], t.hide_items, "it is the first");
                 }
                 for action in [Action::Run(Command::Find), Action::Run(Command::Print), Action::Settings] {
                     assert_eq!(b.actions.iter().filter(|(_, a)| *a == action).count(), 1, "{page:?} {action:?}");
                 }
             }
         }
-        let own = names(&page_menu(t, &PageNow { develop: false, ..page_now(Page::Own) }, None, &None).entries, None);
-        assert_eq!(own.len(), LINES + 2, "{own:?}");
     }
 
     fn page_now(page: Page) -> PageNow {
@@ -1245,7 +1220,7 @@ mod tests {
     }
 
     #[test]
-    fn the_pages_menu_is_one_menu_with_the_windows_own_in_a_submenu() {
+    fn the_pages_menu_is_one_menu_with_the_windows_own_after_the_pages() {
         let t = sonari_strings_in(Language::EnUs);
         let b = page_menu(t, &page_now(Page::Plain), None, &Some(Vec::new()));
         tidy(&b);
@@ -1257,13 +1232,17 @@ mod tests {
                 t.menu_add_favorite,
                 t.menu_add_reading_list,
                 t.reader_site,
-                "More Options >",
+                &format!("{} >", t.menu_save_print),
+                &format!("{} >", t.menu_look),
+                "Clear History >",
+                &format!("{} >", t.menu_develop),
+                t.menu_extensions,
+                t.menu_settings,
             ]
         );
         // What is for who makes sites is there for them alone.
         let common = page_menu(t, &PageNow { develop: false, ..page_now(Page::Plain) }, None, &Some(Vec::new()));
-        assert!(!names(&common.entries, Some(t.reader_more)).contains(&t.menu_develop.to_string()));
-        assert_eq!(names(&b.entries, Some(t.reader_more)), [t.menu_save_print, t.menu_look, "Clear History", t.menu_develop, t.menu_extensions, t.menu_settings]);
+        assert!(!names(&common.entries, None).contains(&t.menu_develop.to_string()));
         let acts = |label: &str| within(&b, Some(label)).iter().map(|row| row.1.clone()).collect::<Vec<_>>();
         assert_eq!(
             acts(t.menu_save_print),

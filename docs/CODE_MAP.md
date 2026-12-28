@@ -27,7 +27,7 @@ Each file starts with `//!` lines that say what it is for; `head -5 *.rs` is a g
 | Sync with other browsers | `sync_work.rs`, `companion/` (the extension) → [SYNC.md](SYNC.md) |
 | Import | `import.rs` (the other browsers' files), `import_icons.rs`, `welcome*.rs` |
 | Passwords and forms | `autofill.rs`, `autofill.js`; the choosing and matching in `shell-core/src/sonari/autofill.rs` |
-| Extensions | `extensions.rs` (getting one), `extensions_ui.rs`, `extension_buttons.rs`, `store.rs` + `store.js` (the Chrome Web Store's own button) |
+| Extensions | `extensions.rs` (getting one), `extensions_ui.rs`, `extension_buttons.rs`, `store.rs` + `store.js` (the Chrome Web Store's own button); a side panel is the popup that stays (`panel` in `web.rs`) |
 | Blocking | `guard.rs`, `block_lists.rs`, `blocklists/`, `hide_*.rs`, `consent.js` (cookie notices) |
 | Updates | `update.rs`, `update_ui.rs`, `github_token.rs` → [RELEASES.md](RELEASES.md) |
 | Languages of pages | `translat*.rs`, `translator/` |

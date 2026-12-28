@@ -91,6 +91,7 @@
       waiting.delete(m.reply);
       if (resolve) resolve(m);
     }
+    if (m.event === "installed") asked = null;
     if (m.event) {
       for (const f of listeners[m.event] || []) {
         try {
@@ -107,6 +108,15 @@
   let asked = null;
   let begun = null;
   let watch = null;
+  // When a button of the store's was last pressed: it reads its install call as a page of it
+  // loads too, and that adds nothing.
+  let pressed = 0;
+  addEventListener("click", (e) => {
+    if (e.isTrusted && e.target instanceof Element && e.target.closest("button")) {
+      pressed = Date.now();
+      begun = null;
+    }
+  }, true);
   const webstorePrivate = {
     beginInstallWithManifest3: (details, callback) => {
       begun = details && details.id;
@@ -116,7 +126,7 @@
     completeInstall: (id, callback) => call("complete", { ext: id }, callback, () => undefined),
     getExtensionStatus: (id, manifest, callback) =>
       ask("status", { ext: id }).then((m) => {
-        asked = m.result === "installable" ? { id, at: Date.now() } : asked;
+        asked = m.result === "installable" ? { id } : null;
         return answer(typeof manifest === "function" ? manifest : callback, m.result, m.error);
       }),
     getFullChromeVersion: (callback) => call("version", {}, callback, (m) => ({ version_number: m.result })),
@@ -153,7 +163,7 @@
   // item the store had just asked about, and tells the store when it is in.
   chrome.webstorePrivate = new Proxy(webstorePrivate, {
     get: (target, key) => {
-      if (key === "beginInstallWithManifest3" && asked && Date.now() - asked.at < 4000 && begun !== asked.id) {
+      if (key === "beginInstallWithManifest3" && asked && Date.now() - pressed < 3000 && begun !== asked.id) {
         const item = asked.id;
         clearTimeout(watch);
         watch = setTimeout(() => {
