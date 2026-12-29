@@ -152,6 +152,27 @@ impl Sky {
     }
 }
 
+/// How much room the computer's memory has left.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Room {
+    #[default]
+    Plenty,
+    Tight,
+    /// Windows is about to write to the disk what programs have in memory.
+    Short,
+}
+
+impl Room {
+    /// What `used` of the memory (0 to 1) leaves.
+    pub fn of(used: f32) -> Self {
+        match used {
+            used if used >= 0.90 => Self::Short,
+            used if used >= 0.80 => Self::Tight,
+            _ => Self::Plenty,
+        }
+    }
+}
+
 /// How soon a tab left in the back gives its memory back.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MemorySaver {
@@ -163,14 +184,50 @@ pub enum MemorySaver {
 }
 
 impl MemorySaver {
-    /// Minutes in the back before a tab sleeps.
-    pub const fn minutes(self) -> Option<u64> {
-        match self {
-            Self::Off => None,
-            Self::Moderate => Some(60),
-            Self::Balanced => Some(20),
-            Self::Maximum => Some(5),
-        }
+    /// Minutes in the back before a tab sleeps, sooner the less `room` there is. Turned off, none
+    /// ever does.
+    pub const fn minutes(self, room: Room) -> Option<u64> {
+        let (plenty, tight, short) = match self {
+            Self::Off => return None,
+            Self::Moderate => (60, 30, 10),
+            Self::Balanced => (20, 8, 3),
+            Self::Maximum => (5, 3, 1),
+        };
+        Some(match room {
+            Room::Plenty => plenty,
+            Room::Tight => tight,
+            Room::Short => short,
+        })
+    }
+}
+
+/// When a page left in the back is paused: it stays as it was, takes no processor time, and Windows
+/// may use its memory. Nothing loads again when it is looked at.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PauseTabs {
+    Never,
+    AfterOneMinute,
+    #[default]
+    AfterFiveMinutes,
+    AfterHalfAnHour,
+}
+
+impl PauseTabs {
+    pub const ALL: [Self; 4] = [Self::Never, Self::AfterOneMinute, Self::AfterFiveMinutes, Self::AfterHalfAnHour];
+
+    /// Minutes in the back before that, sooner the less `room` there is.
+    pub const fn minutes(self, room: Room) -> Option<u64> {
+        let (plenty, tight, short) = match self {
+            Self::Never => return None,
+            Self::AfterOneMinute => (1, 1, 1),
+            Self::AfterFiveMinutes => (5, 3, 1),
+            Self::AfterHalfAnHour => (30, 10, 3),
+        };
+        Some(match room {
+            Room::Plenty => plenty,
+            Room::Tight => tight,
+            Room::Short => short,
+        })
     }
 }
 
@@ -696,6 +753,9 @@ pub struct SiteSettings {
     /// Its light pages are darkened while Sonari is dark, or never are.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub darken: Option<bool>,
+    /// Its pages in the back are paused, or never are.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pause: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub screen: Option<Permission>,
     /// The profile its links from other programs open in, by its id; the last one used without.
@@ -839,6 +899,11 @@ pub struct SonariSettings {
     pub show_home_button: bool,
     // Performance
     pub memory_saver: MemorySaver,
+    /// Whatever Memory Saver does: a paused page is still there.
+    pub pause_tabs: PauseTabs,
+    /// While a game or another program fills the screen, pages in the back are paused after a minute,
+    /// and a window behind it is as one put away.
+    pub games_first: bool,
     // Downloads
     pub downloads_ask: bool,
     pub downloads_show_done: bool,
@@ -1060,6 +1125,23 @@ impl SonariSettings {
         true
     }
 
+    /// Minutes in the back before the page of `url` is paused; `gaming`, at most one. A site that may
+    /// send notifications could not while it is paused: it is not, unless that was chosen for it.
+    pub fn pause_minutes(&self, url: &str, room: Room, gaming: bool) -> Option<u64> {
+        let minutes = match self.site(url).and_then(|site| site.pause) {
+            Some(false) => return None,
+            Some(true) if self.pause_tabs == PauseTabs::Never => PauseTabs::default().minutes(room),
+            None if rings(url) || self.permission_for(url, PermissionKind::Notifications) == Permission::Allow => return None,
+            _ => self.pause_tabs.minutes(room),
+        };
+        minutes.map(|minutes| if gaming { minutes.min(1) } else { minutes })
+    }
+
+    /// Whether the pages of `url` always go on in the back, and so are not taken by Memory Saver.
+    pub fn goes_on(&self, url: &str) -> bool {
+        self.site(url).and_then(|site| site.pause).map_or_else(|| rings(url), |pause| !pause)
+    }
+
     /// Whether `url`'s light pages are darkened while Sonari is dark.
     pub fn darken_for(&self, url: &str) -> bool {
         self.site(url).and_then(|s| s.darken).unwrap_or(self.darken)
@@ -1134,6 +1216,8 @@ impl Default for SonariSettings {
             window_buttons: WindowButtons::Windows,
             show_home_button: false,
             memory_saver: MemorySaver::Balanced,
+            pause_tabs: PauseTabs::AfterFiveMinutes,
+            games_first: true,
             downloads_ask: false,
             downloads_show_done: true,
             pdf_viewer: PdfViewer::default(),
@@ -1212,6 +1296,24 @@ fn clamp_zoom(zoom: f64) -> f64 {
     } else {
         1.0
     }
+}
+
+/// Sites where a call or a message may come in at any time.
+const RINGING: [&str; 10] = [
+    "discord.com",
+    "web.whatsapp.com",
+    "web.telegram.org",
+    "teams.microsoft.com",
+    "teams.live.com",
+    "teams.cloud.microsoft",
+    "app.slack.com",
+    "messenger.com",
+    "meet.google.com",
+    "app.zoom.us",
+];
+
+fn rings(url: &str) -> bool {
+    site_key(url).is_some_and(|host| RINGING.iter().any(|site| host.strip_suffix(site).is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))))
 }
 
 /// The site a setting is kept under: the host, without `www.`.
@@ -1628,8 +1730,58 @@ mod tests {
         assert!(!old.javascript);
         assert_eq!(old.window_buttons, WindowButtons::Windows, "Windows' own, till the Marbles are asked for");
         assert_eq!(old.tracking, TrackingLevel::Balanced, "what the file does not say keeps its default");
-        assert_eq!(MemorySaver::Maximum.minutes(), Some(5));
         assert!(UserAgent::Default.string().is_none() && UserAgent::Safari.string().is_some());
+    }
+
+    #[test]
+    fn tabs_sleep_sooner_the_less_room_there_is_and_never_with_the_saver_off() {
+        assert_eq!([0.0, 0.79, 0.80, 0.89, 0.90, 1.0].map(Room::of), [Room::Plenty, Room::Plenty, Room::Tight, Room::Tight, Room::Short, Room::Short]);
+        for room in [Room::Plenty, Room::Tight, Room::Short] {
+            assert_eq!(MemorySaver::Off.minutes(room), None);
+            let all = [MemorySaver::Moderate, MemorySaver::Balanced, MemorySaver::Maximum].map(|saver| saver.minutes(room).unwrap());
+            assert!(all[0] > all[1] && all[1] > all[2] && all[2] >= 1, "{room:?}: {all:?}");
+        }
+        for saver in [MemorySaver::Moderate, MemorySaver::Balanced, MemorySaver::Maximum] {
+            let all = [Room::Plenty, Room::Tight, Room::Short].map(|room| saver.minutes(room).unwrap());
+            assert!(all[0] > all[1] && all[1] > all[2], "{saver:?}: {all:?}");
+        }
+        assert_eq!(MemorySaver::Balanced.minutes(Room::Plenty), Some(20), "what Settings says");
+    }
+
+    #[test]
+    fn pages_are_paused_whatever_memory_saver_does_unless_that_is_turned_off() {
+        let old: SonariSettings = serde_json::from_str(r#"{"memory_saver":"Off"}"#).unwrap();
+        assert_eq!(old.pause_tabs.minutes(Room::Plenty), Some(5), "what Settings says");
+        for room in [Room::Plenty, Room::Tight, Room::Short] {
+            assert_eq!(PauseTabs::Never.minutes(room), None);
+        }
+        for pause in PauseTabs::ALL.into_iter().skip(1) {
+            let all = [Room::Plenty, Room::Tight, Room::Short].map(|room| pause.minutes(room).unwrap());
+            assert!(all[0] >= all[1] && all[1] >= all[2] && all[2] >= 1, "{pause:?}: {all:?}");
+        }
+    }
+
+    #[test]
+    fn sites_that_ring_or_may_tell_are_not_paused_unless_that_is_chosen() {
+        let mut set = SonariSettings::default();
+        let after = |set: &SonariSettings, url: &str| set.pause_minutes(url, Room::Plenty, false);
+        assert_eq!(after(&set, "https://news.example/a"), Some(5));
+        assert_eq!(set.pause_minutes("https://news.example/", Room::Plenty, true), Some(1), "a game is on");
+        for url in ["https://discord.com/channels/1", "https://canary.discord.com/app", "https://www.messenger.com/t/1"] {
+            assert!(after(&set, url).is_none() && set.goes_on(url), "{url}");
+        }
+        assert!(after(&set, "https://notdiscord.com/").is_some() && !set.goes_on("https://notdiscord.com/"));
+        set.sites.entry("mail.example".into()).or_default().notifications = Some(Permission::Allow);
+        assert!(after(&set, "https://mail.example/").is_none() && !set.goes_on("https://mail.example/"));
+        for site in ["mail.example", "discord.com"] {
+            set.sites.entry(site.into()).or_default().pause = Some(true);
+            assert_eq!(after(&set, &format!("https://{site}/")), Some(5), "{site}: chosen");
+        }
+        set.sites.entry("music.example".into()).or_default().pause = Some(false);
+        assert!(after(&set, "https://music.example/").is_none() && set.goes_on("https://music.example/"));
+        set.pause_tabs = PauseTabs::Never;
+        assert!(set.pause_minutes("https://news.example/", Room::Short, true).is_none());
+        assert_eq!(after(&set, "https://discord.com/"), Some(5));
     }
 
     #[test]

@@ -1,9 +1,11 @@
-//! Which tabs in the back rest, and which are at work there: in a call, recording, sharing the screen.
+//! Which tabs in the back rest, and which are at work there: in a call, recording, sharing the screen,
+//! sending a file, reading an answer that is still written.
 //!
-//! Memory Saver takes the page of a tab that rested long enough. The engine tells only of a page's
-//! sound, and a call can be silent for a while, or its microphone off. So a page is asked before it is
-//! taken, through DevTools, for its connections and for what it captures. Nothing is put in the page:
-//! a site that looks for functions that were changed (a sign-in, a check for robots) finds none.
+//! The page of a tab that rested long enough is paused, and Memory Saver takes it. The engine tells
+//! only of a page's sound, and a call can be silent for a while, or its microphone off. So a page is
+//! asked before that, through DevTools, for its connections, for what it captures and for what it
+//! sends or reads. Nothing is put in the page: a site that looks for functions that were changed (a
+//! sign-in, a check for robots) finds none.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -18,8 +20,18 @@ use super::web::{ask_frame_devtools, on_devtools};
 const PATIENCE: Duration = Duration::from_secs(45);
 /// What DevTools keeps the answers under until they are let go.
 const GROUP: &str = "sonari-work";
-/// What a page at work has, and what says that it goes on.
-const SIGNS: [(&str, &str); 2] = [("RTCPeerConnection", "it.connectionState === 'connected'"), ("MediaStreamTrack", "it.readyState === 'live'")];
+/// What a page at work has, and what says that it goes on: a call, also one that connects again; what
+/// is captured; something sent that is not answered; a file the user gave it, which may be going up;
+/// an answer that is read as it is written.
+const SIGNS: [(&str, &str); 6] = [
+    ("RTCPeerConnection", "!['new', 'closed', 'failed'].includes(it.connectionState)"),
+    ("MediaStreamTrack", "it.readyState === 'live'"),
+    // A page may keep the stream and let go of its tracks.
+    ("MediaStream", "it.active"),
+    ("XMLHttpRequest", "it.readyState > 0 && it.readyState < 4"),
+    ("File", "it.size > 0"),
+    ("ReadableStreamDefaultReader", "it.closed instanceof Promise"),
+];
 
 /// How many windows are looked into in a page, or in a frame of another site: its own, and those of
 /// the frames in it.
@@ -31,6 +43,8 @@ pub(super) enum Next {
     Stay,
     /// Its page is to be asked whether it is at work.
     Ask,
+    /// Its page stays, and does nothing until it is looked at.
+    Pause,
     Sleep,
 }
 
@@ -40,6 +54,14 @@ struct Tab {
     asked: Option<Instant>,
     /// It said that nothing goes on.
     free: bool,
+    /// It was paused, or could not be: not tried again in this rest.
+    paused: bool,
+}
+
+impl Tab {
+    const fn rests(since: Instant) -> Self {
+        Self { since, asked: None, free: false, paused: false }
+    }
 }
 
 /// Since when each tab rests.
@@ -51,23 +73,32 @@ pub(super) struct Rest {
 impl Rest {
     /// Tab `id` is looked at, heard or busy: its rest starts anew.
     pub(super) fn used(&mut self, id: u64, now: Instant) {
-        self.tabs.insert(id, Tab { since: now, asked: None, free: false });
+        self.tabs.insert(id, Tab::rests(now));
     }
 
-    /// Tab `id` rests at `now`, and may do so for `most`; without it, for ever.
-    pub(super) fn next(&mut self, id: u64, now: Instant, most: Option<Duration>) -> Next {
-        let tab = self.tabs.entry(id).or_insert(Tab { since: now, asked: None, free: false });
-        if most.is_none_or(|most| now.saturating_duration_since(tab.since) < most) {
+    /// Tab `id` rests at `now`. It is paused after `pause`, and may keep its page for `most`; without
+    /// them, never and for ever. Paused, it is not asked again: nothing began in it since.
+    pub(super) fn next(&mut self, id: u64, now: Instant, pause: Option<Duration>, most: Option<Duration>) -> Next {
+        let tab = self.tabs.entry(id).or_insert(Tab::rests(now));
+        let rested = now.saturating_duration_since(tab.since);
+        let done = if most.is_some_and(|most| rested >= most) {
+            Next::Sleep
+        } else if !tab.paused && pause.is_some_and(|pause| rested >= pause) {
+            Next::Pause
+        } else {
             return Next::Stay;
-        }
+        };
         match tab.asked {
-            _ if tab.free => Next::Sleep,
-            None => {
+            None if !tab.free => {
                 tab.asked = Some(now);
                 Next::Ask
             }
-            Some(asked) if now.saturating_duration_since(asked) >= PATIENCE => Next::Sleep,
-            Some(_) => Next::Stay,
+            Some(asked) if !tab.free && now.saturating_duration_since(asked) < PATIENCE => Next::Stay,
+            _ => {
+                tab.free = true;
+                tab.paused |= done == Next::Pause;
+                done
+            }
         }
     }
 
@@ -77,6 +108,13 @@ impl Rest {
             self.used(id, now);
         } else if let Some(tab) = self.tabs.get_mut(&id).filter(|tab| tab.asked.is_some()) {
             tab.free = true;
+        }
+    }
+
+    /// The page of tab `id` could not be paused and goes on: before it sleeps it is asked anew.
+    pub(super) fn refused(&mut self, id: u64) {
+        if let Some(tab) = self.tabs.get_mut(&id).filter(|tab| tab.paused) {
+            (tab.asked, tab.free) = (None, false);
         }
     }
 
@@ -210,21 +248,21 @@ mod tests {
         for n in 0..=60 {
             rest.used(1, start + minutes(n));
         }
-        assert_eq!(rest.next(1, start + minutes(61), MOST), Next::Stay);
-        assert_eq!(rest.next(1, start + minutes(79), MOST), Next::Stay);
-        assert_eq!(rest.next(1, start + minutes(80), MOST), Next::Ask);
+        assert_eq!(rest.next(1, start + minutes(61), None, MOST), Next::Stay);
+        assert_eq!(rest.next(1, start + minutes(79), None, MOST), Next::Stay);
+        assert_eq!(rest.next(1, start + minutes(80), None, MOST), Next::Ask);
     }
 
     #[test]
     fn a_silent_call_is_asked_and_stays() {
         let (mut rest, start) = (Rest::default(), Instant::now());
-        assert_eq!(rest.next(1, start, MOST), Next::Stay);
+        assert_eq!(rest.next(1, start, None, MOST), Next::Stay);
         for round in 1..=3 {
             let now = start + minutes(20 * round);
-            assert_eq!(rest.next(1, now, MOST), Next::Ask, "round {round}");
-            assert_eq!(rest.next(1, now, MOST), Next::Stay, "asked once");
+            assert_eq!(rest.next(1, now, None, MOST), Next::Ask, "round {round}");
+            assert_eq!(rest.next(1, now, None, MOST), Next::Stay, "asked once");
             rest.said(1, true, now);
-            assert_eq!(rest.next(1, now + minutes(19), MOST), Next::Stay);
+            assert_eq!(rest.next(1, now + minutes(19), None, MOST), Next::Stay);
         }
     }
 
@@ -232,36 +270,66 @@ mod tests {
     fn a_page_where_nothing_goes_on_sleeps_and_so_does_one_that_never_answers() {
         let (mut rest, start) = (Rest::default(), Instant::now());
         for id in [1, 2] {
-            rest.next(id, start, MOST);
-            assert_eq!(rest.next(id, start + minutes(20), MOST), Next::Ask);
+            rest.next(id, start, None, MOST);
+            assert_eq!(rest.next(id, start + minutes(20), None, MOST), Next::Ask);
         }
         rest.said(1, false, start + minutes(20));
-        assert_eq!(rest.next(1, start + minutes(20), MOST), Next::Sleep);
-        assert_eq!(rest.next(2, start + minutes(20) + PATIENCE / 2, MOST), Next::Stay);
-        assert_eq!(rest.next(2, start + minutes(20) + PATIENCE, MOST), Next::Sleep);
+        assert_eq!(rest.next(1, start + minutes(20), None, MOST), Next::Sleep);
+        assert_eq!(rest.next(2, start + minutes(20) + PATIENCE / 2, None, MOST), Next::Stay);
+        assert_eq!(rest.next(2, start + minutes(20) + PATIENCE, None, MOST), Next::Sleep);
     }
 
     #[test]
     fn a_tab_looked_at_while_it_was_asked_does_not_sleep() {
         let (mut rest, start) = (Rest::default(), Instant::now());
-        rest.next(1, start, MOST);
-        assert_eq!(rest.next(1, start + minutes(20), MOST), Next::Ask);
+        rest.next(1, start, None, MOST);
+        assert_eq!(rest.next(1, start + minutes(20), None, MOST), Next::Ask);
         rest.used(1, start + minutes(20));
         rest.said(1, false, start + minutes(20));
-        assert_eq!(rest.next(1, start + minutes(21), MOST), Next::Stay);
-        assert_eq!(rest.next(1, start + minutes(40), MOST), Next::Ask, "what it said then is not about now");
+        assert_eq!(rest.next(1, start + minutes(21), None, MOST), Next::Stay);
+        assert_eq!(rest.next(1, start + minutes(40), None, MOST), Next::Ask, "what it said then is not about now");
         // One that is no longer here says nothing.
         rest.forget(1);
         rest.said(1, false, start + minutes(41));
-        assert_eq!(rest.next(1, start + minutes(41), MOST), Next::Stay);
+        assert_eq!(rest.next(1, start + minutes(41), None, MOST), Next::Stay);
     }
 
     #[test]
     fn with_memory_saver_off_nothing_sleeps_and_the_rest_is_still_counted() {
         let (mut rest, start) = (Rest::default(), Instant::now());
-        assert_eq!(rest.next(1, start, None), Next::Stay);
-        assert_eq!(rest.next(1, start + minutes(900), None), Next::Stay);
-        assert_eq!(rest.next(1, start + minutes(900), MOST), Next::Ask);
+        assert_eq!(rest.next(1, start, None, None), Next::Stay);
+        assert_eq!(rest.next(1, start + minutes(900), None, None), Next::Stay);
+        assert_eq!(rest.next(1, start + minutes(900), None, MOST), Next::Ask);
+    }
+
+    #[test]
+    fn a_page_is_paused_first_and_sleeps_later_without_being_asked_again() {
+        let (mut rest, start) = (Rest::default(), Instant::now());
+        let pause = Some(minutes(5));
+        rest.used(1, start);
+        assert_eq!(rest.next(1, start + minutes(4), pause, MOST), Next::Stay);
+        assert_eq!(rest.next(1, start + minutes(5), pause, MOST), Next::Ask);
+        rest.said(1, false, start + minutes(5));
+        assert_eq!(rest.next(1, start + minutes(5), pause, MOST), Next::Pause);
+        assert_eq!(rest.next(1, start + minutes(6), pause, MOST), Next::Stay, "paused once");
+        assert_eq!(rest.next(1, start + minutes(900), pause, None), Next::Stay, "with Memory Saver off it stays");
+        assert_eq!(rest.next(1, start + minutes(20), pause, MOST), Next::Sleep);
+        // Looked at, it is paused again after its next rest.
+        rest.used(1, start + minutes(30));
+        assert_eq!(rest.next(1, start + minutes(35), pause, None), Next::Ask);
+    }
+
+    #[test]
+    fn a_page_that_could_not_be_paused_is_asked_again_before_it_sleeps() {
+        let (mut rest, start) = (Rest::default(), Instant::now());
+        let pause = Some(minutes(5));
+        rest.used(1, start);
+        assert_eq!(rest.next(1, start + minutes(5), pause, MOST), Next::Ask);
+        rest.said(1, false, start + minutes(5));
+        assert_eq!(rest.next(1, start + minutes(5), pause, MOST), Next::Pause);
+        rest.refused(1);
+        assert_eq!(rest.next(1, start + minutes(6), pause, MOST), Next::Stay);
+        assert_eq!(rest.next(1, start + minutes(20), pause, MOST), Next::Ask);
     }
 
     #[test]

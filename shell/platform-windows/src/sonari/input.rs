@@ -1566,6 +1566,7 @@ impl AppWindowHandler for SonariApp {
                 // both are rebuilt cleanly on restore.
                 self.frame = Vec::new();
                 self.start_shot = None;
+                self.drop_start_picture();
                 self.start_due = true;
                 self.damage.mark(Damage::Full);
             }

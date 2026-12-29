@@ -35,7 +35,7 @@ jobs:
   build:
     if: github.event_name != 'push'
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -51,7 +51,19 @@ jobs:
       - name: Measure memory
         shell: pwsh
         continue-on-error: true
-        run: ./scripts/ram.ps1 -Baseline target/release/elsewhere.exe -Out looks/ram -Runs 3 -Tabs 6 -SettleSeconds 15 -SampleSeconds 25
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Against the latest release, with more tabs than there are to be renderers and Memory Saver
+        # off, which leaves what Elsewhere saves without closing a page.
+        run: |
+          gh release download --repo $env:GITHUB_REPOSITORY --pattern elsewhere.exe --dir before
+          if ($LASTEXITCODE) { throw "No release to compare with" }
+          ./scripts/ram.ps1 -Baseline before/elsewhere.exe -Candidate target/release/elsewhere.exe -Saver Off -Paused -Out looks/ram -Runs 2 -Tabs 12 -SettleSeconds 15 -SampleSeconds 25
+      - name: Measure memory with Memory Saver at its most
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        continue-on-error: true
+        run: ./scripts/ram.ps1 -Baseline target/release/elsewhere.exe -Candidate target/release/elsewhere.exe -Saver Off -CandidateSaver Maximum -Out looks/ram-most -Runs 2 -Tabs 12 -SettleSeconds 15 -SampleSeconds 25
       - name: Click through passwords and extensions
         if: github.event_name == 'workflow_dispatch'
         shell: pwsh

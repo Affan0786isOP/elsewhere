@@ -10,7 +10,7 @@ use shell_core::i18n::{counted, fill};
 use shell_core::sonari::autofill::{AutoFillStore, Entry as Typed, Login, site_of};
 use shell_core::sonari::downloads::format_size;
 use shell_core::sonari::profiles::{self, Profile, Profiles, Symbol, Tint};
-use shell_core::sonari::settings::{AutoPlay, NewPage, Permission, PopUps, SiteSettings, SonariSettings, ZOOM_STEPS, site_key};
+use shell_core::sonari::settings::{AutoPlay, NewPage, PauseTabs, Permission, PopUps, SiteSettings, SonariSettings, ZOOM_STEPS, site_key};
 use shell_core::sonari::site_list::Topic;
 use shell_ui::WebIcon;
 
@@ -130,6 +130,7 @@ pub(super) fn topic_label(t: &SonariStrings, topic: Topic) -> &'static str {
         Topic::Zoom => t.site_page_zoom,
         Topic::Reader => t.reader_name,
         Topic::Darken => t.topic_darken,
+        Topic::Pause => t.topic_pause,
         Topic::AutoPlay => t.site_auto_play,
         Topic::PopUps => t.site_pop_ups,
         Topic::Trackers => t.privacy_trackers,
@@ -146,7 +147,7 @@ pub(super) fn topic_label(t: &SonariStrings, topic: Topic) -> &'static str {
 fn choices(t: &SonariStrings, topic: Topic, all: &Profiles) -> Vec<String> {
     match topic {
         Topic::Zoom => ZOOM_STEPS.iter().map(|&zoom| zoom_label(zoom)).collect(),
-        Topic::Reader | Topic::Darken => vec![t.choice_on.to_string(), t.choice_off.to_string()],
+        Topic::Reader | Topic::Darken | Topic::Pause => vec![t.choice_on.to_string(), t.choice_off.to_string()],
         Topic::AutoPlay => [t.allow_all_auto_play, t.stop_media_with_sound, t.never_auto_play].map(str::to_string).into(),
         Topic::PopUps => [t.block_and_notify, t.block, t.allow].map(str::to_string).into(),
         Topic::Permission(_) => Permission::ALL.map(|p| choice_label(t, p).to_string()).into(),
@@ -167,6 +168,7 @@ fn chosen(own: &SiteSettings, topic: Topic, all: &Profiles) -> Option<usize> {
         Topic::Zoom => own.zoom.map(zoom_step),
         Topic::Reader => own.reader.map(|on| usize::from(!on)),
         Topic::Darken => own.darken.map(|on| usize::from(!on)),
+        Topic::Pause => own.pause.map(|on| usize::from(!on)),
         Topic::AutoPlay => own.auto_play.map(|v| index_of(&AutoPlay::ALL, v)),
         Topic::PopUps => own.pop_ups.map(|v| index_of(&PopUps::ALL, v)),
         Topic::Permission(kind) => own.permission(kind).map(|v| index_of(&Permission::ALL, v)),
@@ -182,6 +184,7 @@ fn default_choice(set: &SonariSettings, topic: Topic) -> usize {
         Topic::Zoom => zoom_step(set.page_zoom),
         Topic::Reader => usize::from(!set.reader.always),
         Topic::Darken => usize::from(!set.darken),
+        Topic::Pause => usize::from(set.pause_tabs == PauseTabs::Never),
         Topic::AutoPlay => index_of(&AutoPlay::ALL, set.auto_play),
         Topic::PopUps => index_of(&PopUps::ALL, set.pop_ups),
         Topic::Permission(kind) => index_of(&Permission::ALL, set.default_permission(kind)),
@@ -198,6 +201,7 @@ pub(super) fn choose(site: &mut SiteSettings, topic: Topic, index: Option<usize>
         Topic::Zoom => site.zoom = ZOOM_STEPS.get(index).copied(),
         Topic::Reader => site.reader = Some(index == 0),
         Topic::Darken => site.darken = Some(index == 0),
+        Topic::Pause => site.pause = Some(index == 0),
         Topic::AutoPlay => site.auto_play = AutoPlay::ALL.get(index).copied(),
         Topic::PopUps => site.pop_ups = PopUps::ALL.get(index).copied(),
         Topic::Permission(kind) => site.set_permission(kind, Permission::ALL.get(index).copied()),
@@ -217,7 +221,7 @@ pub(super) fn first_choice(set: &SonariSettings, topic: Topic) -> usize {
     match topic {
         Topic::Zoom if usual + 1 < ZOOM_STEPS.len() => usual + 1,
         Topic::Zoom => usual - 1,
-        Topic::Reader | Topic::Darken => other(0, 1),
+        Topic::Reader | Topic::Darken | Topic::Pause => other(0, 1),
         Topic::AutoPlay => other(0, 2),
         Topic::PopUps => other(2, 1),
         Topic::Permission(_) => other(index_of(&Permission::ALL, Permission::Allow), index_of(&Permission::ALL, Permission::Deny)),
@@ -364,6 +368,7 @@ fn topic_words(t: &SonariStrings, topic: Topic) -> String {
         Topic::Reader => t.sites_reader,
         Topic::Zoom => t.sites_zoom,
         Topic::Darken => t.sites_darken,
+        Topic::Pause => t.sites_pause,
         Topic::AutoPlay => t.sites_auto_play,
         Topic::PopUps => t.sites_pop_ups,
         Topic::Trackers => t.topic_trackers_note,
@@ -382,6 +387,7 @@ fn topic_page(topic: Topic, facts: &Facts<'_>) -> Page {
     let first = group("", prefs::default_row(topic, set, t).into_iter().collect());
     let note = match topic {
         Topic::Darken => t.topic_darken_note,
+        Topic::Pause => t.topic_pause_note,
         Topic::Profile => t.topic_profile_note,
         _ => "",
     };
@@ -400,7 +406,7 @@ fn site_page(site: &str, facts: &Facts<'_>) -> Page {
         let list = std::iter::once(fill(t.site_usual, &[&usual])).chain(all).collect();
         Row::new(Key::Own(topic), topic_label(t, topic), Control::Choice(list, chosen(own, topic, &set.profiles).map_or(0, |n| n + 1)))
     };
-    let mut look = group("", vec![pick(Topic::Zoom), pick(Topic::Reader), pick(Topic::Darken), pick(Topic::AutoPlay), pick(Topic::PopUps)]);
+    let mut look = group("", vec![pick(Topic::Zoom), pick(Topic::Reader), pick(Topic::Darken), pick(Topic::AutoPlay), pick(Topic::PopUps), pick(Topic::Pause)]);
     // Offered is what every other site is.
     let at = chosen(own, Topic::Translation, &set.profiles).unwrap_or(0);
     look.rows.push(Row::new(Key::Own(Topic::Translation), t.translation, Control::Choice(choices(t, Topic::Translation, &set.profiles), at)));
@@ -972,7 +978,8 @@ pub(super) mod tests {
         sample.set.profiles.add("Escola", Symbol::Study, Tint::Green, false).unwrap();
         let mut all = rows(&sample);
         assert_eq!(all[0].page, Some((Place::Sites, String::new())), "all of them first");
-        // Two are where the trackers are kept out.
+        // Two are where the trackers are kept out, and one where the memory is saved.
+        all.extend(page(&Place::Pane(Pane::Performance), &sample.facts(t())).groups.into_iter().flat_map(|g| g.rows));
         all.extend(page(&Place::Pane(Pane::Privacy), &sample.facts(t())).groups.into_iter().flat_map(|g| g.rows));
         for topic in Topic::ALL {
             assert_eq!(opened(&all, topic), 1, "{topic:?}");
@@ -995,7 +1002,7 @@ pub(super) mod tests {
     #[test]
     fn a_kind_of_setting_that_asks_for_a_word_more_has_it_under_its_row() {
         let sample = Sample::with_sites(3);
-        for (topic, note) in [(Topic::Darken, t().topic_darken_note), (Topic::Profile, t().topic_profile_note), (Topic::Zoom, "")] {
+        for (topic, note) in [(Topic::Darken, t().topic_darken_note), (Topic::Pause, t().topic_pause_note), (Topic::Profile, t().topic_profile_note), (Topic::Zoom, "")] {
             assert_eq!(page(&Place::Topic(topic), &sample.facts(t())).groups[0].note, note);
         }
     }

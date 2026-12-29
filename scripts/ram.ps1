@@ -28,6 +28,11 @@ param(
     [int]$SampleSeconds = 60,
     [int]$SampleIntervalSeconds = 5,
     [string]$Out = "ram",
+    # Memory Saver in each: "Balanced" is what a new Elsewhere has.
+    [ValidateSet("Off", "Moderate", "Balanced", "Maximum")][string]$Saver = "Balanced",
+    [ValidateSet("", "Off", "Moderate", "Balanced", "Maximum")][string]$CandidateSaver = "",
+    # Also measures after the pages in the back are paused, which is set to a minute.
+    [switch]$Paused,
     [switch]$AllowLocal,
     [switch]$SelfTest
 )
@@ -206,6 +211,8 @@ function Get-FixturePlan {
             [void]$kinds.Add("scripted")
         } elseif ($i -eq 2 -and $TabCount -ge 3) {
             [void]$kinds.Add("images")
+        } elseif ($i -eq 3 -and $TabCount -ge 5) {
+            [void]$kinds.Add("sending")
         } else {
             [void]$kinds.Add("text")
         }
@@ -502,9 +509,14 @@ function New-FixtureContent {
         $kind = $Plan[$i]
         $path = "/page/$i"
         if ($kind -eq "text") {
-            $pages[$path] = "<!doctype html><html><head><meta charset='utf-8'><title>Text $i</title><style>body{font-family:sans-serif;max-width:780px;margin:24px auto;line-height:1.5;color:#222;background:#f7f7f7}</style></head><body><h1>Text fixture $i</h1>$textBody</body></html>"
+            $pages[$path] = "<!doctype html><html><head><meta charset='utf-8'><title>Text $i</title><style>body{font-family:sans-serif;max-width:780px;margin:24px auto;line-height:1.5;color:#222;background:#f7f7f7}</style></head><body><h1>Text fixture $i</h1>$textBody<script>document.addEventListener('visibilitychange',function(){fetch('/told/'+document.visibilityState,{keepalive:true}).catch(function(){});});</script></body></html>"
+        } elseif ($kind -eq "sending") {
+            # Has a file of the user's that it sends in parts: it may not be paused.
+            $pages[$path] = "<!doctype html><html><head><meta charset='utf-8'><title>Sending $i</title></head><body><h1>Sending fixture $i</h1><script>var file=new File([new Uint8Array(65536)],'a.bin');var at=0;function part(){at=(at+1024)%65536;fetch('/part',{method:'POST',body:file.slice(at,at+1024)}).catch(function(){}).then(function(){setTimeout(part,2000);});}part();</script></body></html>"
         } elseif ($kind -eq "scripted") {
-            $pages[$path] = "<!doctype html><html><head><meta charset='utf-8'><title>Scripted $i</title><style>body{font-family:sans-serif;margin:24px}li{padding:2px 0}</style></head><body><h1>Scripted fixture $i</h1><div id='tick'>0</div><ul id='list'></ul><script>var list=document.getElementById('list');for(var i=0;i<200;i++){var li=document.createElement('li');li.textContent='Row '+i;list.appendChild(li);}var n=0;function step(){n++;document.getElementById('tick').textContent=String(n);setTimeout(step,500);}setTimeout(step,500);</script></body></html>"
+            # Tells every two seconds that it runs, as the one that sends does but with no file: the
+            # engine itself slows a page that only has timers down to one a minute.
+            $pages[$path] = "<!doctype html><html><head><meta charset='utf-8'><title>Scripted $i</title><style>body{font-family:sans-serif;margin:24px}li{padding:2px 0}</style></head><body><h1>Scripted fixture $i</h1><div id='tick'>0</div><ul id='list'></ul><script>var list=document.getElementById('list');for(var i=0;i<200;i++){var li=document.createElement('li');li.textContent='Row '+i;list.appendChild(li);}var n=0;function step(){n++;document.getElementById('tick').textContent=String(n);setTimeout(step,500);}setTimeout(step,500);function beat(){fetch('/beat',{method:'POST',body:'x'}).catch(function(){}).then(function(){setTimeout(beat,2000);});}beat();</script></body></html>"
         } else {
             $imgs = New-Object System.Text.StringBuilder
             for ($k = 0; $k -lt 8; $k++) {
@@ -568,6 +580,11 @@ function Start-FixtureServer {
                         $resp.Headers.Add("Cache-Control", "no-store")
                         $resp.ContentLength64 = $bytes.Length
                         $resp.OutputStream.Write($bytes, 0, $bytes.Length)
+                        $resp.Close()
+                    } elseif ($path -eq "/beat" -or $path -eq "/part" -or $path.StartsWith("/told/")) {
+                        # A page runs, sends, or is hidden or seen.
+                        $State[$path] = [int]$State[$path] + 1
+                        $resp.StatusCode = 204
                         $resp.Close()
                     } elseif ($Fixtures.Assets.ContainsKey($path)) {
                         $prev = if ($State.AssetHits.ContainsKey($path)) { [int]$State.AssetHits[$path] } else { 0 }
@@ -757,19 +774,21 @@ function Stop-VerifiedTree {
 }
 
 function Write-IsolatedSettings {
-    param([string]$RoamingDir)
+    param([string]$RoamingDir, [string]$MemorySaver)
     $elsewhereDir = Join-Path $RoamingDir "Elsewhere"
     New-Item -ItemType Directory -Force -Path $elsewhereDir | Out-Null
     $prefsPath = Join-Path $elsewhereDir "sonari.json"
     # Field names from shell/shell-core/src/sonari/settings.rs and scripts/look.ps1:
-    # welcomed, news_told, browser_sync, auto_update, memory_saver (MemorySaver::Off), translate.offered.
+    # welcomed, news_told, browser_sync, auto_update, memory_saver, pause_tabs, translate.offered. A
+    # run is over before a tab sleeps.
     $json = @{
         settings = @{
             welcomed     = $true
             news_told    = "99.0.0"
             browser_sync = $false
             auto_update  = $false
-            memory_saver = "Off"
+            memory_saver = $MemorySaver
+            pause_tabs   = $(if ($Paused) { "AfterOneMinute" } else { "Never" })
             translate    = @{ offered = $true }
         }
     } | ConvertTo-Json -Depth 10
@@ -795,7 +814,7 @@ function Invoke-OneRun {
 
     try {
         New-Item -ItemType Directory -Force -Path $roamingDir, $localDir | Out-Null
-        Write-IsolatedSettings -RoamingDir $roamingDir
+        Write-IsolatedSettings -RoamingDir $roamingDir -MemorySaver $(if ($Role -eq "candidate" -and $CandidateSaver) { $CandidateSaver } else { $Saver })
 
         $server = Start-FixtureServer -Fixtures $Fixtures
         $urls = @()
@@ -844,12 +863,56 @@ function Invoke-OneRun {
             $proc.Refresh()
             [void][RamProbe.Win32]::SetForegroundWindow($proc.MainWindowHandle)
             Start-Sleep -Milliseconds 300
-            for ($t = 0; $t -lt $urls.Count; $t++) {
+            # All of them, and three more: from the second tab to the fifth, which is a text. The one in
+            # front is not paused, so it may be neither the scripted one nor the one that sends.
+            for ($t = 0; $t -lt $urls.Count + $(if ($Paused) { 3 } else { 0 }); $t++) {
                 [System.Windows.Forms.SendKeys]::SendWait("^{TAB}")
                 Start-Sleep -Milliseconds 800
             }
         }
         $scenes["visited"] = Measure-Scene -RootPid $rootPid -RootCreationTicks $rootTicks -Settle $SettleSeconds -SampleSec $SampleSeconds -IntervalSec $SampleIntervalSeconds
+
+        # Scene: paused (a minute in the back; the browser looks once a minute, and asks each first).
+        $beats = [ordered]@{}
+        if ($Paused) {
+            Start-Sleep -Seconds 130
+            $before = [int]$server.State["/beat"]
+            $sent = [int]$server.State["/part"]
+            $scenes["paused"] = Measure-Scene -RootPid $rootPid -RootCreationTicks $rootTicks -Settle 0 -SampleSec $SampleSeconds -IntervalSec $SampleIntervalSeconds
+            $beats["paused"] = [int]$server.State["/beat"] - $before
+            $beats["sent"] = [int]$server.State["/part"] - $sent
+            $before = [int]$server.State["/beat"]
+            # Looked at again, they go on: none may load a second time.
+            [void][RamProbe.Win32]::SetForegroundWindow($proc.MainWindowHandle)
+            Start-Sleep -Milliseconds 300
+            for ($t = 0; $t -lt $urls.Count; $t++) {
+                [System.Windows.Forms.SendKeys]::SendWait("^{TAB}")
+                Start-Sleep -Milliseconds 800
+            }
+            Start-Sleep -Seconds 5
+            $beats["after"] = [int]$server.State["/beat"] - $before
+            Write-Host "  the scripted page ran $($beats["paused"]) times while paused, $($beats["after"]) times when looked at again; the one with a file sent $($beats["sent"]) parts meanwhile"
+        }
+
+        # What fills the screen, as a game does, hides the page in front; it is there again after it.
+        if ($Paused -and $Role -eq "candidate") {
+            $hidden = [int]$server.State["/told/hidden"]
+            $game = Start-Process pwsh -PassThru -ArgumentList "-NoProfile", "-Command", "Add-Type -AssemblyName System.Windows.Forms; `$f = [System.Windows.Forms.Form]::new(); `$f.FormBorderStyle = 'None'; `$f.Bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; `$f.StartPosition = 'Manual'; `$f.Add_Shown({ `$f.Activate() }); [void]`$f.ShowDialog()"
+            try {
+                Start-Sleep -Seconds 5
+                $game.Refresh()
+                [void][RamProbe.Win32]::SetForegroundWindow($game.MainWindowHandle)
+                Start-Sleep -Seconds 185
+                $during = Measure-Scene -RootPid $rootPid -RootCreationTicks $rootTicks -Settle 0 -SampleSec 10 -IntervalSec 5
+                $beats["hidden_by_game"] = [int]$server.State["/told/hidden"] - $hidden
+                $seen = [int]$server.State["/told/visible"]
+            } finally {
+                Stop-Process -Id $game.Id -Force -ErrorAction SilentlyContinue
+            }
+            Start-Sleep -Seconds 4
+            $beats["seen_after_game"] = [int]$server.State["/told/visible"] - $seen
+            Write-Host "  behind a game: $(Format-MiB $during["total"].private_ws_bytes) MiB, $($during["total"].cpu_ms) ms; the page was hidden $($beats["hidden_by_game"]) times and seen $($beats["seen_after_game"]) times after it"
+        }
 
         # Scene 3: minimized.
         $proc.Refresh()
@@ -868,6 +931,7 @@ function Invoke-OneRun {
             exe             = $ExePath
             scenes          = $scenes
             page_hits       = $pageHits
+            beats           = $beats
             asset_hits      = $assetHits
             reload_failures = $reloadFailures
             server_error    = $server.State.Error
@@ -899,7 +963,7 @@ $outJson = Join-Path (Resolve-Path $Out).Path "ram.json"
 $plan = Get-FixturePlan -TabCount $Tabs
 $fixtures = New-FixtureContent -Plan $plan
 $schedule = Get-RunSchedule -Runs $Runs -HasCandidate ([bool]$candidatePath)
-$sceneNames = @("bulk", "visited", "minimized")
+$sceneNames = @("bulk", "visited") + $(if ($Paused) { @("paused") } else { @() }) + @("minimized")
 
 $runResults = New-Object System.Collections.ArrayList
 $failed = $false
@@ -954,6 +1018,9 @@ $report = [ordered]@{
     generated_at    = (Get-Date).ToUniversalTime().ToString("o")
     runs            = $Runs
     tabs            = $Tabs
+    saver           = $Saver
+    paused          = [bool]$Paused
+    candidate_saver = $(if ($CandidateSaver) { $CandidateSaver } else { $Saver })
     fixture_plan    = $plan
     settle_seconds  = $SettleSeconds
     sample_seconds  = $SampleSeconds

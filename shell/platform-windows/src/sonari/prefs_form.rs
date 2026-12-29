@@ -358,7 +358,7 @@ fn topic_color(topic: Topic, dark: bool) -> u32 {
         Topic::Permission(P::Camera | P::Microphone | P::WindowManagement | P::Clipboard) => [0xFF_8E8E93, 0xFF_98989D],
         Topic::Permission(P::Downloads) | Topic::Profile => [0xFF_AF52DE, 0xFF_BF5AF2],
         Topic::Permission(P::Notifications) => [0xFF_FF3B30, 0xFF_FF453A],
-        Topic::PopUps | Topic::Translation | Topic::Permission(P::Location | P::LocalFonts) => BLUE,
+        Topic::PopUps | Topic::Translation | Topic::Pause | Topic::Permission(P::Location | P::LocalFonts) => BLUE,
     };
     if dark { darker } else { light }
 }
@@ -484,6 +484,7 @@ impl Scene {
             }
             RowMark::Topic(topic) => match topic {
                 Topic::Reader => cup::LIST_BULLET,
+                Topic::Pause => cup::PAUSE_FILL,
                 Topic::Trackers => cup::EYE_SLASH,
                 Topic::AutoPlay => cup::PLAY_FILL,
                 Topic::Zoom => cup::SEARCH,

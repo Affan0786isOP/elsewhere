@@ -12,7 +12,7 @@ use shell_core::sonari::downloads::format_size;
 use shell_core::sonari::groups::GroupId;
 use shell_core::sonari::profiles::{self, Profile, Symbol, Tint};
 use shell_core::sonari::settings::{
-    AutoPlay, CaptureKeys, CapturePaper, CapturePlace, CloseTabs, Colours, DownloadsKept, FONT_SIZES, HistoryKept, MemorySaver, NewPage, OpensWith, PAGE_LANGUAGES, PdfViewer,
+    AutoPlay, CaptureKeys, CapturePaper, CapturePlace, CloseTabs, Colours, DownloadsKept, FONT_SIZES, HistoryKept, MemorySaver, NewPage, OpensWith, PAGE_LANGUAGES, PauseTabs, PdfViewer,
     PagesInTabs, Permission, PermissionKind, PopUps, SearchEngine, SonariSettings, StartBackground, TabLayout, ThemeChoice, WindowButtons,
     ThirdPartyCookies, TrackingLevel, UserAgent, ZOOM_STEPS,
 };
@@ -276,6 +276,8 @@ pub(super) enum Key {
     ExtPackage,
     ExtFolder,
     MemorySaver,
+    PauseTabs,
+    GamesFirst,
     DownloadsShowDone,
     DownloadsInParts,
     DownloadsKept,
@@ -772,6 +774,7 @@ pub(super) fn default_row(topic: Topic, set: &SonariSettings, t: &SonariStrings)
     Some(match topic {
         Topic::Reader => choice(Key::ReaderAlways, label, &on_off, usize::from(!set.reader.always)),
         Topic::Darken => choice(Key::Darken, label, &on_off, usize::from(!set.darken)),
+        Topic::Pause => choice(Key::PauseTabs, label, &[t.never, t.after_one_minute, t.after_five_minutes, t.after_half_an_hour], index_of(&PauseTabs::ALL, set.pause_tabs)),
         Topic::Trackers => toggle(Key::BlockTrackers, t.prevent_tracking, set.block_trackers),
         Topic::Notices => toggle(Key::CloseNotices, t.close_notices, set.close_notices),
         Topic::Translation => toggle(Key::TranslateOffer, t.translate, !set.translate.quiet),
@@ -931,8 +934,9 @@ pub(super) fn groups(
         Pane::Websites => {
             let rows = Topic::ALL.into_iter().filter_map(|topic| {
                 let row = default_row(topic, set, t)?;
-                // Trackers and the notices about cookies are found in the section of the privacy.
-                (!matches!(topic, Topic::Trackers | Topic::Notices)).then(|| of_topic(Row { label: topic_label(t, topic).to_string(), ..row }, topic, set, t))
+                // Trackers and the notices about cookies are found in the section of the privacy, and
+                // the pausing in that of the performance.
+                (!matches!(topic, Topic::Trackers | Topic::Notices | Topic::Pause)).then(|| of_topic(Row { label: topic_label(t, topic).to_string(), ..row }, topic, set, t))
             });
             // What every other site gets of these is not to be chosen.
             let alone = [Topic::Profile, Topic::Hidden, Topic::Apps].into_iter().filter(|topic| *topic != Topic::Profile || set.profiles.several());
@@ -1090,6 +1094,8 @@ pub(super) fn groups(
                 "",
                 vec![
                     choice(Key::MemorySaver, t.memory_saver, &[t.saver_off, t.saver_moderate, t.saver_balanced, t.saver_maximum], index_of(&SAVERS, set.memory_saver)).noted(t.memory_note),
+                    opens(choice(Key::PauseTabs, t.pause_tabs, &[t.never, t.after_one_minute, t.after_five_minutes, t.after_half_an_hour], index_of(&PauseTabs::ALL, set.pause_tabs)).noted(t.pause_note), Place::Topic(Topic::Pause)),
+                    toggle(Key::GamesFirst, t.games_first, set.games_first).noted(t.games_first_note),
                     toggle(Key::PreloadTop, t.preload_top, set.preload_top),
                 ],
             ),
@@ -1251,6 +1257,7 @@ pub(super) fn set_toggle(set: &mut SonariSettings, key: Key, on: bool) {
         Key::PrivateSame => set.private_engine = (!on).then_some(set.search_engine),
         Key::QuickSearch => set.quick_search = on,
         Key::PreloadTop => set.preload_top = on,
+        Key::GamesFirst => set.games_first = on,
         Key::OfflineReading => set.offline_reading = on,
         Key::BlockCookies => set.block_cookies = on,
         Key::LeastFontOn => set.least_font = if on { LEAST_FONTS[0] } else { 0 },
@@ -1327,6 +1334,7 @@ pub(super) fn set_choice(set: &mut SonariSettings, key: Key, index: usize) {
         Key::WindowManagement => set.window_management = perm,
         Key::PopUps => set.pop_ups = pick(&PopUps::ALL, index).unwrap_or_default(),
         Key::MemorySaver => set.memory_saver = pick(&SAVERS, index).unwrap_or_default(),
+        Key::PauseTabs => set.pause_tabs = pick(&PauseTabs::ALL, index).unwrap_or_default(),
         Key::PageLanguage => {
             set.page_language = index
                 .checked_sub(1)
@@ -1456,7 +1464,7 @@ pub(super) mod tests {
             Key::DefaultBrowser, Key::Welcome, Key::Theme, Key::DeeperDark, Key::WindowButtons, Key::ColorInTabBar, Key::PageUnderToolbar, Key::FavoritesBar, Key::FavoritesButton, Key::PrivacyButton, Key::StatusBar, Key::FullAddress,
             Key::TabLayout, Key::AlwaysTitles, Key::CloseAtEnd, Key::PagesInTabs, Key::CtrlClick, Key::NewTabActive, Key::CtrlNumber, Key::WebsiteIcons, Key::SearchEngine,
             Key::EngineSuggestions, Key::SonariSuggestions, Key::ShowStartPage, Key::SavePasswords, Key::AutofillForms, Key::ClearData, Key::Tracking, Key::ThirdPartyCookies,
-            Key::BlockTrackers, Key::BlockAds, Key::CloseNotices, Key::PrivacyReport, Key::SafeBrowsing, Key::HttpsFirst, Key::JavaScript, Key::Certificates, Key::Import, Key::MemorySaver,
+            Key::BlockTrackers, Key::BlockAds, Key::CloseNotices, Key::PrivacyReport, Key::SafeBrowsing, Key::HttpsFirst, Key::JavaScript, Key::Certificates, Key::Import, Key::MemorySaver, Key::PauseTabs, Key::GamesFirst,
             Key::DownloadsShowDone, Key::DownloadsInParts, Key::PdfViewer, Key::DownloadsKept, Key::OpenSafe, Key::PageLanguage, Key::HardwareAcceleration, Key::Proxy,
             Key::Develop, Key::UserAgent, Key::Reset, Key::StartBackground, Key::StartSoft, Key::StartMonitor, Key::StartFavorites, Key::Colours, Key::ReduceMotion, Key::UpdateNow, Key::AutoUpdate, Key::UpdateNotes,
             Key::BrowserSync, Key::SettingsIn, Key::SyncFolder, Key::StartFolder, Key::StartPicture, Key::ProfileStart, Key::OfflineReading, Key::PreloadTop, Key::QuickSearch, Key::PrivateSame,
