@@ -55,7 +55,15 @@ const SOURCES: [&str; 47] = [
 ];
 
 /// What reads the same in every language: names, formats and units.
-const NAMES: [&str; 39] = [
+const NAMES: [&str; 45] = [
+    // Asked of a page's own objects.
+    "!['new', 'closed', 'failed'].includes(it.connectionState)",
+    "it.readyState > 0 && it.readyState < 4",
+    "it.closed instanceof Promise",
+    "File",
+    // Kinds of the windows of the shell.
+    "Progman",
+    "Windows.UI.Core.CoreWindow",
     "Mako",
     "Mako Shell",
     "Mako Finder",

@@ -28,11 +28,13 @@ pub enum Topic {
     Hidden,
     /// The apps it opens without asking.
     Apps,
+    /// Its pages in the back are paused.
+    Pause,
     Permission(PermissionKind),
 }
 
 impl Topic {
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::Reader,
         Self::Trackers,
         Self::Notices,
@@ -56,6 +58,7 @@ impl Topic {
         Self::Permission(PermissionKind::LocalFonts),
         Self::Permission(PermissionKind::Midi),
         Self::Permission(PermissionKind::WindowManagement),
+        Self::Pause,
     ];
 
     /// Its part of the address: `mako://settings/content/camera`, with Chrome's names where it has
@@ -73,6 +76,7 @@ impl Topic {
             Self::Hidden => "hiddenitems",
             Self::Profile => "openinprofile",
             Self::Apps => "handlers",
+            Self::Pause => "pausing",
             Self::Permission(kind) => match kind {
                 PermissionKind::Camera => "camera",
                 PermissionKind::Microphone => "microphone",
@@ -102,6 +106,7 @@ impl SiteSettings {
             Topic::Zoom => self.zoom.is_some(),
             Topic::Reader => self.reader.is_some(),
             Topic::Darken => self.darken.is_some(),
+            Topic::Pause => self.pause.is_some(),
             Topic::AutoPlay => self.auto_play.is_some(),
             Topic::PopUps => self.pop_ups.is_some(),
             Topic::Trackers => self.allow_trackers,
@@ -120,6 +125,7 @@ impl SiteSettings {
             Topic::Zoom => self.zoom = None,
             Topic::Reader => self.reader = None,
             Topic::Darken => self.darken = None,
+            Topic::Pause => self.pause = None,
             Topic::AutoPlay => self.auto_play = None,
             Topic::PopUps => self.pop_ups = None,
             Topic::Trackers => self.allow_trackers = false,
@@ -192,6 +198,7 @@ mod tests {
             zoom: Some(1.5),
             reader: Some(true),
             darken: Some(true),
+            pause: Some(false),
             auto_play: Some(AutoPlay::AllowAll),
             pop_ups: Some(PopUps::Allow),
             allow_trackers: true,

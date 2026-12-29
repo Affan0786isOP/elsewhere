@@ -1882,6 +1882,8 @@ pub(super) struct Web {
     away: bool,
     /// Hears Windows hide the window and show it again.
     cloak: Option<CloakWatch>,
+    /// A game hides the window wholly.
+    behind: bool,
     /// The page asked to have the keyboard while away: it gets it once shown again.
     refocus: std::cell::Cell<Option<u64>>,
     pointer: Pointer,
@@ -2122,6 +2124,7 @@ impl Web {
             sliding: false,
             away: crate::window_query::is_cloaked(hwnd),
             cloak: CloakWatch::new(hwnd, wake),
+            behind: false,
             refocus: std::cell::Cell::new(None),
             pointer: Pointer::default(),
             dragged_over: None,
@@ -4730,10 +4733,17 @@ impl Web {
         self.shown && !self.away
     }
 
+    /// Whether a game hides the window wholly: its pages are then as on another desktop.
+    pub(super) fn set_behind(&mut self, behind: bool) {
+        if std::mem::replace(&mut self.behind, behind) != behind {
+            self.sync_away();
+        }
+    }
+
     /// Windows hid the window or showed it again. Hidden, it is on a desktop not in front: its
     /// pages go hidden as when it is minimized, and with them the engine's own window.
     fn sync_away(&mut self) {
-        let away = crate::window_query::is_cloaked(self.hwnd);
+        let away = self.behind || crate::window_query::is_cloaked(self.hwnd);
         if away != self.away {
             self.away = away;
             self.place();

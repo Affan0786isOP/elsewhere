@@ -9,6 +9,7 @@ use shell_core::sonari::settings::Room;
 use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
+use super::game::Game;
 use super::{SonariApp, Surface};
 use crate::app_window::MakoAppWindow;
 
@@ -22,6 +23,7 @@ pub(super) struct Thrift {
     pub room: Room,
     looked: Option<Instant>,
     away: Away,
+    pub game: Game,
 }
 
 /// Since when the window is minimized, and whether its memory was given back since.
@@ -71,6 +73,10 @@ impl SonariApp {
     /// Looks at the memory; called whenever the window wakes, which it does once a minute at least.
     pub(super) fn keep_thrift(&mut self, window: &MakoAppWindow) {
         let now = Instant::now();
+        // The game went, or another window came over it: the pages are shown again at once.
+        if self.thrift.game.heard() {
+            self.look_for_game(window);
+        }
         if self.thrift.looked.is_some_and(|at| now.duration_since(at) < EVERY) {
             return;
         }
@@ -81,9 +87,18 @@ impl SonariApp {
         }
         self.thrift.looked = Some(now);
         self.thrift.room = Room::of(crate::island::memory_used().unwrap_or(0.0));
-        if self.thrift.away.due(window.is_minimized(), is_used(), now) {
+        self.look_for_game(window);
+        let hidden = window.is_minimized() || self.thrift.game.hides(crate::window_query::frame_rect(window.hwnd()));
+        if self.thrift.away.due(hidden, is_used(), now) {
             give_back(true);
         }
+    }
+
+    /// Looks whether a game is on, and whether it hides this window: its pages are then told so.
+    fn look_for_game(&mut self, window: &MakoAppWindow) {
+        self.thrift.game.look(self.prefs.settings.games_first, window.wake_handle());
+        let behind = self.thrift.game.hides(crate::window_query::frame_rect(window.hwnd()));
+        self.web.set_behind(behind);
     }
 
     /// The window was minimized over a page: what is behind the Start Page is made again when it

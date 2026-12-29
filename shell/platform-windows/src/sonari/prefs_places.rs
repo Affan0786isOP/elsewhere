@@ -95,6 +95,7 @@ impl Place {
             Self::Pane(pane) => *pane,
             // They are found where the trackers and the notices are kept out.
             Self::Topic(Topic::Trackers | Topic::Notices) => Pane::Privacy,
+            Self::Topic(Topic::Pause) => Pane::Performance,
             Self::Sites | Self::Site(_) | Self::Topic(_) => Pane::Websites,
             Self::Kept(_) => Pane::AutoFill,
             Self::Engines | Self::Quick => Pane::Search,

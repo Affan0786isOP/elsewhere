@@ -1,9 +1,11 @@
-//! Which tabs in the back rest, and which are at work there: in a call, recording, sharing the screen.
+//! Which tabs in the back rest, and which are at work there: in a call, recording, sharing the screen,
+//! sending a file, reading an answer that is still written.
 //!
-//! The page of a tab that rested long enough is paused, and Memory Saver takes it. The engine tells only of a page's
-//! sound, and a call can be silent for a while, or its microphone off. So a page is asked before
-//! that, through DevTools, for its connections and for what it captures. Nothing is put in the page:
-//! a site that looks for functions that were changed (a sign-in, a check for robots) finds none.
+//! The page of a tab that rested long enough is paused, and Memory Saver takes it. The engine tells
+//! only of a page's sound, and a call can be silent for a while, or its microphone off. So a page is
+//! asked before that, through DevTools, for its connections, for what it captures and for what it
+//! sends or reads. Nothing is put in the page: a site that looks for functions that were changed (a
+//! sign-in, a check for robots) finds none.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -18,8 +20,18 @@ use super::web::{ask_frame_devtools, on_devtools};
 const PATIENCE: Duration = Duration::from_secs(45);
 /// What DevTools keeps the answers under until they are let go.
 const GROUP: &str = "sonari-work";
-/// What a page at work has, and what says that it goes on.
-const SIGNS: [(&str, &str); 2] = [("RTCPeerConnection", "it.connectionState === 'connected'"), ("MediaStreamTrack", "it.readyState === 'live'")];
+/// What a page at work has, and what says that it goes on: a call, also one that connects again; what
+/// is captured; something sent that is not answered; a file the user gave it, which may be going up;
+/// an answer that is read as it is written.
+const SIGNS: [(&str, &str); 6] = [
+    ("RTCPeerConnection", "!['new', 'closed', 'failed'].includes(it.connectionState)"),
+    ("MediaStreamTrack", "it.readyState === 'live'"),
+    // A page may keep the stream and let go of its tracks.
+    ("MediaStream", "it.active"),
+    ("XMLHttpRequest", "it.readyState > 0 && it.readyState < 4"),
+    ("File", "it.size > 0"),
+    ("ReadableStreamDefaultReader", "it.closed instanceof Promise"),
+];
 
 /// How many windows are looked into in a page, or in a frame of another site: its own, and those of
 /// the frames in it.

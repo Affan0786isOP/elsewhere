@@ -32,7 +32,7 @@ Each file starts with `//!` lines that say what it is for; `head -5 *.rs` is a g
 | Extensions | `extensions.rs` (getting one), `extensions_ui.rs`, `extension_buttons.rs`, `store.rs` + `store.js` (the Chrome Web Store's own button); a side panel is the popup that stays (`panel` in `web.rs`) |
 | Blocking | `guard.rs`, `block_lists.rs`, `blocklists/`, `hide_*.rs`, `consent.js` (cookie notices) |
 | Updates | `update.rs`, `update_ui.rs`, `github_token.rs` → [RELEASES.md](RELEASES.md) |
-| Memory | `thrift.rs` (how much room the PC has, what is given back), `sleep_idle_tabs` in `mod.rs` with `work.rs` (which pages are paused, and which tabs may sleep; `Web::pause`) and `drafts.js` (what was typed and not sent), `engine_flags` in `web.rs` (how many renderers), `tab_weight.rs` (what a tab takes) |
+| Memory | `thrift.rs` (how much room the PC has, what is given back), `game.rs` (whether a game fills the screen), `sleep_idle_tabs` in `mod.rs` with `work.rs` (which pages are paused, and which tabs may sleep; `Web::pause`) and `drafts.js` (what was typed and not sent), `engine_flags` in `web.rs` (how many renderers), `tab_weight.rs` (what a tab takes) |
 | Languages of pages | `translat*.rs`, `translator/` |
 | Reading aloud, reader | `voice.rs`, `listen_*.rs`, `reader*` |
 

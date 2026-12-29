@@ -753,6 +753,9 @@ pub struct SiteSettings {
     /// Its light pages are darkened while Sonari is dark, or never are.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub darken: Option<bool>,
+    /// Its pages in the back are paused, or never are.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pause: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub screen: Option<Permission>,
     /// The profile its links from other programs open in, by its id; the last one used without.
@@ -898,6 +901,9 @@ pub struct SonariSettings {
     pub memory_saver: MemorySaver,
     /// Whatever Memory Saver does: a paused page is still there.
     pub pause_tabs: PauseTabs,
+    /// While a game or another program fills the screen, pages in the back are paused after a minute,
+    /// and a window behind it is as one put away.
+    pub games_first: bool,
     // Downloads
     pub downloads_ask: bool,
     pub downloads_show_done: bool,
@@ -1119,6 +1125,23 @@ impl SonariSettings {
         true
     }
 
+    /// Minutes in the back before the page of `url` is paused; `gaming`, at most one. A site that may
+    /// send notifications could not while it is paused: it is not, unless that was chosen for it.
+    pub fn pause_minutes(&self, url: &str, room: Room, gaming: bool) -> Option<u64> {
+        let minutes = match self.site(url).and_then(|site| site.pause) {
+            Some(false) => return None,
+            Some(true) if self.pause_tabs == PauseTabs::Never => PauseTabs::default().minutes(room),
+            None if rings(url) || self.permission_for(url, PermissionKind::Notifications) == Permission::Allow => return None,
+            _ => self.pause_tabs.minutes(room),
+        };
+        minutes.map(|minutes| if gaming { minutes.min(1) } else { minutes })
+    }
+
+    /// Whether the pages of `url` always go on in the back, and so are not taken by Memory Saver.
+    pub fn goes_on(&self, url: &str) -> bool {
+        self.site(url).and_then(|site| site.pause).map_or_else(|| rings(url), |pause| !pause)
+    }
+
     /// Whether `url`'s light pages are darkened while Sonari is dark.
     pub fn darken_for(&self, url: &str) -> bool {
         self.site(url).and_then(|s| s.darken).unwrap_or(self.darken)
@@ -1194,6 +1217,7 @@ impl Default for SonariSettings {
             show_home_button: false,
             memory_saver: MemorySaver::Balanced,
             pause_tabs: PauseTabs::AfterFiveMinutes,
+            games_first: true,
             downloads_ask: false,
             downloads_show_done: true,
             pdf_viewer: PdfViewer::default(),
@@ -1272,6 +1296,24 @@ fn clamp_zoom(zoom: f64) -> f64 {
     } else {
         1.0
     }
+}
+
+/// Sites where a call or a message may come in at any time.
+const RINGING: [&str; 10] = [
+    "discord.com",
+    "web.whatsapp.com",
+    "web.telegram.org",
+    "teams.microsoft.com",
+    "teams.live.com",
+    "teams.cloud.microsoft",
+    "app.slack.com",
+    "messenger.com",
+    "meet.google.com",
+    "app.zoom.us",
+];
+
+fn rings(url: &str) -> bool {
+    site_key(url).is_some_and(|host| RINGING.iter().any(|site| host.strip_suffix(site).is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))))
 }
 
 /// The site a setting is kept under: the host, without `www.`.
@@ -1717,6 +1759,29 @@ mod tests {
             let all = [Room::Plenty, Room::Tight, Room::Short].map(|room| pause.minutes(room).unwrap());
             assert!(all[0] >= all[1] && all[1] >= all[2] && all[2] >= 1, "{pause:?}: {all:?}");
         }
+    }
+
+    #[test]
+    fn sites_that_ring_or_may_tell_are_not_paused_unless_that_is_chosen() {
+        let mut set = SonariSettings::default();
+        let after = |set: &SonariSettings, url: &str| set.pause_minutes(url, Room::Plenty, false);
+        assert_eq!(after(&set, "https://news.example/a"), Some(5));
+        assert_eq!(set.pause_minutes("https://news.example/", Room::Plenty, true), Some(1), "a game is on");
+        for url in ["https://discord.com/channels/1", "https://canary.discord.com/app", "https://www.messenger.com/t/1"] {
+            assert!(after(&set, url).is_none() && set.goes_on(url), "{url}");
+        }
+        assert!(after(&set, "https://notdiscord.com/").is_some() && !set.goes_on("https://notdiscord.com/"));
+        set.sites.entry("mail.example".into()).or_default().notifications = Some(Permission::Allow);
+        assert!(after(&set, "https://mail.example/").is_none() && !set.goes_on("https://mail.example/"));
+        for site in ["mail.example", "discord.com"] {
+            set.sites.entry(site.into()).or_default().pause = Some(true);
+            assert_eq!(after(&set, &format!("https://{site}/")), Some(5), "{site}: chosen");
+        }
+        set.sites.entry("music.example".into()).or_default().pause = Some(false);
+        assert!(after(&set, "https://music.example/").is_none() && set.goes_on("https://music.example/"));
+        set.pause_tabs = PauseTabs::Never;
+        assert!(set.pause_minutes("https://news.example/", Room::Short, true).is_none());
+        assert_eq!(after(&set, "https://discord.com/"), Some(5));
     }
 
     #[test]

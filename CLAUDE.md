@@ -41,6 +41,8 @@ cargo xwin check --target x86_64-pc-windows-msvc -p platform-windows --tests
 cargo build -p shell-core --example sync_serve && node tools/sync-test/run.js
 # What a page says of text that was not sent, in a real Chromium (needs Playwright)
 node tools/draft-test/run.js
+# What is seen to go on in a page before it is paused: calls, uploads, answers (needs Playwright)
+node tools/work-test/run.js
 # The PDF viewer's page, in a real Chromium (needs Playwright)
 node tools/pdf-test/run.js /tmp/pdf-shots
 ```

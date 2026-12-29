@@ -33,6 +33,7 @@ mod autofill;
 mod block_lists;
 mod carry;
 mod cloak;
+mod game;
 mod cursor;
 mod desk;
 pub(crate) mod dialog;
@@ -205,7 +206,7 @@ use mako_ui::widgets::text_field::TextField;
 use shell_core::i18n::sonari_strings_in;
 use shell_core::sonari::library::Library;
 use shell_core::sonari::settings::{
-    NewPage, OpensWith, Permission, PermissionKind, Room, SonariSettings, TabLayout, site_key, zoom_step,
+    NewPage, OpensWith, PermissionKind, Room, SonariSettings, TabLayout, site_key, zoom_step,
 };
 use shell_core::sonari::suggest::{SuggestionKind, completion, suggest};
 use shell_core::sonari::{
@@ -5095,9 +5096,8 @@ impl SonariApp {
         // A download is the engine's page's own: none sleeps while one is coming.
         let minutes = self.prefs.settings.memory_saver.minutes(self.thrift.room).filter(|_| !self.library.downloads.any_active());
         let most = minutes.map(|minutes| Duration::from_secs(minutes * 60));
-        let pause = self.prefs.settings.pause_tabs.minutes(self.thrift.room).filter(|_| !self.library.downloads.any_active());
-        let pause = pause.map(|minutes| Duration::from_secs(minutes * 60));
-        // Each with whether it may be paused, and whether its page may go.
+        let (room, gaming, idle) = (self.thrift.room, self.thrift.game.is_on(), !self.library.downloads.any_active());
+        // Each with when it is paused, and whether its page may go.
         let (mut resting, mut busy) = (Vec::new(), Vec::new());
         for tab in self.tabs.everything() {
             if is_own_page(&tab.url) || self.asleep.contains(&tab.id) {
@@ -5114,11 +5114,11 @@ impl SonariApp {
                 self.rest.used(tab.id, now);
                 busy.push(tab.id);
             } else {
-                // Paused, a page could not tell of what it is allowed to.
-                let tells = self.prefs.settings.permission_for(&tab.url, PermissionKind::Notifications) == Permission::Allow;
+                let set = &self.prefs.settings;
+                let pause = set.pause_minutes(&tab.url, room, gaming).filter(|_| idle).map(|minutes| Duration::from_secs(minutes * 60));
                 // Its changes would go with the page.
-                let holds = self.web.unsaved_pdf(tab.id) || self.has_draft(tab.id);
-                resting.push((tab.id, !tells, !shown && !holds));
+                let holds = self.web.unsaved_pdf(tab.id) || self.has_draft(tab.id) || set.goes_on(&tab.url);
+                resting.push((tab.id, pause, !shown && !holds));
             }
         }
         // One that began something in the back goes on with it.
@@ -5127,8 +5127,8 @@ impl SonariApp {
         }
         // Its page goes, and all it held: the tab keeps its address, title and icon, and loads
         // again when it is looked at, as Chrome's Memory Saver does.
-        for (id, pauses, goes) in resting {
-            match self.rest.next(id, now, pause.filter(|_| pauses), most.filter(|_| goes)) {
+        for (id, pause, goes) in resting {
+            match self.rest.next(id, now, pause, most.filter(|_| goes)) {
                 work::Next::Stay => {}
                 // Its film is out of the window, over the others.
                 _ if self.web.film_out(id) => self.rest.used(id, now),
