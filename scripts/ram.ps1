@@ -861,7 +861,9 @@ function Invoke-OneRun {
             $proc.Refresh()
             [void][RamProbe.Win32]::SetForegroundWindow($proc.MainWindowHandle)
             Start-Sleep -Milliseconds 300
-            for ($t = 0; $t -lt $urls.Count; $t++) {
+            # All of them, and three more: from the second tab to the fifth, which is a text. The one in
+            # front is not paused, so it may be neither the scripted one nor the one that sends.
+            for ($t = 0; $t -lt $urls.Count + $(if ($Paused) { 3 } else { 0 }); $t++) {
                 [System.Windows.Forms.SendKeys]::SendWait("^{TAB}")
                 Start-Sleep -Milliseconds 800
             }

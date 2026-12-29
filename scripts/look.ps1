@@ -252,6 +252,9 @@ function Save-Settings([string]$Look) {
     [System.Windows.Forms.SendKeys]::SendWait("^{TAB}")
     Start-Sleep 1
     Save-Screen "$Look-settings-tabs"
+    1..5 | ForEach-Object { [System.Windows.Forms.SendKeys]::SendWait("^{TAB}"); Start-Sleep -Milliseconds 300 }
+    Start-Sleep 1
+    Save-Screen "$Look-settings-performance"
     Assert-Open "in the settings"
 }
 Stop-Process -Id $app.Id -Force
