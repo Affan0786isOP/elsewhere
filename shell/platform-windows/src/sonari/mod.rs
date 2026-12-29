@@ -205,7 +205,7 @@ use mako_ui::widgets::text_field::TextField;
 use shell_core::i18n::sonari_strings_in;
 use shell_core::sonari::library::Library;
 use shell_core::sonari::settings::{
-    NewPage, OpensWith, PermissionKind, Room, SonariSettings, TabLayout, site_key, zoom_step,
+    NewPage, OpensWith, Permission, PermissionKind, Room, SonariSettings, TabLayout, site_key, zoom_step,
 };
 use shell_core::sonari::suggest::{SuggestionKind, completion, suggest};
 use shell_core::sonari::{
@@ -4492,6 +4492,10 @@ impl SonariApp {
                         self.damage.mark(Damage::Full);
                     }
                 }
+                Note::Unpaused { id } => {
+                    self.web.not_paused(id);
+                    self.rest.refused(id);
+                }
                 Note::Works { id, works } => {
                     self.rest.said(id, works, Instant::now());
                     self.sleep_idle_tabs();
@@ -5082,42 +5086,67 @@ impl SonariApp {
         )
     }
 
-    /// Memory Saver: tabs left in the back long enough give their memory back, but for those at work
-    /// there ([`work`]). How long each rests is counted all the time: from when it was last looked
-    /// at, heard or busy.
+    /// Tabs left in the back are paused, and with Memory Saver on they give their memory back later,
+    /// but for those at work there ([`work`]). The one in front of a window put away is paused too.
+    /// How long each rests is counted all the time: from when it was last looked at, heard or busy.
     fn sleep_idle_tabs(&mut self) {
         let (front, beside) = (self.tabs.active_id(), self.beside_tab());
         let now = Instant::now();
         // A download is the engine's page's own: none sleeps while one is coming.
         let minutes = self.prefs.settings.memory_saver.minutes(self.thrift.room).filter(|_| !self.library.downloads.any_active());
         let most = minutes.map(|minutes| Duration::from_secs(minutes * 60));
-        let mut resting = Vec::new();
+        let pause = self.prefs.settings.pause_tabs.minutes(self.thrift.room).filter(|_| !self.library.downloads.any_active());
+        let pause = pause.map(|minutes| Duration::from_secs(minutes * 60));
+        // Each with whether it may be paused, and whether its page may go.
+        let (mut resting, mut busy) = (Vec::new(), Vec::new());
         for tab in self.tabs.everything() {
             if is_own_page(&tab.url) || self.asleep.contains(&tab.id) {
                 continue;
             }
-            if Some(tab.id) == front
-                || Some(tab.id) == beside
+            let shown = Some(tab.id) == front || Some(tab.id) == beside;
+            if self.web.is_seen(tab.id)
                 || tab.playing_audio
                 || self.listens_to(tab.id)
-                // Its changes would go with the page.
-                || self.web.unsaved_pdf(tab.id)
-                || self.has_draft(tab.id)
                 || tab.loading
                 || self.sheets.iter().any(|s| s.ask.tab == tab.id)
                 || self.web.waits_for_answer(tab.id)
             {
                 self.rest.used(tab.id, now);
+                busy.push(tab.id);
             } else {
-                resting.push(tab.id);
+                // Paused, a page could not tell of what it is allowed to.
+                let tells = self.prefs.settings.permission_for(&tab.url, PermissionKind::Notifications) == Permission::Allow;
+                // Its changes would go with the page.
+                let holds = self.web.unsaved_pdf(tab.id) || self.has_draft(tab.id);
+                resting.push((tab.id, !tells, !shown && !holds));
             }
+        }
+        // One that began something in the back goes on with it.
+        for id in busy {
+            self.web.wake_page(id);
         }
         // Its page goes, and all it held: the tab keeps its address, title and icon, and loads
         // again when it is looked at, as Chrome's Memory Saver does.
-        for id in resting {
-            if self.may_go(id, now, most) {
-                self.rest.forget(id);
-                self.lay_to_sleep(id);
+        for (id, pauses, goes) in resting {
+            match self.rest.next(id, now, pause.filter(|_| pauses), most.filter(|_| goes)) {
+                work::Next::Stay => {}
+                // Its film is out of the window, over the others.
+                _ if self.web.film_out(id) => self.rest.used(id, now),
+                work::Next::Ask => {
+                    // Without a page there is nothing to ask, nor to pause.
+                    if !self.web.ask_work(id) {
+                        self.rest.said(id, false, now);
+                    }
+                }
+                work::Next::Pause => {
+                    if !self.web.pause(id) {
+                        self.rest.refused(id);
+                    }
+                }
+                work::Next::Sleep => {
+                    self.rest.forget(id);
+                    self.lay_to_sleep(id);
+                }
             }
         }
     }
@@ -5125,8 +5154,8 @@ impl SonariApp {
     /// Whether the page of tab `id` rested for `most` and nothing goes on in it. It is asked that when
     /// its time comes; [`Note::Works`] is the answer.
     fn may_go(&mut self, id: u64, now: Instant, most: Option<Duration>) -> bool {
-        match self.rest.next(id, now, most) {
-            work::Next::Stay => false,
+        match self.rest.next(id, now, None, most) {
+            work::Next::Stay | work::Next::Pause => false,
             work::Next::Ask => !self.web.ask_work(id),
             work::Next::Sleep => true,
         }

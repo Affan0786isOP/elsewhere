@@ -31,6 +31,8 @@ param(
     # Memory Saver in each: "Balanced" is what a new Elsewhere has.
     [ValidateSet("Off", "Moderate", "Balanced", "Maximum")][string]$Saver = "Balanced",
     [ValidateSet("", "Off", "Moderate", "Balanced", "Maximum")][string]$CandidateSaver = "",
+    # Also measures after the pages in the back are paused, which is set to a minute.
+    [switch]$Paused,
     [switch]$AllowLocal,
     [switch]$SelfTest
 )
@@ -507,7 +509,7 @@ function New-FixtureContent {
         if ($kind -eq "text") {
             $pages[$path] = "<!doctype html><html><head><meta charset='utf-8'><title>Text $i</title><style>body{font-family:sans-serif;max-width:780px;margin:24px auto;line-height:1.5;color:#222;background:#f7f7f7}</style></head><body><h1>Text fixture $i</h1>$textBody</body></html>"
         } elseif ($kind -eq "scripted") {
-            $pages[$path] = "<!doctype html><html><head><meta charset='utf-8'><title>Scripted $i</title><style>body{font-family:sans-serif;margin:24px}li{padding:2px 0}</style></head><body><h1>Scripted fixture $i</h1><div id='tick'>0</div><ul id='list'></ul><script>var list=document.getElementById('list');for(var i=0;i<200;i++){var li=document.createElement('li');li.textContent='Row '+i;list.appendChild(li);}var n=0;function step(){n++;document.getElementById('tick').textContent=String(n);setTimeout(step,500);}setTimeout(step,500);</script></body></html>"
+            $pages[$path] = "<!doctype html><html><head><meta charset='utf-8'><title>Scripted $i</title><style>body{font-family:sans-serif;margin:24px}li{padding:2px 0}</style></head><body><h1>Scripted fixture $i</h1><div id='tick'>0</div><ul id='list'></ul><script>var list=document.getElementById('list');for(var i=0;i<200;i++){var li=document.createElement('li');li.textContent='Row '+i;list.appendChild(li);}var n=0;function step(){n++;document.getElementById('tick').textContent=String(n);if(n%4===0)fetch('/beat').catch(function(){});setTimeout(step,500);}setTimeout(step,500);</script></body></html>"
         } else {
             $imgs = New-Object System.Text.StringBuilder
             for ($k = 0; $k -lt 8; $k++) {
@@ -571,6 +573,11 @@ function Start-FixtureServer {
                         $resp.Headers.Add("Cache-Control", "no-store")
                         $resp.ContentLength64 = $bytes.Length
                         $resp.OutputStream.Write($bytes, 0, $bytes.Length)
+                        $resp.Close()
+                    } elseif ($path -eq "/beat") {
+                        # The scripted page is running.
+                        $State.Beats = [int]$State.Beats + 1
+                        $resp.StatusCode = 204
                         $resp.Close()
                     } elseif ($Fixtures.Assets.ContainsKey($path)) {
                         $prev = if ($State.AssetHits.ContainsKey($path)) { [int]$State.AssetHits[$path] } else { 0 }
@@ -765,8 +772,8 @@ function Write-IsolatedSettings {
     New-Item -ItemType Directory -Force -Path $elsewhereDir | Out-Null
     $prefsPath = Join-Path $elsewhereDir "sonari.json"
     # Field names from shell/shell-core/src/sonari/settings.rs and scripts/look.ps1:
-    # welcomed, news_told, browser_sync, auto_update, memory_saver, translate.offered. A run is over
-    # before a tab sleeps.
+    # welcomed, news_told, browser_sync, auto_update, memory_saver, pause_tabs, translate.offered. A
+    # run is over before a tab sleeps.
     $json = @{
         settings = @{
             welcomed     = $true
@@ -774,6 +781,7 @@ function Write-IsolatedSettings {
             browser_sync = $false
             auto_update  = $false
             memory_saver = $MemorySaver
+            pause_tabs   = $(if ($Paused) { "AfterOneMinute" } else { "Never" })
             translate    = @{ offered = $true }
         }
     } | ConvertTo-Json -Depth 10
@@ -855,6 +863,26 @@ function Invoke-OneRun {
         }
         $scenes["visited"] = Measure-Scene -RootPid $rootPid -RootCreationTicks $rootTicks -Settle $SettleSeconds -SampleSec $SampleSeconds -IntervalSec $SampleIntervalSeconds
 
+        # Scene: paused (a minute in the back; the browser looks once a minute, and asks each first).
+        $beats = [ordered]@{}
+        if ($Paused) {
+            Start-Sleep -Seconds 130
+            $before = [int]$server.State.Beats
+            $scenes["paused"] = Measure-Scene -RootPid $rootPid -RootCreationTicks $rootTicks -Settle 0 -SampleSec $SampleSeconds -IntervalSec $SampleIntervalSeconds
+            $beats["paused"] = [int]$server.State.Beats - $before
+            $before = [int]$server.State.Beats
+            # Looked at again, they go on: none may load a second time.
+            [void][RamProbe.Win32]::SetForegroundWindow($proc.MainWindowHandle)
+            Start-Sleep -Milliseconds 300
+            for ($t = 0; $t -lt $urls.Count; $t++) {
+                [System.Windows.Forms.SendKeys]::SendWait("^{TAB}")
+                Start-Sleep -Milliseconds 800
+            }
+            Start-Sleep -Seconds 5
+            $beats["after"] = [int]$server.State.Beats - $before
+            Write-Host "  the scripted page ran $($beats["paused"]) times while paused, $($beats["after"]) times when looked at again"
+        }
+
         # Scene 3: minimized.
         $proc.Refresh()
         [void][RamProbe.Win32]::ShowWindow($proc.MainWindowHandle, [RamProbe.Win32]::SW_MINIMIZE)
@@ -872,6 +900,7 @@ function Invoke-OneRun {
             exe             = $ExePath
             scenes          = $scenes
             page_hits       = $pageHits
+            beats           = $beats
             asset_hits      = $assetHits
             reload_failures = $reloadFailures
             server_error    = $server.State.Error
@@ -903,7 +932,7 @@ $outJson = Join-Path (Resolve-Path $Out).Path "ram.json"
 $plan = Get-FixturePlan -TabCount $Tabs
 $fixtures = New-FixtureContent -Plan $plan
 $schedule = Get-RunSchedule -Runs $Runs -HasCandidate ([bool]$candidatePath)
-$sceneNames = @("bulk", "visited", "minimized")
+$sceneNames = @("bulk", "visited") + $(if ($Paused) { @("paused") } else { @() }) + @("minimized")
 
 $runResults = New-Object System.Collections.ArrayList
 $failed = $false
@@ -959,6 +988,7 @@ $report = [ordered]@{
     runs            = $Runs
     tabs            = $Tabs
     saver           = $Saver
+    paused          = [bool]$Paused
     candidate_saver = $(if ($CandidateSaver) { $CandidateSaver } else { $Saver })
     fixture_plan    = $plan
     settle_seconds  = $SettleSeconds

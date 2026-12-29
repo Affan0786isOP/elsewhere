@@ -201,6 +201,36 @@ impl MemorySaver {
     }
 }
 
+/// When a page left in the back is paused: it stays as it was, takes no processor time, and Windows
+/// may use its memory. Nothing loads again when it is looked at.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PauseTabs {
+    Never,
+    AfterOneMinute,
+    #[default]
+    AfterFiveMinutes,
+    AfterHalfAnHour,
+}
+
+impl PauseTabs {
+    pub const ALL: [Self; 4] = [Self::Never, Self::AfterOneMinute, Self::AfterFiveMinutes, Self::AfterHalfAnHour];
+
+    /// Minutes in the back before that, sooner the less `room` there is.
+    pub const fn minutes(self, room: Room) -> Option<u64> {
+        let (plenty, tight, short) = match self {
+            Self::Never => return None,
+            Self::AfterOneMinute => (1, 1, 1),
+            Self::AfterFiveMinutes => (5, 3, 1),
+            Self::AfterHalfAnHour => (30, 10, 3),
+        };
+        Some(match room {
+            Room::Plenty => plenty,
+            Room::Tight => tight,
+            Room::Short => short,
+        })
+    }
+}
+
 /// What the pages are told the browser is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum UserAgent {
@@ -866,6 +896,8 @@ pub struct SonariSettings {
     pub show_home_button: bool,
     // Performance
     pub memory_saver: MemorySaver,
+    /// Whatever Memory Saver does: a paused page is still there.
+    pub pause_tabs: PauseTabs,
     // Downloads
     pub downloads_ask: bool,
     pub downloads_show_done: bool,
@@ -1161,6 +1193,7 @@ impl Default for SonariSettings {
             window_buttons: WindowButtons::Windows,
             show_home_button: false,
             memory_saver: MemorySaver::Balanced,
+            pause_tabs: PauseTabs::AfterFiveMinutes,
             downloads_ask: false,
             downloads_show_done: true,
             pdf_viewer: PdfViewer::default(),
@@ -1671,6 +1704,19 @@ mod tests {
             assert!(all[0] > all[1] && all[1] > all[2], "{saver:?}: {all:?}");
         }
         assert_eq!(MemorySaver::Balanced.minutes(Room::Plenty), Some(20), "what Settings says");
+    }
+
+    #[test]
+    fn pages_are_paused_whatever_memory_saver_does_unless_that_is_turned_off() {
+        let old: SonariSettings = serde_json::from_str(r#"{"memory_saver":"Off"}"#).unwrap();
+        assert_eq!(old.pause_tabs.minutes(Room::Plenty), Some(5), "what Settings says");
+        for room in [Room::Plenty, Room::Tight, Room::Short] {
+            assert_eq!(PauseTabs::Never.minutes(room), None);
+        }
+        for pause in PauseTabs::ALL.into_iter().skip(1) {
+            let all = [Room::Plenty, Room::Tight, Room::Short].map(|room| pause.minutes(room).unwrap());
+            assert!(all[0] >= all[1] && all[1] >= all[2] && all[2] >= 1, "{pause:?}: {all:?}");
+        }
     }
 
     #[test]

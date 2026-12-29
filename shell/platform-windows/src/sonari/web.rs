@@ -39,7 +39,7 @@ use webview2_com::{
     CursorChangedEventHandler, DocumentTitleChangedEventHandler, FocusChangedEventHandler,
     HistoryChangedEventHandler, NavigationCompletedEventHandler, NavigationStartingEventHandler,
     NewWindowRequestedEventHandler, SourceChangedEventHandler, WindowCloseRequestedEventHandler,
-    take_pwstr,
+    TrySuspendCompletedHandler, take_pwstr,
 };
 use shell_core::IconBitmap;
 use shell_core::sonari::downloads::Stopped;
@@ -136,6 +136,8 @@ pub(super) enum Note {
     /// A small picture of page `id` as it scrolls ([`Web::cast`]).
     Shot { id: u64, shot: Taken },
     Audio { id: u64, playing: bool },
+    /// Page `id` could not be paused ([`Web::pause`]).
+    Unpaused { id: u64 },
     /// Page `id`, asked ([`Web::ask_work`]), is in a call, records or shares the screen, or not.
     Works { id: u64, works: bool },
     /// The page's zoom changed (Ctrl and the wheel, Ctrl and +).
@@ -1850,6 +1852,8 @@ pub(super) struct Web {
     pages: HashMap<u64, Page>,
     /// The pages told to keep little in memory: every one not in front.
     lean: RefCell<std::collections::HashSet<u64>>,
+    /// The pages that are paused.
+    paused: RefCell<std::collections::HashSet<u64>>,
     /// Since when a page out of the picture is still to be told it is hidden
     /// ([`Web::tell_hidden`]).
     late: Cell<Option<Instant>>,
@@ -2023,24 +2027,18 @@ fn engine_flags(set: &SonariSettings, private: bool) -> String {
     if private && set.least_font > 0 {
         flags.push(format!("--blink-settings=minimumFontSize={}", set.least_font));
     }
-    // Memory Saver: no renderer kept warm for the next site, and with many running, tabs of one
-    // site share theirs. At its most they always do, and no page is kept alive behind the one in
-    // front for Back. Different sites never share one.
+    // No renderer is kept warm for the next site, and with many running, tabs of one site share
+    // theirs. That closes no page, so it is so with Memory Saver off too. At its most they always
+    // share, and no page is kept alive behind the one in front for Back. Different sites never do.
     match set.memory_saver {
-        MemorySaver::Off => {}
-        MemorySaver::Moderate | MemorySaver::Balanced => flags.push(format!("--renderer-process-limit={MANY_RENDERERS}")),
+        MemorySaver::Off | MemorySaver::Moderate | MemorySaver::Balanced => flags.push(format!("--renderer-process-limit={MANY_RENDERERS}")),
         MemorySaver::Maximum => flags.push("--process-per-site".to_string()),
     }
-    let mut off = Vec::new();
-    if set.memory_saver != MemorySaver::Off {
-        off.push("SpareRendererForSitePerProcess");
-    }
+    let mut off = vec!["SpareRendererForSitePerProcess"];
     if set.memory_saver == MemorySaver::Maximum {
         off.push("BackForwardCache");
     }
-    if !off.is_empty() {
-        flags.push(format!("--disable-features={}", off.join(",")));
-    }
+    flags.push(format!("--disable-features={}", off.join(",")));
     flags.join(" ")
 }
 
@@ -2109,6 +2107,7 @@ impl Web {
             failed: false,
             pages: HashMap::new(),
             lean: RefCell::default(),
+            paused: RefCell::default(),
             late: Cell::new(None),
             waiting: HashMap::new(),
             notes: Rc::default(),
@@ -4596,8 +4595,10 @@ impl Web {
     fn lean_pages(&self, all: bool) {
         let mut lean = self.lean.borrow_mut();
         lean.retain(|id| self.pages.contains_key(id));
+        // The engine wakes one that is shown by itself.
+        self.paused.borrow_mut().retain(|id| self.pages.contains_key(id) && !self.is_seen(*id));
         for (&id, page) in &self.pages {
-            let want = (!self.shows(id) || !self.visible()) && id != OVERLAY;
+            let want = !self.is_seen(id) && id != OVERLAY;
             if want == lean.contains(&id) || !all && self.leaves_later(id, page) {
                 continue;
             }
@@ -4617,6 +4618,54 @@ impl Web {
                 }
             }
         }
+    }
+
+    /// Whether page `id` is before the user's eyes, as far as Windows says.
+    pub(super) fn is_seen(&self, id: u64) -> bool {
+        self.shows(id) && self.visible()
+    }
+
+    /// Pauses page `id`, which is not seen: its scripts stop and Windows may take its memory, until it
+    /// is seen again. False when it cannot be; [`Note::Unpaused`] says so when that shows later.
+    pub(super) fn pause(&self, id: u64) -> bool {
+        // The engine pauses only what it was told is hidden.
+        let Some(page) = self.pages.get(&id).filter(|page| !self.is_seen(id) && page.placed.get().is_some_and(|(_, seen)| !seen)) else {
+            return false;
+        };
+        let Ok(view) = page.view.cast::<ICoreWebView2_3>() else {
+            return false;
+        };
+        let tell = page.line.teller();
+        let handler = TrySuspendCompletedHandler::create(Box::new(move |result, done| {
+            if result.is_err() || !done {
+                tell(Note::Unpaused { id });
+            }
+            Ok(())
+        }));
+        // SAFETY: Pauses this thread's page, which is hidden.
+        let asked = unsafe { view.TrySuspend(&handler) }.is_ok();
+        if asked {
+            self.paused.borrow_mut().insert(id);
+        }
+        asked
+    }
+
+    /// Page `id` goes on, seen or not, if it was paused.
+    pub(super) fn wake_page(&self, id: u64) {
+        if !self.paused.borrow_mut().remove(&id) {
+            return;
+        }
+        if let Some(view) = self.pages.get(&id).and_then(|page| page.view.cast::<ICoreWebView2_3>().ok()) {
+            // SAFETY: Has this thread's page go on.
+            let _ = unsafe { view.Resume() };
+        }
+        // That gives it all the memory it wants: one in the back is told again.
+        self.lean.borrow_mut().remove(&id);
+        self.lean_pages(false);
+    }
+
+    pub(super) fn not_paused(&self, id: u64) {
+        self.paused.borrow_mut().remove(&id);
     }
 
     /// Whether page `id` went to the back so lately that the engine is told later.
@@ -4882,6 +4931,7 @@ impl Web {
         self.ask_at = None;
         self.held.clear();
         self.lean.borrow_mut().clear();
+        self.paused.borrow_mut().clear();
         (self.front, self.beside, self.on_beside) = (None, None, false);
         self.pointer = Pointer::default();
         self.environment = None;
@@ -4911,6 +4961,7 @@ impl Web {
     }
 
     pub(super) fn reload(&self, id: u64) {
+        self.wake_page(id);
         if let Some(view) = self.view(id) {
             // SAFETY: Reloads this thread's page.
             let _ = unsafe { view.Reload() };
@@ -5446,6 +5497,7 @@ impl Web {
     /// Takes page `id` out of this window alive, for another's [`Web::take_in`]: its scripts, its
     /// film and what was typed in it go on. `None` when it has no page made.
     pub(super) fn hand_over(&mut self, id: u64) -> Option<Parcel> {
+        self.wake_page(id);
         self.cast.take_if(|cast| cast.is_of(id));
         let inspector = self.pack_inspector(id);
         let viewport = self.viewports.remove(&id);
@@ -6052,10 +6104,9 @@ mod tests {
     #[test]
     fn the_more_memory_is_saved_the_fewer_renderers_there_are() {
         let with = |memory_saver| engine_flags(&SonariSettings { memory_saver, ..SonariSettings::default() }, false);
-        let off = with(MemorySaver::Off);
-        assert!(!off.contains("renderer") && !off.contains("process-per-site") && !off.contains("--disable-features"), "{off}");
         let balanced = with(MemorySaver::Balanced);
         assert!(balanced.contains("--renderer-process-limit=8") && balanced.contains("SpareRenderer") && !balanced.contains("BackForwardCache"), "{balanced}");
+        assert_eq!(with(MemorySaver::Off), balanced, "sharing closes no page");
         let most = with(MemorySaver::Maximum);
         assert!(most.contains("--process-per-site") && most.contains("SpareRenderer") && most.contains("BackForwardCache"), "{most}");
     }
