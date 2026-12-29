@@ -514,7 +514,9 @@ function New-FixtureContent {
             # Has a file of the user's that it sends in parts: it may not be paused.
             $pages[$path] = "<!doctype html><html><head><meta charset='utf-8'><title>Sending $i</title></head><body><h1>Sending fixture $i</h1><script>var file=new File([new Uint8Array(65536)],'a.bin');var at=0;function part(){at=(at+1024)%65536;fetch('/part',{method:'POST',body:file.slice(at,at+1024)}).catch(function(){}).then(function(){setTimeout(part,2000);});}part();</script></body></html>"
         } elseif ($kind -eq "scripted") {
-            $pages[$path] = "<!doctype html><html><head><meta charset='utf-8'><title>Scripted $i</title><style>body{font-family:sans-serif;margin:24px}li{padding:2px 0}</style></head><body><h1>Scripted fixture $i</h1><div id='tick'>0</div><ul id='list'></ul><script>var list=document.getElementById('list');for(var i=0;i<200;i++){var li=document.createElement('li');li.textContent='Row '+i;list.appendChild(li);}var n=0;function step(){n++;document.getElementById('tick').textContent=String(n);if(n%4===0)fetch('/beat').catch(function(){});setTimeout(step,500);}setTimeout(step,500);</script></body></html>"
+            # Tells every two seconds that it runs, as the one that sends does but with no file: the
+            # engine itself slows a page that only has timers down to one a minute.
+            $pages[$path] = "<!doctype html><html><head><meta charset='utf-8'><title>Scripted $i</title><style>body{font-family:sans-serif;margin:24px}li{padding:2px 0}</style></head><body><h1>Scripted fixture $i</h1><div id='tick'>0</div><ul id='list'></ul><script>var list=document.getElementById('list');for(var i=0;i<200;i++){var li=document.createElement('li');li.textContent='Row '+i;list.appendChild(li);}var n=0;function step(){n++;document.getElementById('tick').textContent=String(n);setTimeout(step,500);}setTimeout(step,500);function beat(){fetch('/beat',{method:'POST',body:'x'}).catch(function(){}).then(function(){setTimeout(beat,2000);});}beat();</script></body></html>"
         } else {
             $imgs = New-Object System.Text.StringBuilder
             for ($k = 0; $k -lt 8; $k++) {
