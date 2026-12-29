@@ -4,8 +4,9 @@ For a fresh chat that continues Elsewhere. Read [CLAUDE.md](../CLAUDE.md) first,
 
 ## Where it stands
 
-- **1.4.0** is the version on `main`: PDFs in Elsewhere's own viewer ([PDF_VIEWER.md](PDF_VIEWER.md)) and English as the only language. See that it is on the [releases page](https://github.com/Affan0786isOP/elsewhere/releases) with `Elsewhere-Setup.exe`.
-- Nothing is half done. [Pull request 9](https://github.com/Affan0786isOP/elsewhere/pull/9) brought 1.4; it has all of [pull request 8](https://github.com/Affan0786isOP/elsewhere/pull/8). The branches `claude/*` are merged and may go.
+- **1.4.1** saves memory: see [STATUS.md](STATUS.md).
+- **1.4.0** is the version before: PDFs in Elsewhere's own viewer ([PDF_VIEWER.md](PDF_VIEWER.md)) and English as the only language. See that it is on the [releases page](https://github.com/Affan0786isOP/elsewhere/releases) with `Elsewhere-Setup.exe`.
+- [Pull request 9](https://github.com/Affan0786isOP/elsewhere/pull/9) brought 1.4; it has all of [pull request 8](https://github.com/Affan0786isOP/elsewhere/pull/8). The branches `claude/*` are merged and may go.
 
 ## What was asked for on the way here
 
@@ -14,7 +15,7 @@ For a fresh chat that continues Elsewhere. Read [CLAUDE.md](../CLAUDE.md) first,
 | A toolbar whose buttons can be hidden and dragged, new settings | 1.3.3, 1.3.4 |
 | Only English | 1.4.0. Translating web pages stays |
 | The PDF viewer redesigned completely, PdfCraft as the model | 1.4.0 |
-| Tabs that stay open and do not close by themselves | Was there. Settings, Tabs: *Close tabs automatically* on Manually, *Reopen tabs when Elsewhere opens* on. Settings, Performance: *Memory Saver* off, so that none reloads |
+| Tabs that stay open and do not close by themselves | Was there. Settings, Tabs: *Close tabs automatically* on Manually, *Reopen tabs when Elsewhere opens* on. Settings, Performance: *Memory Saver* off, so that none reloads. Off also keeps all their memory: since 1.4.1 the owner asks for as little as possible, which Balanced or Maximum gives |
 
 Dropped by the owner, do not start: the desktop home page, and changing the Windows wallpaper to match the sky. Their MemoryForge page has one more idea that waits for planning with them.
 

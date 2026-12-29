@@ -167,6 +167,7 @@ mod toolbar_drag;
 mod toolbar_menu;
 #[cfg(test)]
 mod toolbar_tests;
+mod thrift;
 mod tooltip;
 mod transitions;
 mod under_bar;
@@ -204,7 +205,7 @@ use mako_ui::widgets::text_field::TextField;
 use shell_core::i18n::sonari_strings_in;
 use shell_core::sonari::library::Library;
 use shell_core::sonari::settings::{
-    NewPage, OpensWith, PermissionKind, SonariSettings, TabLayout, site_key, zoom_step,
+    NewPage, OpensWith, PermissionKind, Room, SonariSettings, TabLayout, site_key, zoom_step,
 };
 use shell_core::sonari::suggest::{SuggestionKind, completion, suggest};
 use shell_core::sonari::{
@@ -1278,6 +1279,8 @@ struct SonariApp {
     wallpaper: crate::app_kit::wallpaper::WallpaperProbe,
     start_backdrop: Option<(start_backdrop::BackdropKey, start_backdrop::Backdrop)>,
     backdrops: start_backdrop::Maker,
+    /// How much memory the PC has left, and what this window gave back.
+    thrift: thrift::Thrift,
     /// The one asked for and not there yet.
     start_wanted: Option<start_backdrop::BackdropKey>,
     /// What the widgets show besides the page's own data, and whether some of it changed.
@@ -2736,7 +2739,7 @@ impl SonariApp {
         }
         self.old_looked = Some(Instant::now());
         let mut old = self.tabs.unseen_since(now_secs() - after);
-        old.retain(|&id| !self.web.waits_for_answer(id) && !self.web.film_out(id) && !self.sheets.iter().any(|sheet| sheet.ask.tab == id));
+        old.retain(|&id| !self.has_draft(id) && !self.web.waits_for_answer(id) && !self.web.film_out(id) && !self.sheets.iter().any(|sheet| sheet.ask.tab == id));
         // One with a page may be at work there: it is asked first, and closes the next time round.
         let now = Instant::now();
         old.retain(|&id| self.asleep.contains(&id) || self.may_go(id, now, Some(OLD_RESTS)));
@@ -2954,7 +2957,8 @@ impl SonariApp {
     /// that has no page yet: what it says waits for Enter, and it goes if that opens another.
     fn follow_top(&mut self) {
         const RESTS: Duration = Duration::from_millis(400);
-        let may = self.settings().preload_top && !self.private && self.surface() == Surface::Start;
+        // A page nobody may come to see is not worth the last of the memory.
+        let may = self.settings().preload_top && self.thrift.room < Room::Short && !self.private && self.surface() == Surface::Start;
         let hit = self.completion.as_ref().filter(|_| may).and_then(|rest| self.settings().resolve_input(&format!("{}{rest}", self.field.text())));
         let Some(url) = hit.filter(|url| url.starts_with("http")) else {
             self.top_rests = None;
@@ -4191,6 +4195,7 @@ impl SonariApp {
     fn take_notes(&mut self, window: &mut MakoAppWindow) {
         self.notices_heard();
         self.weigh_tabs(false);
+        self.keep_thrift(window);
         self.sleep_idle_tabs();
         self.close_old_tabs(window);
         self.lock_answered(window);
@@ -4547,6 +4552,7 @@ impl SonariApp {
                     self.translation_page_began(id);
                     self.hiding_page_began(window, id);
                     self.taken_page_began(id);
+                    self.set_draft(id, false);
                 }
                 Note::Built { id } => {
                     // The PDF viewer is no site's page: nothing is looked for in it.
@@ -5083,7 +5089,7 @@ impl SonariApp {
         let (front, beside) = (self.tabs.active_id(), self.beside_tab());
         let now = Instant::now();
         // A download is the engine's page's own: none sleeps while one is coming.
-        let minutes = self.prefs.settings.memory_saver.minutes().filter(|_| !self.library.downloads.any_active());
+        let minutes = self.prefs.settings.memory_saver.minutes(self.thrift.room).filter(|_| !self.library.downloads.any_active());
         let most = minutes.map(|minutes| Duration::from_secs(minutes * 60));
         let mut resting = Vec::new();
         for tab in self.tabs.everything() {
@@ -5096,6 +5102,7 @@ impl SonariApp {
                 || self.listens_to(tab.id)
                 // Its changes would go with the page.
                 || self.web.unsaved_pdf(tab.id)
+                || self.has_draft(tab.id)
                 || tab.loading
                 || self.sheets.iter().any(|s| s.ask.tab == tab.id)
                 || self.web.waits_for_answer(tab.id)
@@ -6213,6 +6220,7 @@ fn open_window(
         import_chosen: dialogs::Reply::default(),
         start_backdrop: None,
         backdrops: start_backdrop::Maker::new(wallpaper.clone(), window.wake_handle()),
+        thrift: thrift::Thrift::default(),
         start_wanted: None,
         live: widgets::live::Live::new(window.wake_handle()),
         widgets_due: false,

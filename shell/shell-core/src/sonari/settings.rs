@@ -152,6 +152,27 @@ impl Sky {
     }
 }
 
+/// How much room the computer's memory has left.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Room {
+    #[default]
+    Plenty,
+    Tight,
+    /// Windows is about to write to the disk what programs have in memory.
+    Short,
+}
+
+impl Room {
+    /// What `used` of the memory (0 to 1) leaves.
+    pub fn of(used: f32) -> Self {
+        match used {
+            used if used >= 0.90 => Self::Short,
+            used if used >= 0.80 => Self::Tight,
+            _ => Self::Plenty,
+        }
+    }
+}
+
 /// How soon a tab left in the back gives its memory back.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MemorySaver {
@@ -163,14 +184,20 @@ pub enum MemorySaver {
 }
 
 impl MemorySaver {
-    /// Minutes in the back before a tab sleeps.
-    pub const fn minutes(self) -> Option<u64> {
-        match self {
-            Self::Off => None,
-            Self::Moderate => Some(60),
-            Self::Balanced => Some(20),
-            Self::Maximum => Some(5),
-        }
+    /// Minutes in the back before a tab sleeps, sooner the less `room` there is. Turned off, none
+    /// ever does.
+    pub const fn minutes(self, room: Room) -> Option<u64> {
+        let (plenty, tight, short) = match self {
+            Self::Off => return None,
+            Self::Moderate => (60, 30, 10),
+            Self::Balanced => (20, 8, 3),
+            Self::Maximum => (5, 3, 1),
+        };
+        Some(match room {
+            Room::Plenty => plenty,
+            Room::Tight => tight,
+            Room::Short => short,
+        })
     }
 }
 
@@ -1628,8 +1655,22 @@ mod tests {
         assert!(!old.javascript);
         assert_eq!(old.window_buttons, WindowButtons::Windows, "Windows' own, till the Marbles are asked for");
         assert_eq!(old.tracking, TrackingLevel::Balanced, "what the file does not say keeps its default");
-        assert_eq!(MemorySaver::Maximum.minutes(), Some(5));
         assert!(UserAgent::Default.string().is_none() && UserAgent::Safari.string().is_some());
+    }
+
+    #[test]
+    fn tabs_sleep_sooner_the_less_room_there_is_and_never_with_the_saver_off() {
+        assert_eq!([0.0, 0.79, 0.80, 0.89, 0.90, 1.0].map(Room::of), [Room::Plenty, Room::Plenty, Room::Tight, Room::Tight, Room::Short, Room::Short]);
+        for room in [Room::Plenty, Room::Tight, Room::Short] {
+            assert_eq!(MemorySaver::Off.minutes(room), None);
+            let all = [MemorySaver::Moderate, MemorySaver::Balanced, MemorySaver::Maximum].map(|saver| saver.minutes(room).unwrap());
+            assert!(all[0] > all[1] && all[1] > all[2] && all[2] >= 1, "{room:?}: {all:?}");
+        }
+        for saver in [MemorySaver::Moderate, MemorySaver::Balanced, MemorySaver::Maximum] {
+            let all = [Room::Plenty, Room::Tight, Room::Short].map(|room| saver.minutes(room).unwrap());
+            assert!(all[0] > all[1] && all[1] > all[2], "{saver:?}: {all:?}");
+        }
+        assert_eq!(MemorySaver::Balanced.minutes(Room::Plenty), Some(20), "what Settings says");
     }
 
     #[test]

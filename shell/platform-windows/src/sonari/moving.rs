@@ -38,6 +38,8 @@ pub(super) struct Moving {
     translation: super::translate_ui::Along,
     /// Who was signing in, for the password to be saved once in.
     user: Option<(String, String, i64)>,
+    /// Something is written in its page that was not sent yet.
+    draft: bool,
     sheets: Vec<Sheet>,
     files: Vec<Coming>,
 }
@@ -131,6 +133,7 @@ impl SonariApp {
             }
         }
         let user = self.forms.take_user(id);
+        let draft = self.has_draft(id);
         self.forms_tab_closed(id);
         let files = self.lift_files(id);
         let page = self.web.hand_over(id);
@@ -161,6 +164,7 @@ impl SonariApp {
             https_try: self.https_tries.remove(&id),
             typed_next: self.typed_next.remove(&id),
             user,
+            draft,
             sheets,
             files,
         })
@@ -259,6 +263,7 @@ impl SonariApp {
         if moving.typed_next {
             self.typed_next.insert(id);
         }
+        self.set_draft(id, moving.draft);
         if let Some(user) = moving.user {
             self.forms.give_user(id, user);
         }

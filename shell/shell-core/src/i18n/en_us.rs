@@ -1389,7 +1389,7 @@ pub const SONARI: SonariStrings = SonariStrings {
     energy_saver: "Energy Saver",
     preload_pages: "Preload pages",
     tab_warnings: "Performance warnings for tabs",
-    memory_note: "Background tabs go to sleep (after 60, 20 or 5 min) and load again when you return to them.",
+    memory_note: "Background tabs go to sleep (after 60, 20 or 5 min, sooner when memory is short) and load again when you return to them.",
     change_button: "Change…",
     downloads_ask: "Ask where to save each file before downloading",
     downloads_show_done: "Show downloads when they’re done",

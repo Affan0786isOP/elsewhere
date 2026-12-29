@@ -28,6 +28,9 @@ param(
     [int]$SampleSeconds = 60,
     [int]$SampleIntervalSeconds = 5,
     [string]$Out = "ram",
+    # Memory Saver in each: "Balanced" is what a new Elsewhere has.
+    [ValidateSet("Off", "Moderate", "Balanced", "Maximum")][string]$Saver = "Balanced",
+    [ValidateSet("", "Off", "Moderate", "Balanced", "Maximum")][string]$CandidateSaver = "",
     [switch]$AllowLocal,
     [switch]$SelfTest
 )
@@ -757,19 +760,20 @@ function Stop-VerifiedTree {
 }
 
 function Write-IsolatedSettings {
-    param([string]$RoamingDir)
+    param([string]$RoamingDir, [string]$MemorySaver)
     $elsewhereDir = Join-Path $RoamingDir "Elsewhere"
     New-Item -ItemType Directory -Force -Path $elsewhereDir | Out-Null
     $prefsPath = Join-Path $elsewhereDir "sonari.json"
     # Field names from shell/shell-core/src/sonari/settings.rs and scripts/look.ps1:
-    # welcomed, news_told, browser_sync, auto_update, memory_saver (MemorySaver::Off), translate.offered.
+    # welcomed, news_told, browser_sync, auto_update, memory_saver, translate.offered. A run is over
+    # before a tab sleeps.
     $json = @{
         settings = @{
             welcomed     = $true
             news_told    = "99.0.0"
             browser_sync = $false
             auto_update  = $false
-            memory_saver = "Off"
+            memory_saver = $MemorySaver
             translate    = @{ offered = $true }
         }
     } | ConvertTo-Json -Depth 10
@@ -795,7 +799,7 @@ function Invoke-OneRun {
 
     try {
         New-Item -ItemType Directory -Force -Path $roamingDir, $localDir | Out-Null
-        Write-IsolatedSettings -RoamingDir $roamingDir
+        Write-IsolatedSettings -RoamingDir $roamingDir -MemorySaver $(if ($Role -eq "candidate" -and $CandidateSaver) { $CandidateSaver } else { $Saver })
 
         $server = Start-FixtureServer -Fixtures $Fixtures
         $urls = @()
@@ -954,6 +958,8 @@ $report = [ordered]@{
     generated_at    = (Get-Date).ToUniversalTime().ToString("o")
     runs            = $Runs
     tabs            = $Tabs
+    saver           = $Saver
+    candidate_saver = $(if ($CandidateSaver) { $CandidateSaver } else { $Saver })
     fixture_plan    = $plan
     settle_seconds  = $SettleSeconds
     sample_seconds  = $SampleSeconds

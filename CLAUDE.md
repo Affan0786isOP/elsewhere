@@ -39,6 +39,8 @@ cargo test -p shell-core -p sonari-bin
 cargo xwin check --target x86_64-pc-windows-msvc -p platform-windows --tests
 # The sync extension against the real merge code, in a real Chromium (needs Playwright)
 cargo build -p shell-core --example sync_serve && node tools/sync-test/run.js
+# What a page says of text that was not sent, in a real Chromium (needs Playwright)
+node tools/draft-test/run.js
 # The PDF viewer's page, in a real Chromium (needs Playwright)
 node tools/pdf-test/run.js /tmp/pdf-shots
 ```

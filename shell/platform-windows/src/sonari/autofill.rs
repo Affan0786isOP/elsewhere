@@ -219,6 +219,8 @@ pub(super) struct Forms {
     pub list: Option<ListGeom>,
     /// Pages holding a passkey request for their sign-in field's list.
     pub passkeys: HashSet<u64>,
+    /// Pages with something written that was not sent yet, as they said when they went to the back.
+    drafts: HashSet<u64>,
     /// A user name sent per tab, for the password asked on the next page.
     users: HashMap<u64, (String, String, i64)>,
     pub pressed: Option<FormsHit>,
@@ -247,6 +249,7 @@ impl Forms {
             selected: None,
             list: None,
             passkeys: HashSet::new(),
+            drafts: HashSet::new(),
             users: HashMap::new(),
             pressed: None,
             over: false,
@@ -376,6 +379,9 @@ impl super::SonariApp {
         }
         if m.get("sonari").and_then(Value::as_str) == Some("quick") {
             return self.learn_quick(window, source, m.get("address").and_then(Value::as_str).unwrap_or_default());
+        }
+        if m.get("sonari").and_then(Value::as_str) == Some("draft") {
+            return self.set_draft(tab, m.get("on").and_then(Value::as_bool).unwrap_or(false));
         }
         if m.get("sonari").and_then(Value::as_str) == Some("badge") {
             return self.app_counts(window, source, &m);
@@ -732,8 +738,22 @@ impl super::SonariApp {
         self.refresh_offers();
     }
 
+    /// Whether something is written in page `tab` that was not sent yet.
+    pub(super) fn has_draft(&self, tab: u64) -> bool {
+        self.forms.drafts.contains(&tab)
+    }
+
+    pub(super) fn set_draft(&mut self, tab: u64, on: bool) {
+        if on {
+            self.forms.drafts.insert(tab);
+        } else {
+            self.forms.drafts.remove(&tab);
+        }
+    }
+
     pub(super) fn forms_tab_closed(&mut self, tab: u64) {
         self.forms_page_changed(tab);
+        self.set_draft(tab, false);
         self.forms.users.remove(&tab);
         self.identity_tab_closed(tab);
     }

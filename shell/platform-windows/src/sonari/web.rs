@@ -634,6 +634,8 @@ const STORE_SCRIPT: &str = include_str!("store.js");
 
 /// Sonari's AutoFill and sign-in, in every page (see `autofill.rs` and `signin.rs`).
 const AUTOFILL_SCRIPT: &str = include_str!("autofill.js");
+/// Whether something is written in a page and not sent, for Memory Saver to leave it alone.
+const DRAFTS_SCRIPT: &str = include_str!("drafts.js");
 /// A page's `<select>` lists, shown in Sonari's own menu.
 const SELECT_SCRIPT: &str = include_str!("select.js");
 /// Tells how a site is searched, for the address field to search it.
@@ -1996,6 +1998,9 @@ pub(super) fn data_folder() -> PathBuf {
         .join("Elsewhere")
 }
 
+/// With so many renderers running, another tab of a site goes into the one that site has.
+const MANY_RENDERERS: u32 = 8;
+
 /// The engine's own options for what `set` says, as its command line has them.
 fn engine_flags(set: &SonariSettings, private: bool) -> String {
     let policy = match set.auto_play {
@@ -2018,8 +2023,14 @@ fn engine_flags(set: &SonariSettings, private: bool) -> String {
     if private && set.least_font > 0 {
         flags.push(format!("--blink-settings=minimumFontSize={}", set.least_font));
     }
-    // Memory Saver: no renderer kept warm for the next site, and at its most, no page kept alive
-    // behind the one in front for Back.
+    // Memory Saver: no renderer kept warm for the next site, and with many running, tabs of one
+    // site share theirs. At its most they always do, and no page is kept alive behind the one in
+    // front for Back. Different sites never share one.
+    match set.memory_saver {
+        MemorySaver::Off => {}
+        MemorySaver::Moderate | MemorySaver::Balanced => flags.push(format!("--renderer-process-limit={MANY_RENDERERS}")),
+        MemorySaver::Maximum => flags.push("--process-per-site".to_string()),
+    }
     let mut off = Vec::new();
     if set.memory_saver != MemorySaver::Off {
         off.push("SpareRendererForSitePerProcess");
@@ -4117,6 +4128,10 @@ impl Web {
             );
             if id != OVERLAY {
                 under::give(view);
+                let _ = view.AddScriptToExecuteOnDocumentCreated(
+                    &HSTRING::from(DRAFTS_SCRIPT),
+                    &webview2_com::AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(|_, _| Ok(()))),
+                );
             }
             if !self.private && id != OVERLAY {
                 let _ = view.AddScriptToExecuteOnDocumentCreated(
@@ -6032,6 +6047,17 @@ mod tests {
         // No extension of Sonari's reaches a private page: its engine is told of the letters.
         let large = SonariSettings { least_font: 14, ..with(ThirdPartyCookies::Allow) };
         assert!(engine_flags(&large, true).contains("minimumFontSize=14") && !engine_flags(&large, false).contains("minimumFontSize"));
+    }
+
+    #[test]
+    fn the_more_memory_is_saved_the_fewer_renderers_there_are() {
+        let with = |memory_saver| engine_flags(&SonariSettings { memory_saver, ..SonariSettings::default() }, false);
+        let off = with(MemorySaver::Off);
+        assert!(!off.contains("renderer") && !off.contains("process-per-site") && !off.contains("--disable-features"), "{off}");
+        let balanced = with(MemorySaver::Balanced);
+        assert!(balanced.contains("--renderer-process-limit=8") && balanced.contains("SpareRenderer") && !balanced.contains("BackForwardCache"), "{balanced}");
+        let most = with(MemorySaver::Maximum);
+        assert!(most.contains("--process-per-site") && most.contains("SpareRenderer") && most.contains("BackForwardCache"), "{most}");
     }
 
     #[test]
